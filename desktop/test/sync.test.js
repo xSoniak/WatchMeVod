@@ -34,11 +34,11 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   const { pairingCode } = srv.newPairingCode();
   const bad = pairingCode === '000000' ? '111111' : '000000';
   assert.equal((await fetch(base + '/v1/pair', { method: 'POST', body: JSON.stringify({ code: bad }) })).status, 403);
-  const pair = await j(await fetch(base + '/v1/pair', { method: 'POST', body: JSON.stringify({ code: pairingCode, deviceName: 'Sharp TV' }) }));
+  const pair = await j(await fetch(base + '/v1/pair', { method: 'POST', body: JSON.stringify({ code: pairingCode, deviceName: 'Living room TV' }) }));
   assert.equal(pair.status, 200);
   assert.deepEqual(pair.body.state.myPlatforms, ['netflix']);
   assert.equal(srv.status().pairingCode, null, 'kod jednorazowy');
-  assert.equal(settings.get().sync.devices[0].name, 'Sharp TV');
+  assert.equal(settings.get().sync.devices[0].name, 'Living room TV');
   assert.ok(!JSON.stringify(settings.get()).includes(pair.body.token), 'token nie jest zapisany jawnie');
 
   const auth = { authorization: `Bearer ${pair.body.token}` };

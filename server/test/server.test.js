@@ -114,13 +114,13 @@ test('synchronizacja: ostatni zapis wygrywa, kursor, usuwanie', async (t) => {
 test('łączenie telewizora kodem', async (t) => {
   const s = await start(t);
   const pc = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;
-  const st = (await s.call('POST', '/v2/link/start', { deviceName: 'Sharp TV', kind: 'tv' })).body;
+  const st = (await s.call('POST', '/v2/link/start', { deviceName: 'Living room TV', kind: 'tv' })).body;
   assert.match(st.userCode, /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
   assert.equal((await s.call('POST', '/v2/link/poll', { pollId: st.pollId })).body.pending, true);
   assert.equal((await s.call('POST', '/v2/link/approve', { userCode: 'AAAA-AAAA' }, pc)).status, 404);
   assert.equal((await s.call('POST', '/v2/link/approve', { userCode: st.userCode })).status, 401, 'tylko zalogowany');
   const chk = await s.call('POST', '/v2/link/check', { userCode: st.userCode.toLowerCase().replace('-', '') }, pc);
-  assert.equal(chk.body.deviceName, 'Sharp TV');
+  assert.equal(chk.body.deviceName, 'Living room TV');
   assert.equal((await s.call('POST', '/v2/link/approve', { userCode: st.userCode }, pc)).status, 200);
   const done = await s.call('POST', '/v2/link/poll', { pollId: st.pollId });
   assert.equal(done.status, 200);

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <resources>
-    <string name="app_name">WatchMeVod</string>
+    <string name="app_name" translatable="false">WatchMeVod</string>
     <!-- „Udostępnij” z innej aplikacji: etykieta w systemowym oknie wyboru -->
     <string name="share_label">Where can I watch it? (WatchMeVod)</string>
 </resources>
