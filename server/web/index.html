@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>WatchMeVod Sync</title>
+  <link rel="icon" href="/icon.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <img src="/icon.svg" alt="" width="32" height="32">
+    <h1>WatchMeVod <span>Sync</span></h1>
+    <div id="who" class="who" hidden>
+      <span id="who-name"></span>
+      <button id="logout" class="ghost">Wyloguj</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Pierwsze uruchomienie -->
+    <section id="v-setup" class="card narrow" hidden>
+      <h2>Pierwsze uruchomienie</h2>
+      <p class="muted">Utwórz konto administratora. Tym kontem zalogujesz komputer, telefon i telewizor, a w panelu dodasz konta dla innych domowników.</p>
+      <form id="f-setup">
+        <label>Nazwa konta <input name="username" autocomplete="username" required maxlength="40"></label>
+        <label>Hasło (min. 8 znaków) <input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+        <label>Powtórz hasło <input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        <button class="primary">Utwórz konto</button>
+        <p class="err" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Logowanie -->
+    <section id="v-login" class="card narrow" hidden>
+      <h2>Zaloguj się</h2>
+      <p id="login-link-hint" class="muted" hidden>Po zalogowaniu potwierdzisz połączenie telewizora.</p>
+      <form id="f-login">
+        <label>Nazwa konta <input name="username" autocomplete="username" required></label>
+        <label>Hasło <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary">Zaloguj</button>
+        <p class="err" role="alert"></p>
+      </form>
+    </section>
+
+    <!-- Po zalogowaniu -->
+    <div id="v-main" hidden>
+      <nav class="tabs" role="tablist">
+        <button data-tab="continue" class="on">Oglądaj dalej</button>
+        <button data-tab="devices">Urządzenia</button>
+        <button data-tab="account">Konto</button>
+        <button data-tab="users" id="tab-users" hidden>Konta domowników</button>
+      </nav>
+
+      <section id="t-continue" class="card">
+        <h2>Oglądaj dalej</h2>
+        <p class="muted">Lista z wszystkich urządzeń. Odtwarzanie zostaje na urządzeniach – tu tylko podgląd, link otwiera stronę serwisu.</p>
+        <div id="continue" class="grid"></div>
+      </section>
+
+      <section id="t-devices" class="card" hidden>
+        <h2>Połącz telewizor</h2>
+        <p class="muted">Wpisz kod z ekranu telewizora (na TV: Ustawienia → Serwer synchronizacji → Połącz kodem). Kod QR z telewizora otwiera ten panel od razu z kodem.</p>
+        <form id="f-link" class="row">
+          <input name="code" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" maxlength="9" required>
+          <button class="primary">Dalej</button>
+        </form>
+        <p class="err" id="link-err" role="alert"></p>
+        <h2>Zalogowane urządzenia</h2>
+        <ul id="devices" class="list"></ul>
+      </section>
+
+      <section id="t-account" class="card narrow" hidden>
+        <h2>Zmiana hasła</h2>
+        <form id="f-pass">
+          <label>Obecne hasło <input name="old" type="password" autocomplete="current-password" required></label>
+          <label>Nowe hasło (min. 8 znaków) <input name="new" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label>Powtórz nowe hasło <input name="new2" type="password" autocomplete="new-password" required minlength="8"></label>
+          <p id="pass-warn" class="muted" hidden>Ta strona nie jest otwarta przez HTTPS, więc przeglądarka nie przepakuje klucza logowań. Po zmianie hasła zapisane logowania do serwisów trzeba będzie wysłać z komputera jeszcze raz.</p>
+          <button class="primary">Zmień hasło</button>
+          <p class="err" role="alert"></p>
+        </form>
+      </section>
+
+      <section id="t-users" class="card" hidden>
+        <h2>Konta domowników</h2>
+        <ul id="users" class="list"></ul>
+        <h2>Dodaj konto</h2>
+        <form id="f-user" class="row wrap">
+          <input name="username" placeholder="Nazwa" required maxlength="40" autocomplete="off">
+          <input name="password" type="password" placeholder="Hasło (min. 8)" required minlength="8" autocomplete="new-password">
+          <label class="check"><input type="checkbox" name="admin"> administrator</label>
+          <button class="primary">Dodaj</button>
+        </form>
+        <p class="err" id="user-err" role="alert"></p>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="dlg">
+    <form method="dialog">
+      <p id="dlg-text"></p>
+      <input id="dlg-input" type="password" autocomplete="new-password" hidden>
+      <div class="row end">
+        <button value="no" class="ghost">Anuluj</button>
+        <button value="yes" class="primary" id="dlg-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+</body>
+</html>

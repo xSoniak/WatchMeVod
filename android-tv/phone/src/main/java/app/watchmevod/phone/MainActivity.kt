@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                                 onPair = app::pair,
                                 onSyncNow = { app.syncNowAsync() },
                                 onUnpair = { app.unpair() },
+                                cloud = app.cloudActions(),
                             )
                         }
                     }
@@ -121,5 +122,10 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         app.onResume()
+    }
+
+    override fun onPause() {
+        app.onPause()
+        super.onPause()
     }
 }

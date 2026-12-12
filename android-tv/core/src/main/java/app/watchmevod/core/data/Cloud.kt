@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.watchmevod.core.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.longOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+
+/*
+ * Synchronizacja z serwerem WatchMeVod Sync (protokół 2, shared/sync-protocol-v2.md).
+ * Urządzenie trzyma pełną kopię rekordów u siebie (cloud.json) i działa bez serwera.
+ * Telefon i telewizor zapisują tylko ustawienia (s:...); „Oglądaj dalej” liczą z rekordów komputera.
+ */
+
+/** Rekord: klucz, wartość, czas zmiany (zegar serwera), urządzenie, numer na serwerze. */
+@Serializable
+data class Rec(
+    val k: String,
+    val v: JsonElement? = null,
+    val t: Long,
+    val d: String = "",
+    val del: Boolean = false,
+    val s: Long = 0,
+)
+
+@Serializable
+data class CloudData(
+    val urls: List<String> = emptyList(),
+    val serverId: String? = null,
+    val serverName: String? = null,
+    val token: String? = null,
+    val deviceId: String? = null,
+    val userName: String? = null,
+    val cursor: Long = 0,
+    val offset: Long = 0,
+    val first: Boolean = true,
+    val lastSync: Long = 0,
+    val records: Map<String, Rec> = emptyMap(),
+) {
+    val loggedIn: Boolean get() = token != null && urls.isNotEmpty()
+}
+
+@Serializable
+data class ServerInfo(
+    val app: String = "",
+    val protocol: Int = 0,
+    val version: String = "",
+    val serverId: String = "",
+    val name: String = "",
+    val setup: Boolean = false,
+    val urls: List<String> = emptyList(),
+    val time: Long = 0,
+)
+
+@Serializable
+data class CloudUser(val id: String = "", val name: String = "", val admin: Boolean = false)
+
+@Serializable
+data class LoginResult(val token: String = "", val deviceId: String = "", val user: CloudUser = CloudUser(), val pending: Boolean = false)
+
+@Serializable
+data class LinkStart(val pollId: String, val userCode: String, val expiresIn: Int = 600, val interval: Int = 3)
+
+@Serializable
+data class LinkCheck(val deviceName: String = "", val kind: String = "")
+
+@Serializable
+private data class SyncResponse(val cursor: Long, val full: Boolean = false, val changes: List<Rec> = emptyList(), val time: Long = 0, val deviceId: String = "")
+
+@Serializable
+private data class ErrorBody(val error: String = "")
+
+class CloudException(val code: String, val status: Int = 0) : Exception(code) {
+    val unauthorized get() = status == 401
+
+    /** Komunikat dla użytkownika. */
+    val text: String
+        get() = when (code) {
+            "network" -> "Brak połączenia z serwerem. Aplikacja działa dalej na zapisanych danych."
+            "bad_address" -> "To nie wygląda na adres serwera, np. 192.168.1.20 albo https://wmv.twojadomena.pl."
+            "not_wmv" -> "Pod tym adresem nie ma serwera WatchMeVod Sync."
+            "other_server" -> "Pod tym adresem odpowiada inny serwer WatchMeVod Sync."
+            "needs_setup" -> "Serwer nie ma jeszcze kont. Utwórz konto w panelu serwera w przeglądarce."
+            "bad_credentials" -> "Zła nazwa konta albo hasło."
+            "too_many_attempts" -> "Za dużo nieudanych prób. Spróbuj za 15 minut."
+            "unauthorized" -> "Serwer wylogował to urządzenie. Połącz je ponownie."
+            "bad_code" -> "Nie ma takiego kodu albo wygasł."
+            "expired" -> "Kod wygasł. Wygeneruj nowy."
+            else -> "Serwer odpowiedział błędem ($code)."
+        }
+}
+
+/** Ustawienia, które telefon i TV wymieniają z serwerem. */
+data class LocalSettings(
+    val myPlatforms: Set<String>?,
+    val region: String,
+    val language: String,
+    val continuePerService: Int,
+    val updatedAt: Long,
+)
+
+/** Zmiany ustawień z serwera do zapisania lokalnie (null = bez zmian). */
+data class RemoteSettings(
+    val myPlatforms: List<String>? = null,
+    val region: String? = null,
+    val language: String? = null,
+    val continuePerService: Int? = null,
+    val updatedAt: Long = 0,
+) {
+    val isEmpty get() = myPlatforms == null && region == null && language == null && continuePerService == null
+}
+
+object CloudRecords {
+    val json = Json { ignoreUnknownKeys = true; encodeDefaults = false; explicitNulls = false }
+
+    fun wins(a: Rec, b: Rec?): Boolean = b == null || if (a.t != b.t) a.t > b.t else a.d > b.d
+
+    /** Ustawienia urządzenia jako wartości rekordów (bez „moich platform”, dopóki nikt ich nie wybrał). */
+    fun settingValues(s: LocalSettings): Map<String, JsonElement> = buildMap {
+        s.myPlatforms?.let { put("s:myPlatforms", JsonArray(it.sorted().map(::JsonPrimitive))) }
+        put("s:region", JsonPrimitive(s.region))
+        put("s:language", JsonPrimitive(s.language))
+        put("s:continuePerService", JsonPrimitive(s.continuePerService))
+    }
+
+    private fun same(a: JsonElement?, b: JsonElement?): Boolean {
+        // Lista platform bez znaczenia kolejności (komputer trzyma kolejność z services.json).
+        if (a is JsonArray && b is JsonArray) return a.map { it.toString() }.sorted() == b.map { it.toString() }.sorted()
+        return a == b
+    }
+
+    /**
+     * Zmiany do wysłania. Pierwsza synchronizacja: tylko ustawienia zmienione kiedyś na tym urządzeniu,
+     * z czasem tej zmiany – nowe urządzenie z domyślnymi ustawieniami niczego nie nadpisze.
+     */
+    fun changes(local: LocalSettings, records: Map<String, Rec>, now: Long, first: Boolean): List<Rec> {
+        val out = ArrayList<Rec>()
+        for ((k, v) in settingValues(local)) {
+            val cur = records[k]
+            if (cur != null && !cur.del && same(cur.v, v)) continue
+            if (first) {
+                if (local.updatedAt > 0 && (cur == null || local.updatedAt > cur.t)) out += Rec(k, v, local.updatedAt)
+            } else {
+                out += Rec(k, v, now)
+            }
+        }
+        return out
+    }
+
+    /** Scala odpowiedź serwera. Zwraca nowy zbiór i rekordy, które wygrały (do zastosowania lokalnie). */
+    fun merge(records: Map<String, Rec>, sent: List<Rec>, me: String, incoming: List<Rec>, full: Boolean): Pair<Map<String, Rec>, List<Rec>> {
+        val out = records.toMutableMap()
+        for (c in sent) out[c.k] = c.copy(d = me)
+        if (full) {
+            val keep = incoming.map { it.k }.toSet() + sent.map { it.k }
+            out.keys.retainAll(keep)
+        }
+        val winners = incoming.filter { wins(it, out[it.k]) }
+        for (r in winners) out[r.k] = r
+        return out to winners
+    }
+
+    /** Ustawienia z rekordów, które wygrały. */
+    fun remoteSettings(winners: List<Rec>): RemoteSettings {
+        var r = RemoteSettings()
+        for (w in winners) {
+            if (w.del) continue
+            val v = w.v ?: continue
+            r = when (w.k) {
+                "s:myPlatforms" -> (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.contentOrNull }?.let { r.copy(myPlatforms = it) } ?: r
+                "s:region" -> (v as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.length <= 10 }?.let { r.copy(region = it) } ?: r
+                "s:language" -> (v as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull?.takeIf { it.length <= 10 }?.let { r.copy(language = it) } ?: r
+                "s:continuePerService" -> (v as? JsonPrimitive)?.longOrNull?.takeIf { it in 1..5 }?.let { r.copy(continuePerService = it.toInt()) } ?: r
+                else -> r
+            }
+            if (w.k.startsWith("s:") && w.t > r.updatedAt) r = r.copy(updatedAt = w.t)
+        }
+        return r
+    }
+
+    // ---------- „Oglądaj dalej” z rekordów: ten sam algorytm co desktop/src/main/continue.js ----------
+
+    private data class Raw(
+        val key: String, val source: String, val serviceId: String, val url: String, val title: String?, val subtitle: String?,
+        val image: String?, val position: Double?, val duration: Double?, val progress: Double?, val updatedAt: Long,
+    )
+
+    private fun JsonObject.str(k: String) = (this[k] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull
+    private fun JsonObject.num(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
+
+    private fun raw(o: JsonObject, key: String, source: String): Raw? {
+        val url = o.str("url")?.takeIf { it.startsWith("https://") } ?: return null
+        val sid = o.str("serviceId") ?: return null
+        return Raw(
+            key, source, sid, url, o.str("title"), o.str("subtitle"), o.str("image")?.takeIf { it.startsWith("https://") },
+            o.num("position"), o.num("duration"), o.num("progress")?.takeIf { it in 0.0..1.0 }, o.num("updatedAt")?.toLong() ?: 0,
+        )
+    }
+
+    fun continueList(records: Map<String, Rec>, limit: Int = 30): List<ContinueItem> {
+        fun value(k: String) = records[k]?.takeIf { !it.del }?.v
+        val perMax = (value("s:continuePerService") as? JsonPrimitive)?.longOrNull?.takeIf { it in 1..5 }?.toInt() ?: 3
+        val history = (value("s:continueHistory") as? JsonPrimitive)?.booleanOrNull != false
+        val all = ArrayList<Raw>()
+        val hidden = HashMap<String, Long>()
+        for (r in records.values) {
+            if (r.del) continue
+            val v = r.v ?: continue
+            when {
+                r.k.startsWith("c:") && history -> (v as? JsonObject)?.let { raw(it, r.k.substring(2), "history") }?.let(all::add)
+                r.k.startsWith("i:") -> {
+                    val sid = r.k.substring(2)
+                    if ((value("s:continueAccount:$sid") as? JsonPrimitive)?.booleanOrNull == false) continue
+                    val items = runCatching { v.jsonObject["items"]?.jsonArray }.getOrNull() ?: continue
+                    for (it in items) (it as? JsonObject)?.let { o -> raw(o, o.str("key") ?: return@let null, "account") }?.let(all::add)
+                }
+                r.k.startsWith("h:") -> (v as? JsonPrimitive)?.longOrNull?.let { hidden[r.k.substring(2)] = it }
+            }
+        }
+        all.sortByDescending { it.updatedAt }
+        fun titleKey(x: Raw) = "${x.serviceId}|${x.title.orEmpty().trim().lowercase()}"
+        val seenKey = HashSet<String>()
+        val seenTitle = HashSet<String>()
+        val per = HashMap<String, Int>()
+        val out = ArrayList<ContinueItem>()
+        for (it in all) {
+            val h = hidden[it.key]
+            if (h != null && (it.source == "account" || it.updatedAt <= h)) continue
+            if (it.key in seenKey) continue
+            if (!it.title.isNullOrEmpty() && titleKey(it) in seenTitle) continue
+            if ((per[it.serviceId] ?: 0) >= perMax) continue
+            per[it.serviceId] = (per[it.serviceId] ?: 0) + 1
+            seenKey += it.key
+            if (!it.title.isNullOrEmpty()) seenTitle += titleKey(it)
+            val progress = it.progress ?: it.duration?.takeIf { d -> d > 0 }?.let { d -> minOf(1.0, (it.position ?: 0.0) / d) }
+            out += ContinueItem(it.key, it.serviceId, it.title, it.subtitle, it.image, resumeUrl(it.serviceId, it.url, it.position), progress, it.updatedAt)
+            if (out.size >= limit) break
+        }
+        return out
+    }
+
+    /** YouTube wznawia od sekundy z adresu; inne serwisy pamiętają miejsce na koncie. */
+    fun resumeUrl(serviceId: String, url: String, position: Double?): String {
+        if (serviceId != "youtube" || position == null || position <= 0) return url
+        val hashAt = url.indexOf('#')
+        val base = if (hashAt >= 0) url.substring(0, hashAt) else url
+        val q = base.indexOf('?')
+        val path = if (q >= 0) base.substring(0, q) else base
+        val params = (if (q >= 0) base.substring(q + 1).split('&') else emptyList()).filter { it.isNotEmpty() && !it.startsWith("t=") }
+        return path + "?" + (params + "t=${position.toLong()}s").joinToString("&")
+    }
+
+    // ---------- adresy ----------
+
+    fun normalizeUrl(text: String): String? {
+        var t = text.trim().trimEnd('/')
+        if (t.isEmpty()) return null
+        if (!t.startsWith("http://", true) && !t.startsWith("https://", true)) t = "http://$t"
+        val m = Regex("""^(https?)://([A-Za-z0-9.\-]+|\[[0-9A-Fa-f:]+\])(?::(\d{1,5}))?$""").matchEntire(t) ?: return null
+        val scheme = m.groupValues[1].lowercase()
+        val host = m.groupValues[2].lowercase()
+        val port = m.groupValues[3].toIntOrNull()
+        if (port != null && port !in 1..65535) return null
+        return when {
+            port != null -> "$scheme://$host:$port"
+            scheme == "http" -> "http://$host:47800"
+            else -> "https://$host"
+        }
+    }
+
+    fun isLocal(url: String): Boolean {
+        val host = url.substringAfter("://").substringBefore(':').substringBefore('/')
+        return Regex("""^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)""").containsMatchIn(host) ||
+            host.endsWith(".local") || host.endsWith(".lan") || host == "localhost" || !host.contains('.')
+    }
+
+    /** Najpierw lokalne (w domu), potem pozostałe; adresy, które przed chwilą nie odpowiadały – na koniec. */
+    fun order(urls: List<String>, failed: Set<String> = emptySet()): List<String> {
+        val u = urls.mapNotNull(::normalizeUrl).distinct()
+        val fresh = u.filter { it !in failed }
+        val stale = u.filter { it in failed }
+        return fresh.filter(::isLocal) + fresh.filterNot(::isLocal) + stale.filter(::isLocal) + stale.filterNot(::isLocal)
+    }
+
+    fun parseUrls(text: String): List<String> = text.split(Regex("""[\s,]+""")).mapNotNull(::normalizeUrl).distinct()
+}
+
+/** Połączenie z serwerem i zapis kopii rekordów na urządzeniu. */
+class CloudSync(http: OkHttpClient, private val file: File, private val now: () -> Long = System::currentTimeMillis) {
+    private val json = CloudRecords.json
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+    private val local = http.newBuilder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
+    private val remote = http.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
+    private val failed = HashMap<String, Long>()
+
+    @Volatile
+    var data: CloudData = load()
+        private set
+
+    /** Adres, pod którym serwer ostatnio odpowiedział. */
+    @Volatile
+    var usingUrl: String? = null
+        private set
+
+    private fun load(): CloudData = runCatching { json.decodeFromString(CloudData.serializer(), file.readText()) }.getOrDefault(CloudData())
+
+    private fun save(d: CloudData) {
+        data = d
+        val tmp = File(file.path + ".tmp")
+        tmp.writeText(json.encodeToString(CloudData.serializer(), d))
+        tmp.renameTo(file)
+    }
+
+    private suspend fun request(url: String, method: String, path: String, body: String?, token: String?): String = withContext(Dispatchers.IO) {
+        val b = Request.Builder().url(url + path)
+        if (token != null) b.header("Authorization", "Bearer $token")
+        if (method != "GET") b.method(method, (body ?: "{}").toRequestBody(jsonType))
+        val client = if (CloudRecords.isLocal(url)) local else remote
+        try {
+            client.newCall(b.build()).execute().use { res ->
+                val text = res.body.string()
+                if (res.isSuccessful) text
+                else throw CloudException(runCatching { json.decodeFromString(ErrorBody.serializer(), text).error }.getOrDefault("").ifEmpty { "http_${res.code}" }, res.code)
+            }
+        } catch (e: IOException) {
+            throw CloudException("network")
+        }
+    }
+
+    /** Pierwszy działający adres tego samego serwera: w domu lokalny, poza domem domena. */
+    private suspend fun call(method: String, path: String, body: String?, auth: Boolean = true): String {
+        val d = data
+        val skip = failed.filterValues { now() - it < 5 * 60_000 }.keys
+        var last = CloudException("bad_address")
+        for (url in CloudRecords.order(d.urls, skip)) {
+            try {
+                if (url != usingUrl && d.serverId != null) {
+                    val info = json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null))
+                    if (info.serverId != d.serverId) throw CloudException("other_server")
+                }
+                val out = request(url, method, path, body, if (auth) d.token else null)
+                failed.remove(url)
+                usingUrl = url
+                return out
+            } catch (e: CloudException) {
+                last = e
+                if (e.code != "network" && e.code != "other_server") throw e
+                failed[url] = now()
+            }
+        }
+        usingUrl = null
+        throw last
+    }
+
+    /** Sprawdza adres(y) wpisane przez użytkownika. Zwraca informację o serwerze i adres, który odpowiedział. */
+    suspend fun probe(text: String): Pair<ServerInfo, String> {
+        val urls = CloudRecords.parseUrls(text)
+        if (urls.isEmpty()) throw CloudException("bad_address")
+        var last = CloudException("network")
+        for (url in CloudRecords.order(urls)) {
+            try {
+                val info = json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null))
+                if (info.app != "WatchMeVod-Sync") throw CloudException("not_wmv")
+                return info to url
+            } catch (e: CloudException) {
+                last = e
+            }
+        }
+        throw last
+    }
+
+    private fun adopt(info: ServerInfo, typed: String, r: LoginResult) {
+        val urls = (CloudRecords.parseUrls(typed) + info.urls.mapNotNull(CloudRecords::normalizeUrl)).distinct()
+        val prev = data
+        // Inny serwer albo konto: uzgadnianie od zera (ustawienia urządzenia zostają).
+        val fresh = prev.serverId != info.serverId || prev.userName?.lowercase() != r.user.name.lowercase()
+        val base = if (fresh) CloudData() else prev
+        save(base.copy(urls = urls, serverId = info.serverId, serverName = info.name, token = r.token, deviceId = r.deviceId, userName = r.user.name))
+    }
+
+    suspend fun login(address: String, username: String, password: String, deviceName: String, kind: String) {
+        val (info, url) = probe(address)
+        if (info.setup) throw CloudException("needs_setup")
+        val body = """{"username":${JsonPrimitive(username.trim())},"password":${JsonPrimitive(password)},"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)}}"""
+        val r = json.decodeFromString(LoginResult.serializer(), request(url, "POST", "/v2/login", body, null))
+        usingUrl = url
+        adopt(info, address, r)
+    }
+
+    /** Łączenie kodem (telewizor): kod do pokazania i adres do kodu QR. */
+    suspend fun linkStart(address: String, deviceName: String, kind: String): Triple<LinkStart, ServerInfo, String> {
+        val (info, url) = probe(address)
+        if (info.setup) throw CloudException("needs_setup")
+        val body = """{"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)}}"""
+        val l = json.decodeFromString(LinkStart.serializer(), request(url, "POST", "/v2/link/start", body, null))
+        return Triple(l, info, url)
+    }
+
+    /** null = jeszcze nikt nie zatwierdził. Po zatwierdzeniu urządzenie jest zalogowane. */
+    suspend fun linkPoll(info: ServerInfo, url: String, address: String, pollId: String): Boolean {
+        val text = request(url, "POST", "/v2/link/poll", """{"pollId":${JsonPrimitive(pollId)}}""", null)
+        val r = json.decodeFromString(LoginResult.serializer(), text)
+        if (r.pending || r.token.isEmpty()) return false
+        usingUrl = url
+        adopt(info, address, r)
+        return true
+    }
+
+    suspend fun linkCheck(code: String): LinkCheck =
+        json.decodeFromString(LinkCheck.serializer(), call("POST", "/v2/link/check", """{"userCode":${JsonPrimitive(code)}}"""))
+
+    suspend fun linkApprove(code: String) {
+        call("POST", "/v2/link/approve", """{"userCode":${JsonPrimitive(code)}}""")
+    }
+
+    fun setUrls(text: String) {
+        val urls = CloudRecords.parseUrls(text)
+        if (urls.isEmpty()) throw CloudException("bad_address")
+        failed.clear()
+        save(data.copy(urls = urls))
+    }
+
+    /** Wylogowanie: token znika, kopia rekordów zostaje (lista „Oglądaj dalej” do ponownego połączenia). */
+    suspend fun logout(remote: Boolean = true) {
+        if (remote && data.token != null) runCatching { call("POST", "/v2/logout", "{}") }
+        save(data.copy(token = null, deviceId = null, first = true, cursor = 0))
+        usingUrl = null
+    }
+
+    /** Jeden cykl: wysyła zmiany ustawień urządzenia, pobiera cudze. Zwraca ustawienia do zapisania lokalnie. */
+    suspend fun sync(local: LocalSettings): RemoteSettings {
+        val d = data
+        if (!d.loggedIn) return RemoteSettings()
+        val changes = CloudRecords.changes(local, d.records, now() + d.offset, d.first)
+        val body = buildString {
+            append("""{"cursor":""").append(if (d.first) 0 else d.cursor).append(""","changes":""")
+            append(json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Rec.serializer()), changes))
+            append('}')
+        }
+        val res = try {
+            json.decodeFromString(SyncResponse.serializer(), call("POST", "/v2/sync", body))
+        } catch (e: CloudException) {
+            if (e.unauthorized) logout(remote = false)
+            throw e
+        }
+        val (records, winners) = CloudRecords.merge(d.records, changes, d.deviceId ?: res.deviceId, res.changes, res.full)
+        save(d.copy(records = records, cursor = res.cursor, offset = res.time - now(), first = false, lastSync = now()))
+        return CloudRecords.remoteSettings(winners)
+    }
+
+    fun continueList(): List<ContinueItem> = CloudRecords.continueList(data.records)
+}

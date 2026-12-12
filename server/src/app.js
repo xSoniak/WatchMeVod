@@ -1,0 +1,367 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Serwer synchronizacji WatchMeVod: konta, urządzenia, rekordy (protokół 2) i panel www.
+// Protokół: shared/sync-protocol-v2.md. Serwer tylko przechowuje dane – nic nie odtwarza.
+'use strict';
+
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { Db } = require('./db');
+const records = require('./records');
+const A = require('./auth');
+
+const MAX_BODY = 4 * 1024 * 1024;
+const KINDS = new Set(['pc', 'tv', 'phone', 'web']);
+const SEEN_EVERY_MS = 3600e3;
+const GC_EVERY_MS = 24 * 3600e3;
+
+const STATIC = {
+  '/': ['index.html', 'text/html; charset=utf-8'],
+  '/index.html': ['index.html', 'text/html; charset=utf-8'],
+  '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/style.css': ['style.css', 'text/css; charset=utf-8'],
+  '/icon.svg': ['icon.svg', 'image/svg+xml'],
+};
+
+class HttpError extends Error {
+  constructor(status, code) {
+    super(code);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now }) {
+  const db = new Db(dataDir);
+  const limiter = new A.Limiter({ now });
+  const links = new A.Links({ now });
+  webDir ||= path.join(__dirname, '..', 'web');
+  const servicesFile = [sharedDir, path.join(__dirname, '..', 'shared'), path.join(__dirname, '..', '..', 'shared')]
+    .filter(Boolean)
+    .map((d) => path.join(d, 'services.json'))
+    .find((f) => fs.existsSync(f));
+  let lastGc = 0;
+
+  const clientIp = (req) => {
+    if (trustProxy) {
+      const cf = req.headers['cf-connecting-ip'];
+      if (cf) return String(cf);
+      const xff = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      if (xff) return xff;
+    }
+    return req.socket.remoteAddress || '?';
+  };
+
+  function auth(req) {
+    const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(req.headers.authorization || '');
+    if (!m) throw new HttpError(401, 'unauthorized');
+    const dev = db.deviceByTokenHash(A.sha256(m[1]));
+    const user = dev && db.user(dev.userId);
+    if (!user) throw new HttpError(401, 'unauthorized');
+    if (now() - (dev.lastSeen || 0) > SEEN_EVERY_MS) db.putDevice({ ...dev, lastSeen: now(), ip: clientIp(req) });
+    return { dev, user };
+  }
+
+  function admin(req) {
+    const a = auth(req);
+    if (!a.user.admin) throw new HttpError(403, 'forbidden');
+    return a;
+  }
+
+  function issueDevice(user, { deviceName, kind }) {
+    const token = A.newToken();
+    const dev = {
+      id: crypto.randomUUID(),
+      userId: user.id,
+      name: String(deviceName || 'Urządzenie').trim().slice(0, 60) || 'Urządzenie',
+      kind: KINDS.has(kind) ? kind : 'pc',
+      tokenHash: A.sha256(token),
+      createdAt: now(),
+      lastSeen: now(),
+    };
+    db.putDevice(dev);
+    return { token, deviceId: dev.id, user: publicUser(user) };
+  }
+
+  const publicUser = (u) => ({ id: u.id, name: u.name, admin: !!u.admin });
+  const publicDevice = (d, self) => ({ id: d.id, name: d.name, kind: d.kind, createdAt: d.createdAt, lastSeen: d.lastSeen || null, current: d.id === self });
+
+  function newUser(username, password, isAdmin) {
+    if (!A.validUsername(username)) throw new HttpError(400, 'bad_username');
+    if (!A.validPassword(password)) throw new HttpError(400, 'weak_password');
+    if (db.userByName(username)) throw new HttpError(409, 'user_exists');
+    const u = { id: crypto.randomUUID(), name: username.trim(), pw: A.hashPassword(password), admin: !!isAdmin, createdAt: now() };
+    db.putUser(u);
+    return u;
+  }
+
+  // Bez starego hasła nie da się odszyfrować kluczy: zapisane logowania do serwisów przepadają.
+  function dropEncrypted(userId) {
+    const store = db.records(userId);
+    store.keyring = null;
+    for (const r of Object.values(store.records)) {
+      if (r.k.startsWith('x:') && !r.del) store.records[r.k] = { k: r.k, t: now(), d: 'server', del: true, s: ++store.seq };
+    }
+    db.touchUser(userId);
+  }
+
+  const routes = [
+    ['GET', /^\/v2\/info$/, () => ({
+      app: 'WatchMeVod-Sync',
+      protocol: 2,
+      version,
+      serverId: db.serverId,
+      name,
+      setup: db.users().length === 0,
+      urls: publicUrls,
+      time: now(),
+    })],
+
+    // Pierwsze uruchomienie: pierwsze konto jest administratorem.
+    ['POST', /^\/v2\/setup$/, (req, body) => {
+      if (db.users().length) throw new HttpError(409, 'already_setup');
+      const u = newUser(body.username, body.password, true);
+      return issueDevice(u, body);
+    }],
+
+    ['POST', /^\/v2\/login$/, (req, body) => {
+      const ip = clientIp(req);
+      const nameKey = 'u:' + String(body.username || '').toLowerCase();
+      if (limiter.blocked('ip:' + ip, nameKey)) throw new HttpError(429, 'too_many_attempts');
+      const u = db.userByName(body.username);
+      const ok = A.verifyPassword(String(body.password || ''), u ? u.pw : A.DUMMY) && !!u;
+      if (!ok) {
+        limiter.fail('ip:' + ip, nameKey);
+        throw new HttpError(403, 'bad_credentials');
+      }
+      limiter.reset(nameKey);
+      return issueDevice(u, body);
+    }],
+
+    ['POST', /^\/v2\/logout$/, (req) => {
+      const { dev } = auth(req);
+      db.deleteDevice(dev.id);
+      return { ok: true };
+    }],
+
+    ['GET', /^\/v2\/me$/, (req) => {
+      const { dev, user } = auth(req);
+      return { user: publicUser(user), deviceId: dev.id, devices: db.devices(user.id).map((d) => publicDevice(d, dev.id)) };
+    }],
+
+    ['DELETE', /^\/v2\/devices\/([0-9a-f-]{36})$/, (req, _b, [id]) => {
+      const { user } = auth(req);
+      const d = db.device(id);
+      if (!d || d.userId !== user.id) throw new HttpError(404, 'not_found');
+      db.deleteDevice(id);
+      return { ok: true };
+    }],
+
+    ['POST', /^\/v2\/password$/, (req, body) => {
+      const { user } = auth(req);
+      if (!A.verifyPassword(String(body.oldPassword || ''), user.pw)) throw new HttpError(403, 'bad_credentials');
+      if (!A.validPassword(body.newPassword)) throw new HttpError(400, 'weak_password');
+      db.putUser({ ...user, pw: A.hashPassword(body.newPassword) });
+      const store = db.records(user.id);
+      // Klient przepakowuje klucz nowym hasłem; bez tego zaszyfrowane dane przepadają.
+      if (validKeyring(body.keyring)) store.keyring = body.keyring;
+      else if (store.keyring) dropEncrypted(user.id);
+      db.touchUser(user.id);
+      return { ok: true };
+    }],
+
+    // Klucz do szyfrowania logowań, zapakowany hasłem użytkownika (serwer go nie odczyta).
+    ['GET', /^\/v2\/keyring$/, (req) => {
+      const { user } = auth(req);
+      return { keyring: db.records(user.id).keyring || null };
+    }],
+
+    ['PUT', /^\/v2\/keyring$/, (req, body) => {
+      const { user } = auth(req);
+      const store = db.records(user.id);
+      if (!validKeyring(body.keyring)) throw new HttpError(400, 'bad_keyring');
+      if (store.keyring && !body.replace) throw new HttpError(409, 'keyring_exists');
+      store.keyring = body.keyring;
+      db.touchUser(user.id);
+      return { keyring: store.keyring };
+    }],
+
+    // --- łączenie telewizora kodem ---
+    ['POST', /^\/v2\/link\/start$/, (req, body) => {
+      const l = links.start({ deviceName: body.deviceName, kind: body.kind || 'tv' });
+      if (!l) throw new HttpError(503, 'busy');
+      return l;
+    }],
+
+    ['POST', /^\/v2\/link\/poll$/, (req, body) => {
+      const r = links.poll(String(body.pollId || ''));
+      if (r.state === 'gone') throw new HttpError(410, 'expired');
+      if (r.state === 'pending') return { pending: true };
+      return r.result;
+    }],
+
+    ['POST', /^\/v2\/link\/check$/, (req, body) => {
+      auth(req);
+      const l = links.find(body.userCode);
+      if (!l) throw new HttpError(404, 'bad_code');
+      return { deviceName: l.deviceName, kind: l.kind };
+    }],
+
+    ['POST', /^\/v2\/link\/approve$/, (req, body) => {
+      const { user } = auth(req);
+      const l = links.find(body.userCode);
+      if (!l) throw new HttpError(404, 'bad_code');
+      l.result = issueDevice(user, l);
+      return { ok: true, deviceName: l.deviceName };
+    }],
+
+    // --- synchronizacja ---
+    ['POST', /^\/v2\/sync$/, (req, body) => {
+      const { dev, user } = auth(req);
+      const store = db.records(user.id);
+      const t = now();
+      if (t - lastGc > GC_EVERY_MS) {
+        lastGc = t;
+        for (const u of db.users()) records.gc(db.records(u.id), t);
+      }
+      const changes = Array.isArray(body.changes) ? body.changes : [];
+      const accepted = records.apply(store, changes, { now: t, deviceId: dev.id });
+      if (accepted) db.touchUser(user.id);
+      return { ...records.since(store, body.cursor), accepted, time: t, deviceId: dev.id };
+    }],
+
+    // --- administracja ---
+    ['GET', /^\/v2\/admin\/users$/, (req) => {
+      admin(req);
+      return { users: db.users().map((u) => ({ ...publicUser(u), createdAt: u.createdAt, devices: db.devices(u.id).length })) };
+    }],
+
+    ['POST', /^\/v2\/admin\/users$/, (req, body) => {
+      admin(req);
+      return publicUser(newUser(body.username, body.password, !!body.admin));
+    }],
+
+    ['POST', /^\/v2\/admin\/users\/([0-9a-f-]{36})\/password$/, (req, body, [id]) => {
+      admin(req);
+      const u = db.user(id);
+      if (!u) throw new HttpError(404, 'not_found');
+      if (!A.validPassword(body.password)) throw new HttpError(400, 'weak_password');
+      db.putUser({ ...u, pw: A.hashPassword(body.password) });
+      dropEncrypted(id);
+      return { ok: true };
+    }],
+
+    ['DELETE', /^\/v2\/admin\/users\/([0-9a-f-]{36})$/, (req, _b, [id]) => {
+      const { user } = admin(req);
+      if (id === user.id) throw new HttpError(400, 'cannot_delete_self');
+      if (!db.user(id)) throw new HttpError(404, 'not_found');
+      db.deleteUser(id);
+      return { ok: true };
+    }],
+  ];
+
+  async function handle(req, res) {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname;
+
+    if (req.method === 'GET' && (STATIC[p] || p === '/services.json' || p === '/link' || p === '/health')) return serveStatic(req, res, url);
+
+    const route = routes.find(([m, re]) => m === req.method && re.test(p));
+    if (!route) {
+      if (routes.some(([, re]) => re.test(p))) throw new HttpError(405, 'method_not_allowed');
+      throw new HttpError(404, 'not_found');
+    }
+    if (req.method !== 'GET' && req.method !== 'DELETE' && !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+      throw new HttpError(415, 'json_required'); // także ochrona panelu przed formularzami z innych stron
+    }
+    const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readJson(req);
+    const params = p.match(route[1]).slice(1);
+    return send(res, 200, await route[2](req, body, params));
+  }
+
+  function serveStatic(req, res, url) {
+    const p = url.pathname;
+    if (p === '/health') return send(res, 200, { ok: true });
+    if (p === '/link') {
+      const code = String(url.searchParams.get('code') || '').replace(/[^0-9A-Za-z-]/g, '').slice(0, 12);
+      res.writeHead(302, { location: `/#link=${code}`, 'cache-control': 'no-store' });
+      return res.end();
+    }
+    let file;
+    let type;
+    if (p === '/services.json') {
+      if (!servicesFile) throw new HttpError(404, 'not_found');
+      file = servicesFile;
+      type = 'application/json; charset=utf-8';
+    } else {
+      file = path.join(webDir, STATIC[p][0]);
+      type = STATIC[p][1];
+    }
+    const buf = fs.readFileSync(file);
+    res.writeHead(200, {
+      'content-type': type,
+      'content-length': buf.length,
+      'cache-control': 'no-cache',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer',
+      'x-frame-options': 'DENY',
+      'content-security-policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+    });
+    res.end(buf);
+  }
+
+  const server = http.createServer((req, res) => {
+    handle(req, res).catch((e) => {
+      if (e instanceof HttpError) return send(res, e.status, { error: e.code });
+      if (e.message === 'body_too_large') return send(res, 413, { error: 'body_too_large' });
+      if (e.message === 'bad_json') return send(res, 400, { error: 'bad_json' });
+      console.error(new Date().toISOString(), req.method, req.url, e);
+      return send(res, 500, { error: 'internal' });
+    });
+  });
+  server.requestTimeout = 30e3;
+  server.headersTimeout = 15e3;
+
+  return { server, db, links, limiter };
+}
+
+function validKeyring(k) {
+  return !!k && typeof k === 'object' && JSON.stringify(k).length <= 4096 && typeof k.ct === 'string' && typeof k.iv === 'string' && typeof k.salt === 'string';
+}
+
+function send(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    'content-type': 'application/json; charset=utf-8',
+    'content-length': Buffer.byteLength(body),
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+  });
+  res.end(body);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    let size = 0;
+    const chunks = [];
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > MAX_BODY) {
+        reject(new Error('body_too_large'));
+        req.destroy();
+      } else chunks.push(c);
+    });
+    req.on('end', () => {
+      try {
+        const v = chunks.length ? JSON.parse(Buffer.concat(chunks).toString('utf8')) : {};
+        resolve(v && typeof v === 'object' && !Array.isArray(v) ? v : {});
+      } catch {
+        reject(new Error('bad_json'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+module.exports = { createApp };

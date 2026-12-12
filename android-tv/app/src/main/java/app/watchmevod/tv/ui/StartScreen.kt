@@ -127,6 +127,10 @@ fun StartScreen(
                     Spacer(Modifier.height(14.dp))
                     Text("Połączono z komputerem ${it.pcName}", fontSize = 15.sp, color = Wmv.muted)
                 }
+                state.cloud?.let {
+                    Spacer(Modifier.height(14.dp))
+                    Text("Synchronizacja: ${it.serverName} · ${it.userName}", fontSize = 15.sp, color = Wmv.muted)
+                }
             }
         }
         if (state.contVisible.isNotEmpty()) item {

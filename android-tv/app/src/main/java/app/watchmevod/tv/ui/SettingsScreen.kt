@@ -45,6 +45,18 @@ import app.watchmevod.core.LANGUAGES
 import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
+import app.watchmevod.core.CloudActions
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.EncodeHintType
+import com.google.zxing.qrcode.QRCodeWriter
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun SettingsScreen(
@@ -56,6 +68,7 @@ fun SettingsScreen(
     onPair: (String, String) -> Unit,
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
+    cloud: CloudActions,
     onNav: (Screen) -> Unit,
 ) {
     val settings = state.settings
@@ -110,7 +123,7 @@ fun SettingsScreen(
             Card {
                 SectionTitle("Oglądaj dalej")
                 Text(
-                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera. Tu ustawiasz, ile pozycji " +
+                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera (bezpośrednio albo przez serwer). Tu ustawiasz, ile pozycji " +
                         "pokazać z jednego serwisu (wspólne z komputerem). Które serwisy trafiają na listę, wybierasz na komputerze.",
                     fontSize = 14.sp, color = Wmv.muted,
                 )
@@ -118,9 +131,10 @@ fun SettingsScreen(
                 Pill("Z jednego serwisu: najwyżej ${settings?.continuePerService ?: 3}", { dialog = "perService" })
             }
         }
-        item {
+        item { ServerCard(state, cloud, onSyncNow) }
+        if (state.cloud == null) item {
             Card {
-                SectionTitle("Połączenie z komputerem")
+                SectionTitle("Komputer bez serwera")
                 val link = settings?.sync
                 if (link != null) {
                     Text("Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region, język i limit „Oglądaj dalej” są wspólne.",
@@ -186,10 +200,11 @@ private fun Card(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, hint: String, widthDp: Int, type: KeyboardType) {
+private fun Field(value: String, onChange: (String) -> Unit, hint: String, widthDp: Int, type: KeyboardType, password: Boolean = false) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,
+        visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
         modifier = Modifier.width(widthDp.dp).tvTextField(),
         singleLine = true,
         textStyle = TextStyle(fontSize = 16.sp, color = Wmv.text, fontWeight = FontWeight.Medium),
@@ -202,4 +217,98 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, width
             cursorColor = Wmv.cyan, focusedTextColor = Wmv.text, unfocusedTextColor = Wmv.text,
         ),
     )
+}
+
+/** Serwer synchronizacji (Docker, np. na NAS-ie): jedno miejsce dla komputera, telefonu i telewizora. */
+@Composable
+private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Unit) {
+    var address by rememberSaveable { mutableStateOf(cloud.savedUrls) }
+    var withPassword by rememberSaveable { mutableStateOf(false) }
+    var user by rememberSaveable { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
+    val afterLink = remember { FocusRequester() }
+    Card {
+        SectionTitle("Serwer synchronizacji")
+        val c = state.cloud
+        val link = state.link
+        when {
+            c != null -> {
+                val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else "jeszcze nie"
+                Text(
+                    "Połączono z ${c.serverName} jako ${c.userName}. Moje platformy, region, język i „Oglądaj dalej” są wspólne " +
+                        "z komputerem i telefonem. Ostatnia synchronizacja: $last" + (c.usingUrl?.let { " · $it" } ?: "") + ".",
+                    fontSize = 14.sp, color = Wmv.text,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row {
+                    Pill(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz", onSyncNow, Modifier.focusRequester(afterLink), active = true)
+                    LaunchedEffect(c.userName) { runCatching { afterLink.requestFocus() } }
+                    Spacer(Modifier.width(12.dp))
+                    Pill("Wyloguj", cloud.logout)
+                }
+            }
+            link != null -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    QrCode(link.qrUrl, 168)
+                    Spacer(Modifier.width(24.dp))
+                    Column {
+                        Text("Kod połączenia", fontSize = 14.sp, color = Wmv.muted)
+                        Text(link.code, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Wmv.text, letterSpacing = 4.sp)
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Zeskanuj kod QR telefonem albo wpisz kod w WatchMeVod na komputerze (Ustawienia → Synchronizacja), " +
+                                "na telefonie (Ustawienia → Serwer synchronizacji) albo w panelu serwera. Kod jest ważny 10 minut.",
+                            fontSize = 14.sp, color = Wmv.muted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        // Przycisk „Połącz kodem” znika – fokus na „Anuluj”, a nie na przypadkowy element niżej.
+                        Pill("Anuluj", cloud.linkCancel, Modifier.focusRequester(afterLink))
+                        LaunchedEffect(link.code) { runCatching { afterLink.requestFocus() } }
+                    }
+                }
+            }
+            else -> {
+                Text(
+                    "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
+                        "Wpisz adres – w domu i poza domem, po przecinku. Telewizor połączysz kodem, bez wpisywania hasła.",
+                    fontSize = 14.sp, color = Wmv.muted,
+                )
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Field(address, { address = it }, "Adres serwera, np. 192.168.1.20", 420, KeyboardType.Uri)
+                    Spacer(Modifier.width(12.dp))
+                    Pill(if (state.syncBusy) "Łączę…" else "Połącz kodem", { cloud.linkStart(address) }, active = true)
+                    Spacer(Modifier.width(12.dp))
+                    Pill(if (withPassword) "Ukryj logowanie hasłem" else "Zaloguj hasłem", { withPassword = !withPassword })
+                }
+                if (withPassword) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Field(user, { user = it }, "Nazwa konta", 240, KeyboardType.Text)
+                        Spacer(Modifier.width(12.dp))
+                        Field(pass, { pass = it }, "Hasło", 240, KeyboardType.Password, password = true)
+                        Spacer(Modifier.width(12.dp))
+                        Pill("Zaloguj", { cloud.login(address, user, pass) }, active = true)
+                    }
+                }
+            }
+        }
+        state.cloudMessage?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(it, fontSize = 14.sp, color = Wmv.cyan)
+        }
+    }
+}
+
+/** Kod QR rysowany bezpośrednio (biała ramka – czytelny dla aparatu telefonu). */
+@Composable
+private fun QrCode(text: String, sizeDp: Int) {
+    val matrix = remember(text) { QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 2)) }
+    Canvas(Modifier.size(sizeDp.dp).background(Color.White, RoundedCornerShape(10.dp))) {
+        val n = matrix.width
+        val cell = size.width / n
+        for (y in 0 until n) for (x in 0 until n) {
+            if (matrix[x, y]) drawRect(Color.Black, Offset(x * cell, y * cell), Size(cell + .5f, cell + .5f))
+        }
+    }
 }

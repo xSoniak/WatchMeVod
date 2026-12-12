@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# TrueNAS SCALE 24.10+ (także 25.04): Apps → Discover Apps → ⋮ → Install via YAML.
+# Wariant bez budowania obrazu: oficjalny node:22-alpine uruchamia kod serwera z datasetu.
+#
+# Przed instalacją (Shell w TrueNAS, jako root) – ścieżki przykładowe, zamień „tank” na swoją pulę:
+#   mkdir -p /mnt/tank/apps/watchmevod-sync/data
+#   skopiuj z repozytorium katalog server/ do /mnt/tank/apps/watchmevod-sync/server
+#   i plik shared/services.json do /mnt/tank/apps/watchmevod-sync/shared/services.json
+#   chown -R 568:568 /mnt/tank/apps/watchmevod-sync/data
+# Aktualizacja: podmień pliki w server/ i shared/, potem w Apps → watchmevod-sync → Restart.
+services:
+  watchmevod-sync:
+    image: node:22-alpine
+    restart: unless-stopped
+    user: "568:568" # użytkownik „apps” w TrueNAS
+    working_dir: /app
+    command: ["node", "src/main.js"]
+    ports:
+      - "47800:47800"
+    environment:
+      WMV_DATA: /data
+      WMV_SHARED: /shared
+      WMV_NAME: "WatchMeVod"
+      # Adresy dla urządzeń: w domu i poza domem (po przecinku). Urządzenie dopisze je sobie po pierwszym połączeniu.
+      WMV_PUBLIC_URLS: "http://192.168.1.20:47800,https://wmv.example.com"
+      # 1, gdy ruch z zewnątrz przychodzi przez Cloudflare Tunnel / reverse proxy.
+      WMV_TRUST_PROXY: "1"
+      NODE_ENV: production
+      TZ: Europe/Warsaw
+    volumes:
+      - /mnt/tank/apps/watchmevod-sync/server:/app:ro
+      - /mnt/tank/apps/watchmevod-sync/shared:/shared:ro
+      - /mnt/tank/apps/watchmevod-sync/data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:47800/health"]
+      interval: 60s
+      timeout: 5s
+      retries: 3

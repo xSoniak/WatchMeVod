@@ -56,6 +56,10 @@ import app.watchmevod.core.LANGUAGES
 import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
+import app.watchmevod.core.CloudActions
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import java.text.DateFormat
+import java.util.Date
 import app.watchmevod.phone.BuildConfig
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -70,6 +74,7 @@ fun SettingsScreen(
     onPair: (String, String) -> Unit,
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
+    cloud: CloudActions,
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -124,7 +129,7 @@ fun SettingsScreen(
             CardBox {
                 SectionTitle("Oglądaj dalej")
                 Text(
-                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera. Ile pozycji pokazać z jednego serwisu " +
+                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera (bezpośrednio albo przez serwer). Ile pozycji pokazać z jednego serwisu " +
                         "(wspólne z komputerem i telewizorem):",
                     fontSize = 13.sp, color = Wmv.muted,
                 )
@@ -145,7 +150,8 @@ fun SettingsScreen(
                 }
             }
         }
-        item { PairCard(state, onPair, onSyncNow, onUnpair) }
+        item { ServerCard(state, cloud, onSyncNow) }
+        if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
         item {
             CardBox {
                 SectionTitle("O programie")
@@ -175,7 +181,7 @@ private fun PairCard(state: UiState, onPair: (String, String) -> Unit, onSyncNow
         focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
     )
     CardBox {
-        SectionTitle("Połączenie z komputerem")
+        SectionTitle("Komputer bez serwera")
         if (link != null) {
             Text(
                 "Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region, język " +
@@ -242,4 +248,99 @@ private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, sele
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } },
     )
+}
+
+/** Serwer synchronizacji (Docker, np. na NAS-ie): jedno konto dla komputera, telefonu i telewizora. */
+@Composable
+private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Unit) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    var address by rememberSaveable { mutableStateOf(cloud.savedUrls) }
+    var user by rememberSaveable { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    var editUrls by rememberSaveable { mutableStateOf(false) }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Wmv.cyan, unfocusedBorderColor = Wmv.navy3, cursorColor = Wmv.cyan,
+        focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
+    )
+    val violet = ButtonDefaults.buttonColors(containerColor = Wmv.violet)
+    CardBox {
+        SectionTitle("Serwer synchronizacji")
+        val c = state.cloud
+        if (c != null) {
+            val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else "jeszcze nie"
+            Text(
+                "Połączono z ${c.serverName} jako ${c.userName}. Moje platformy, region, język i „Oglądaj dalej” są wspólne " +
+                    "z komputerem i telewizorem. Ostatnia synchronizacja: $last" + (c.usingUrl?.let { " · $it" } ?: "") + ".",
+                fontSize = 13.sp, color = Wmv.text,
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = onSyncNow, enabled = !state.syncBusy, colors = violet) { Text(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz") }
+                OutlinedButton(onClick = cloud.logout) { Text("Wyloguj") }
+            }
+            Text("Połącz telewizor: wpisz kod z ekranu telewizora.", fontSize = 13.sp, color = Wmv.muted)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    // Bez zmiany wielkości liter w trakcie pisania (klawiatura gubiłaby znaki) – serwer i tak ją pomija.
+                    value = code, onValueChange = { v -> code = v.filter { it.isLetterOrDigit() || it == '-' }.take(9) },
+                    modifier = Modifier.weight(1f), singleLine = true, label = { Text("Kod, np. ABCD-EFGH") },
+                    shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done,
+                        capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false,
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); cloud.approve(code); code = "" }),
+                )
+                Spacer(Modifier.width(10.dp))
+                Button(onClick = { keyboard?.hide(); cloud.approve(code); code = "" }, enabled = code.length >= 8, colors = violet) { Text("Połącz") }
+            }
+            if (editUrls) {
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it },
+                    modifier = Modifier.fillMaxWidth(), label = { Text("Adresy serwera (po przecinku)") },
+                    shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { cloud.setUrls(address); editUrls = false }, colors = violet) { Text("Zapisz adresy") }
+                    TextButton(onClick = { editUrls = false }) { Text("Anuluj") }
+                }
+            } else {
+                TextButton(onClick = { address = c.urls.joinToString(", "); editUrls = true }) {
+                    Text("Adresy: " + c.urls.joinToString(", "), fontSize = 12.sp, color = Wmv.muted)
+                }
+            }
+        } else {
+            Text(
+                "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
+                    "Podaj adres w domu i – jeśli masz – poza domem, po przecinku.",
+                fontSize = 13.sp, color = Wmv.muted,
+            )
+            OutlinedTextField(
+                value = address, onValueChange = { address = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true,
+                label = { Text("Adres serwera, np. 192.168.1.20") },
+                shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                value = user, onValueChange = { user = it.trim() },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nazwa konta") },
+                shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+            OutlinedTextField(
+                value = pass, onValueChange = { pass = it },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Hasło") },
+                visualTransformation = PasswordVisualTransformation(),
+                shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); cloud.login(address, user, pass) }),
+            )
+            Button(onClick = { keyboard?.hide(); cloud.login(address, user, pass) }, enabled = !state.syncBusy, colors = violet) {
+                Text(if (state.syncBusy) "Łączę…" else "Zaloguj")
+            }
+        }
+        state.cloudMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
+    }
 }

@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { createApp } = require('../src/app');
+const records = require('../src/records');
+
+async function start(t, opts = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-sync-'));
+  const app = createApp({ dataDir: dir, version: '0.0.0', publicUrls: ['http://192.168.1.20:47800'], ...opts });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  t.after(() => {
+    app.server.close();
+    app.server.closeAllConnections();
+    app.db.flush();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+  const base = `http://127.0.0.1:${app.server.address().port}`;
+  const call = async (method, p, body, token) => {
+    const headers = {};
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (token) headers.authorization = `Bearer ${token}`;
+    const r = await fetch(base + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const text = await r.text();
+    return { status: r.status, body: text.startsWith('{') ? JSON.parse(text) : text };
+  };
+  return { ...app, dir, base, call };
+}
+
+test('pierwsze konto, logowanie, limit prób', async (t) => {
+  const s = await start(t);
+  const info = await s.call('GET', '/v2/info');
+  assert.equal(info.body.protocol, 2);
+  assert.equal(info.body.setup, true);
+  assert.deepEqual(info.body.urls, ['http://192.168.1.20:47800']);
+
+  assert.equal((await s.call('POST', '/v2/setup', { username: 'ola', password: 'krotkie' })).body.error, 'weak_password');
+  const setup = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', deviceName: 'Laptop', kind: 'pc' });
+  assert.equal(setup.status, 200);
+  assert.equal(setup.body.user.admin, true);
+  assert.equal((await s.call('POST', '/v2/setup', { username: 'x', password: 'tajnehaslo1' })).status, 409, 'drugi raz nie');
+  assert.equal((await s.call('GET', '/v2/info')).body.setup, false);
+
+  // Bez nagłówka JSON – odrzucone (formularz z obcej strony nie przejdzie).
+  const raw = await fetch(s.base + '/v2/login', { method: 'POST', body: '{"username":"ola"}' });
+  assert.equal(raw.status, 415);
+
+  const login = await s.call('POST', '/v2/login', { username: 'OLA', password: 'tajnehaslo1', deviceName: 'Telefon', kind: 'phone' });
+  assert.equal(login.status, 200, 'nazwa bez rozróżniania wielkości liter');
+  const me = await s.call('GET', '/v2/me', undefined, login.body.token);
+  assert.equal(me.body.devices.length, 2);
+  assert.equal(me.body.devices.find((d) => d.current).kind, 'phone');
+  assert.equal(JSON.stringify(me.body).includes('tokenHash'), false);
+
+  for (let i = 0; i < 10; i++) assert.equal((await s.call('POST', '/v2/login', { username: 'ola', password: 'zlehaslo123' })).status, 403);
+  assert.equal((await s.call('POST', '/v2/login', { username: 'ola', password: 'tajnehaslo1' })).status, 429, 'blokada po 10 próbach');
+
+  // Wylogowanie unieważnia token.
+  assert.equal((await s.call('POST', '/v2/logout', {}, login.body.token)).status, 200);
+  assert.equal((await s.call('GET', '/v2/me', undefined, login.body.token)).status, 401);
+});
+
+test('synchronizacja: ostatni zapis wygrywa, kursor, usuwanie', async (t) => {
+  const s = await start(t);
+  const a = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', deviceName: 'PC' })).body.token;
+  const b = (await s.call('POST', '/v2/login', { username: 'ola', password: 'tajnehaslo1', deviceName: 'TV', kind: 'tv' })).body.token;
+
+  const r1 = await s.call('POST', '/v2/sync', { cursor: 0, changes: [
+    { k: 's:region', v: 'PL', t: 1000 },
+    { k: 's:myPlatforms', v: ['netflix'], t: 1000 },
+    { k: 'zly klucz', v: 1, t: 1000 },
+    { k: 's:bez', t: 1000 },
+  ] }, a);
+  assert.equal(r1.body.accepted, 2);
+  assert.equal(r1.body.cursor, 2);
+  assert.equal(typeof r1.body.time, 'number');
+
+  // TV: starsza zmiana przegrywa, nowsza wygrywa.
+  const r2 = await s.call('POST', '/v2/sync', { cursor: 0, changes: [
+    { k: 's:region', v: 'DE', t: 500 },
+    { k: 's:myPlatforms', v: ['max'], t: 2000 },
+  ] }, b);
+  assert.equal(r2.body.accepted, 1);
+  const m = Object.fromEntries(r2.body.changes.map((r) => [r.k, r.v]));
+  assert.deepEqual(m, { 's:region': 'PL', 's:myPlatforms': ['max'] });
+
+  // PC od swojego kursora dostaje tylko zmianę TV.
+  const r3 = await s.call('POST', '/v2/sync', { cursor: r1.body.cursor, changes: [] }, a);
+  assert.deepEqual(r3.body.changes.map((r) => [r.k, r.v]), [['s:myPlatforms', ['max']]]);
+
+  // Usunięcie to znacznik z czasem.
+  const r4 = await s.call('POST', '/v2/sync', { cursor: r3.body.cursor, changes: [{ k: 's:region', del: true, t: 3000 }] }, a);
+  assert.equal(r4.body.changes.at(-1).del, true);
+
+  // Zegar z przyszłości jest przycinany do czasu serwera.
+  const far = Date.now() + 365 * 24 * 3600e3;
+  const r5 = await s.call('POST', '/v2/sync', { cursor: 0, changes: [{ k: 'c:x', v: 1, t: far }] }, a);
+  assert.ok(r5.body.changes.find((r) => r.k === 'c:x').t < far - 1e9);
+
+  // Dane innego konta są osobno.
+  await s.call('POST', '/v2/admin/users', { username: 'kuba', password: 'innehaslo1' }, a);
+  const k = (await s.call('POST', '/v2/login', { username: 'kuba', password: 'innehaslo1' })).body.token;
+  assert.deepEqual((await s.call('POST', '/v2/sync', { cursor: 0, changes: [] }, k)).body.changes, []);
+
+  // Dane przetrwają restart (zapis na dysk).
+  s.db.flush();
+  const saved = JSON.parse(fs.readFileSync(path.join(s.dir, 'users', `${(await s.call('GET', '/v2/me', undefined, a)).body.user.id}.json`), 'utf8'));
+  assert.equal(saved.records['s:myPlatforms'].v[0], 'max');
+});
+
+test('łączenie telewizora kodem', async (t) => {
+  const s = await start(t);
+  const pc = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;
+  const st = (await s.call('POST', '/v2/link/start', { deviceName: 'Sharp TV', kind: 'tv' })).body;
+  assert.match(st.userCode, /^[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/);
+  assert.equal((await s.call('POST', '/v2/link/poll', { pollId: st.pollId })).body.pending, true);
+  assert.equal((await s.call('POST', '/v2/link/approve', { userCode: 'AAAA-AAAA' }, pc)).status, 404);
+  assert.equal((await s.call('POST', '/v2/link/approve', { userCode: st.userCode })).status, 401, 'tylko zalogowany');
+  const chk = await s.call('POST', '/v2/link/check', { userCode: st.userCode.toLowerCase().replace('-', '') }, pc);
+  assert.equal(chk.body.deviceName, 'Sharp TV');
+  assert.equal((await s.call('POST', '/v2/link/approve', { userCode: st.userCode }, pc)).status, 200);
+  const done = await s.call('POST', '/v2/link/poll', { pollId: st.pollId });
+  assert.equal(done.status, 200);
+  assert.equal(done.body.user.name, 'ola');
+  assert.equal((await s.call('GET', '/v2/me', undefined, done.body.token)).body.devices.find((d) => d.current).kind, 'tv');
+  assert.equal((await s.call('POST', '/v2/link/poll', { pollId: st.pollId })).status, 410, 'token wydany raz');
+});
+
+test('klucz i zaszyfrowane logowania; reset hasła przez administratora', async (t) => {
+  const s = await start(t);
+  const admin = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;
+  const kuba = await s.call('POST', '/v2/admin/users', { username: 'kuba', password: 'innehaslo1' }, admin);
+  const k = (await s.call('POST', '/v2/login', { username: 'kuba', password: 'innehaslo1' })).body.token;
+  assert.equal((await s.call('GET', '/v2/admin/users', undefined, k)).status, 403);
+
+  const ring = { v: 1, salt: 'c2FsdA', iter: 600000, iv: 'aXY', ct: 'Y3Q' };
+  assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring }, k)).status, 200);
+  assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring }, k)).status, 409);
+  await s.call('POST', '/v2/sync', { cursor: 0, changes: [{ k: 'x:netflix', v: { iv: 'a', ct: 'b' }, t: 10 }] }, k);
+
+  // Zmiana własnego hasła z przepakowanym kluczem – logowania zostają.
+  assert.equal((await s.call('POST', '/v2/password', { oldPassword: 'zle', newPassword: 'nowehaslo1' }, k)).status, 403);
+  assert.equal((await s.call('POST', '/v2/password', { oldPassword: 'innehaslo1', newPassword: 'nowehaslo1', keyring: { ...ring, ct: 'bm93eQ' } }, k)).status, 200);
+  assert.equal((await s.call('GET', '/v2/keyring', undefined, k)).body.keyring.ct, 'bm93eQ');
+
+  // Reset przez administratora: klucz i zaszyfrowane dane przepadają.
+  assert.equal((await s.call('POST', `/v2/admin/users/${kuba.body.id}/password`, { password: 'resethaslo1' }, admin)).status, 200);
+  assert.equal((await s.call('GET', '/v2/keyring', undefined, k)).body.keyring, null);
+  const x = (await s.call('POST', '/v2/sync', { cursor: 0, changes: [] }, k)).body.changes.find((r) => r.k === 'x:netflix');
+  assert.equal(x.del, true);
+
+  assert.equal((await s.call('DELETE', `/v2/admin/users/${kuba.body.id}`, undefined, admin)).status, 200);
+  assert.equal((await s.call('GET', '/v2/me', undefined, k)).status, 401);
+});
+
+test('panel i pliki statyczne', async (t) => {
+  const s = await start(t);
+  const r = await fetch(s.base + '/');
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  const link = await fetch(s.base + '/link?code=ABCD-EFGH<x>', { redirect: 'manual' });
+  assert.equal(link.headers.get('location'), '/#link=ABCD-EFGHx');
+  assert.equal((await fetch(s.base + '/services.json')).status, 200);
+  assert.equal((await fetch(s.base + '/../db.json')).status, 404);
+});
+
+test('rekordy: sprzątanie usuniętych i pełna synchronizacja', () => {
+  const store = { seq: 0, records: {} };
+  records.apply(store, [{ k: 'c:a', v: 1, t: 10 }, { k: 'c:b', v: 2, t: 10 }], { now: 100, deviceId: 'd1' });
+  records.apply(store, [{ k: 'c:a', del: true, t: 20 }], { now: 100, deviceId: 'd1' });
+  const old = records.since(store, 0).cursor;
+  records.gc(store, 20 + records.TOMBSTONE_TTL_MS + 1);
+  assert.equal(store.records['c:a'], undefined);
+  assert.equal(records.since(store, 1).full, true, 'kursor sprzed sprzątania');
+  assert.equal(records.since(store, old).full, false);
+  assert.equal(records.since(store, 99).full, true, 'kursor z innego serwera');
+  // Remis czasu: wygrywa większy identyfikator urządzenia – wszędzie tak samo.
+  assert.equal(records.wins({ t: 5, d: 'b' }, { t: 5, d: 'a' }), true);
+  assert.equal(records.wins({ t: 5, d: 'a' }, { t: 5, d: 'b' }), false);
+});

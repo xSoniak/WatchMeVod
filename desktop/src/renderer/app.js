@@ -439,6 +439,7 @@ function renderSettings() {
   );
   $('#sync-on').checked = s.sync.enabled;
   renderSync();
+  renderCloud();
   renderContSettings();
   wmv.info().then((i) => {
     const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
@@ -555,6 +556,110 @@ async function renderSync(status) {
             h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.remove(d.id)) }, 'Usuń'))))
       : h('p', { class: 'muted' }, 'Brak.'),
   );
+}
+
+// ---------- serwer synchronizacji (protokół 2) ----------
+const CLOUD_ERRORS = {
+  network: 'Brak połączenia z serwerem. Program działa dalej na danych z tego komputera.',
+  no_address: 'Brak adresu serwera.',
+  bad_address: 'To nie wygląda na adres serwera (np. 192.168.1.20:47800 albo https://wmv.twojadomena.pl).',
+  not_wmv: 'Pod tym adresem nie ma serwera WatchMeVod Sync.',
+  other_server: 'Pod tym adresem odpowiada inny serwer WatchMeVod Sync.',
+  needs_setup: 'Serwer nie ma jeszcze kont. Otwórz panel serwera w przeglądarce i utwórz konto administratora.',
+  bad_credentials: 'Zła nazwa konta albo hasło.',
+  too_many_attempts: 'Za dużo nieudanych prób logowania. Spróbuj za 15 minut.',
+  unauthorized: 'Serwer wylogował ten komputer (usunięty w panelu albo zmienione konto). Zaloguj się ponownie.',
+  bad_code: 'Nie ma takiego kodu albo wygasł. Sprawdź kod na telewizorze.',
+};
+const cloudErr = (e) => CLOUD_ERRORS[e] || `Błąd: ${e}`;
+
+async function renderCloud(st) {
+  st = st || (await wmv.cloud.status());
+  const box = $('#cloud-box');
+  if (!box) return;
+  const focused = document.activeElement && box.contains(document.activeElement) ? document.activeElement.id : null;
+  if (!st.loggedIn) {
+    const msg = h('p', { class: 'muted small-note', id: 'cloud-msg' }, st.error ? cloudErr(st.error) : '');
+    const login = async () => {
+      msg.textContent = 'Łączenie…';
+      const r = await wmv.cloud.login($('#cloud-addr').value, $('#cloud-user').value, $('#cloud-pass').value);
+      if (r.error) {
+        msg.textContent = cloudErr(r.error);
+        if (r.error === 'needs_setup') msg.append(' ', h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel(normalizeAddr($('#cloud-addr').value)) }, 'Otwórz panel'));
+        return;
+      }
+      $('#cloud-pass').value = '';
+      toast(`Połączono z serwerem jako ${r.user?.name}.`);
+      renderCloud(r);
+    };
+    box.replaceChildren(
+      h('div', { class: 'row' },
+        h('label', { class: 'grow' }, 'Adres serwera (w domu i/lub poza domem, po przecinku)',
+          h('input', { id: 'cloud-addr', type: 'text', spellcheck: 'false', placeholder: '192.168.1.20:47800, https://wmv.twojadomena.pl', value: st.urls.join(', ') }))),
+      h('div', { class: 'row', style: { 'margin-top': '10px' } },
+        h('label', { class: 'grow' }, 'Nazwa konta', h('input', { id: 'cloud-user', type: 'text', spellcheck: 'false', autocomplete: 'username', value: st.user?.name || '' })),
+        h('label', { class: 'grow' }, 'Hasło', h('input', { id: 'cloud-pass', type: 'password', autocomplete: 'current-password', onkeydown: (e) => e.key === 'Enter' && login() }))),
+      h('div', { class: 'row-btns' }, h('button', { onclick: login }, 'Zaloguj')),
+      msg,
+    );
+  } else {
+    const when = st.lastSync ? new Date(st.lastSync).toLocaleString('pl-PL') : 'jeszcze nie';
+    const linkMsg = h('p', { class: 'muted small-note' });
+    const approve = async () => {
+      const code = $('#cloud-code').value;
+      const c = await wmv.cloud.linkCheck(code);
+      if (c.error) return (linkMsg.textContent = cloudErr(c.error));
+      if (!confirm(`Połączyć urządzenie „${c.deviceName}” z kontem ${st.user.name}?`)) return;
+      const r = await wmv.cloud.linkApprove(code);
+      if (r.error) return (linkMsg.textContent = cloudErr(r.error));
+      $('#cloud-code').value = '';
+      linkMsg.textContent = '';
+      toast(`Połączono: ${c.deviceName}`);
+    };
+    box.replaceChildren(
+      h('p', {}, 'Połączono z ', h('b', {}, st.serverName || 'WatchMeVod Sync'), ' jako ', h('b', {}, st.user?.name || '?'), '.'),
+      h('p', { class: 'muted small-note' },
+        st.syncing ? 'Synchronizacja…' : `Ostatnia synchronizacja: ${when}`,
+        st.usingUrl ? ` · adres: ${st.usingUrl}` : ''),
+      st.error ? h('p', { class: 'small-note warn' }, cloudErr(st.error)) : '',
+      h('div', { class: 'row', style: { 'margin-top': '12px' } },
+        h('label', { class: 'grow' }, 'Adresy serwera (najpierw próbowany lokalny, potem pozostałe)',
+          h('input', { id: 'cloud-urls', type: 'text', spellcheck: 'false', value: st.urls.join(', ') }))),
+      h('div', { class: 'row-btns' },
+        h('button', { class: 'ghost small', onclick: async () => {
+          const r = await wmv.cloud.setUrls($('#cloud-urls').value);
+          if (r.error) return toast(cloudErr(r.error), 5000);
+          toast('Adresy zapisane.');
+          renderCloud(r);
+        } }, 'Zapisz adresy'),
+        h('button', { class: 'ghost small', onclick: async () => renderCloud(await wmv.cloud.sync()) }, 'Synchronizuj teraz'),
+        h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel() }, 'Otwórz panel serwera'),
+        h('button', { class: 'ghost small', onclick: async () => {
+          if (!confirm('Wylogować ten komputer z serwera? Dane zostają na komputerze.')) return;
+          renderCloud(await wmv.cloud.logout());
+        } }, 'Wyloguj')),
+      h('label', { class: 'switch', style: { 'margin-top': '14px' } },
+        h('input', { type: 'checkbox', checked: st.sessions, disabled: !st.canSessions, onchange: async (e) => renderCloud(await wmv.cloud.setSessions(e.target.checked)) }),
+        ' Synchronizuj logowania do serwisów między komputerami'),
+      h('p', { class: 'muted small-note' }, st.canSessions
+        ? 'Ciasteczka logowania są szyfrowane na komputerze kluczem z Twojego hasła – serwer ich nie odczyta. Logowanie trafia tylko na komputer, który w danym serwisie nie jest zalogowany. Telefon i telewizor otwierają serwisy w ich aplikacjach, więc tam logujesz się osobno.'
+        : 'Niedostępne: klucz szyfrowania powstaje przy logowaniu hasłem. Wyloguj się i zaloguj ponownie.'),
+      h('h4', {}, 'Połącz telewizor'),
+      h('p', { class: 'muted small-note' }, 'Na telewizorze: Ustawienia → Serwer synchronizacji → Połącz kodem. Wpisz tu kod z ekranu.'),
+      h('div', { class: 'row', style: { 'margin-top': '8px' } },
+        h('input', { id: 'cloud-code', type: 'text', spellcheck: 'false', placeholder: 'ABCD-EFGH', maxlength: '9', onkeydown: (e) => e.key === 'Enter' && approve() }),
+        h('button', { class: 'ghost small', onclick: approve }, 'Połącz')),
+      linkMsg,
+    );
+  }
+  if (focused && $('#' + focused)) $('#' + focused).focus();
+}
+
+function normalizeAddr(text) {
+  let t = String(text || '').split(/[\s,]+/).filter(Boolean)[0] || '';
+  if (t && !/^https?:\/\//i.test(t)) t = `http://${t}`;
+  if (/^http:\/\/[^/:]+$/i.test(t)) t += ':47800';
+  return t;
 }
 
 // ---------- pasek serwisu ----------
@@ -750,6 +855,13 @@ async function init() {
   wmv.on.widevine((w) => {
     state.widevine = w;
     renderStart();
+  });
+  wmv.on.cloud((st) => {
+    if (state.screen === 'settings' && state.settingsTab === 'sync') {
+      // Nie przerywamy wpisywania (adres, kod): odświeżamy tylko, gdy pole nie ma fokusu.
+      const a = document.activeElement;
+      if (!(a && a.tagName === 'INPUT' && $('#cloud-box')?.contains(a))) renderCloud(st);
+    }
   });
   wmv.on.sync((m) => {
     if (m.paired) toast(`Sparowano: ${m.paired}`);

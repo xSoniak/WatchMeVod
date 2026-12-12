@@ -3,15 +3,18 @@
 'use strict';
 
 const path = require('node:path');
-const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu } = require('electron');
+const fs = require('node:fs');
+const os = require('node:os');
+const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu, safeStorage } = require('electron');
 const { loadServices, publicService, buildSearchUrl, resolveService, pickServer, serverUrls, normalizeServerUrl } = require('./services');
 const { Settings } = require('./settings');
 const { JustWatch } = require('./justwatch');
 const { Logos } = require('./logos');
 const { AdBlock } = require('./adblock');
-const { ServiceViews, chromeUserAgent } = require('./views');
+const { ServiceViews, chromeUserAgent, baseDomain } = require('./views');
 const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
 const { SyncServer } = require('./sync-server');
+const { CloudSync, EXTRA_COOKIE_DOMAINS } = require('./cloud-sync');
 const { ContinueStore, Covers, continueSettings } = require('./continue');
 const { AccountImport } = require('./continue-import');
 const desktopEntry = require('./desktop-entry');
@@ -28,6 +31,7 @@ let win;
 let views;
 let settings;
 let sync;
+let cloud;
 let services;
 let justwatch;
 let logos;
@@ -255,6 +259,7 @@ function registerIpc() {
     const { local, remote } = s.server ? serverUrls(s, settings.get().serviceUrls) : {};
     const homes = [s.home, local, remote].filter(Boolean);
     if (homes.length) await views.clearData(s, homes);
+    cloud?.forgetSession(id);
   });
   ipcMain.handle('svc:set-url', (_e, { id, local, remote }) => {
     const s = serviceById(id);
@@ -345,6 +350,27 @@ function registerIpc() {
     sync.removeDevice(id);
     return sync.status();
   });
+  // Serwer WatchMeVod Sync (protokół 2). Błędy wracają jako { error: kod }.
+  const cloudCall = (fn) => async (_e, arg) => {
+    try {
+      return await fn(arg || {});
+    } catch (e) {
+      return { ...cloud.status(), error: e.code || e.message };
+    }
+  };
+  ipcMain.handle('cloud:status', () => cloud.status());
+  ipcMain.handle('cloud:probe', cloudCall(({ address }) => cloud.probe(address)));
+  ipcMain.handle('cloud:login', cloudCall(({ address, username, password }) => cloud.login(address, username, password)));
+  ipcMain.handle('cloud:logout', cloudCall(() => cloud.logout()));
+  ipcMain.handle('cloud:sync', cloudCall(() => cloud.syncNow()));
+  ipcMain.handle('cloud:urls', cloudCall(({ text }) => cloud.setUrls(text)));
+  ipcMain.handle('cloud:sessions', cloudCall(({ on }) => cloud.setSessions(on)));
+  ipcMain.handle('cloud:link-check', cloudCall(({ code }) => cloud.checkLink(code)));
+  ipcMain.handle('cloud:link-approve', cloudCall(({ code }) => cloud.approveLink(code)));
+  ipcMain.handle('cloud:panel', (_e, url) => {
+    const u = String(url || cloud.status().usingUrl || cloud.status().urls[0] || '');
+    if (/^https?:\/\/[^\s]+$/i.test(u)) shell.openExternal(u);
+  });
   ipcMain.handle('open:external', (_e, url) => {
     if (/^https:\/\//i.test(url)) shell.openExternal(url);
   });
@@ -395,6 +421,16 @@ app.whenReady().then(async () => {
     getContinue: () => cont.list(settings.get()),
     onPaired: (d) => send('sync', { paired: d.name, status: sync.status() }),
   });
+  cloud = new CloudSync({
+    dir: app.getPath('userData'),
+    settings,
+    cont,
+    serviceIds: services.map((x) => x.id),
+    deviceName: `WatchMeVod – ${os.hostname()}`.slice(0, 60),
+    secrets: cloudSecrets(path.join(app.getPath('userData'), 'cloud-secret.json')),
+    cookies: serviceCookies(),
+    onStatus: (st) => send('cloud', st),
+  });
   settings.onChange((s) => {
     send('settings', s);
     send('continue', cont.list(s));
@@ -406,6 +442,88 @@ app.whenReady().then(async () => {
   contImport.start();
   if (Object.values(settings.get().adblock).some(Boolean)) adblock.load().catch(() => {});
   if (settings.get().sync.enabled) sync.start().catch(() => settings.update({ sync: { enabled: false } }));
+  cloud.start();
 });
+
+// Token i klucz logowań: zaszyfrowane kluczem systemu (KWallet / GNOME Keyring), gdy jest dostępny.
+function cloudSecrets(file) {
+  return {
+    load() {
+      try {
+        const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+        if (d.enc) return JSON.parse(safeStorage.decryptString(Buffer.from(d.enc, 'base64')));
+        return d.plain || null;
+      } catch {
+        return null;
+      }
+    },
+    save(obj) {
+      if (!obj) return fs.rmSync(file, { force: true });
+      const json = JSON.stringify(obj);
+      const out = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(json).toString('base64') } : { plain: obj };
+      fs.writeFileSync(file, JSON.stringify(out), { mode: 0o600 });
+    },
+  };
+}
+
+// Ciasteczka serwisu w sesji WatchMeVod – do przenoszenia logowania między komputerami.
+// Serwery domowe (Plex, Jellyfin) pomijamy: tam logowanie jest w pamięci strony, nie w ciasteczkach.
+function serviceCookies() {
+  const domainsOf = (id) => {
+    const s = services.find((x) => x.id === id);
+    if (!s || s.server || !/^https:/.test(s.home)) return null;
+    return [baseDomain(s.home), ...(EXTRA_COOKIE_DOMAINS[id] || [])];
+  };
+  const match = (c, bases) => {
+    const d = c.domain.replace(/^\./, '');
+    return bases.some((b) => d === b || d.endsWith('.' + b));
+  };
+  const all = async (id) => {
+    const bases = domainsOf(id);
+    if (!bases || !views) return null;
+    return (await views.session.cookies.get({})).filter((c) => match(c, bases));
+  };
+  return {
+    async export(id) {
+      const list = await all(id);
+      if (!list) return null;
+      return list
+        .filter((c) => !c.session || c.httpOnly) // trwałe + sesyjne logowania
+        .map(({ domain, hostOnly, path: p, name, value, secure, httpOnly, expirationDate, sameSite }) => ({
+          domain, hostOnly, path: p, name, value, secure, httpOnly, expirationDate, sameSite,
+        }));
+    },
+    // Zalogowany = ma już większość ciasteczek httpOnly z zapisanego logowania.
+    async has(id, remote) {
+      const list = await all(id);
+      if (!list || !list.length) return false;
+      const want = (remote || []).filter((c) => c.httpOnly).map((c) => `${c.domain}|${c.name}`);
+      if (!want.length) return true;
+      const have = new Set(list.map((c) => `${c.domain}|${c.name}`));
+      return want.filter((k) => have.has(k)).length / want.length >= 0.8;
+    },
+    async import(id, list) {
+      if (!views) throw new Error('views_not_ready');
+      const ses = views.session;
+      const nowSec = Date.now() / 1000;
+      for (const c of list) {
+        if (c.expirationDate && c.expirationDate < nowSec) continue;
+        const host = c.domain.replace(/^\./, '');
+        await ses.cookies.set({
+          url: `http${c.secure ? 's' : ''}://${host}${c.path || '/'}`,
+          name: c.name,
+          value: c.value,
+          domain: c.hostOnly ? undefined : c.domain,
+          path: c.path,
+          secure: c.secure,
+          httpOnly: c.httpOnly,
+          expirationDate: c.expirationDate,
+          sameSite: c.sameSite,
+        }).catch(() => {});
+      }
+      views.reload(id);
+    },
+  };
+}
 
 app.on('window-all-closed', () => app.quit());

@@ -18,7 +18,10 @@ interfejs (Material 3 zamiast Compose for TV).
   „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
 - **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
   serwisu (1–5), parowanie z komputerem, wersja.
-- **Synchronizacja z komputerem:** jak na TV, ten sam protokół i ten sam kod parowania
+- **Serwer synchronizacji** ([server/README.md](../server/README.md)): logowanie nazwą konta i hasłem.
+  Ustawienia i „Oglądaj dalej” są wspólne z komputerami i telewizorami. Telefon zatwierdza też kod
+  z telewizora (pole „Połącz telewizor”). Bez połączenia aplikacja działa na zapisanej kopii.
+- **Synchronizacja z komputerem bez serwera:** jak na TV, ten sam protokół i ten sam kod parowania
   ([protokół](../shared/sync-protocol.md)). Telefon i telewizor mogą być sparowane jednocześnie.
   Działa tylko w sieci domowej, bo komputer nie wystawia niczego do internetu.
 

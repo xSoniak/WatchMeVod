@@ -7,6 +7,10 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.watchmevod.core.data.Apps
+import app.watchmevod.core.data.CloudException
+import app.watchmevod.core.data.CloudSync
+import app.watchmevod.core.data.LocalSettings
+import app.watchmevod.core.data.ServerInfo
 import app.watchmevod.core.data.ContinueItem
 import app.watchmevod.core.data.InstalledApp
 import app.watchmevod.core.data.JustWatch
@@ -52,9 +56,15 @@ data class UiState(
     val search: SearchState = SearchState(),
     val syncBusy: Boolean = false,
     val syncMessage: String? = null,
+    /** Komunikat serwera synchronizacji (osobno od połączenia bezpośrednio z komputerem). */
+    val cloudMessage: String? = null,
     val message: String? = null,
     /** „Oglądaj dalej” z komputera (puste bez połączenia). */
     val cont: List<ContinueItem> = emptyList(),
+    /** Serwer synchronizacji (protokół 2); null = nie zalogowano. */
+    val cloud: CloudView? = null,
+    /** Łączenie kodem w toku (telewizor): kod do pokazania i adres do kodu QR. */
+    val link: LinkView? = null,
 ) {
     /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów. */
     val mine: Set<String> get() = settings?.myPlatforms ?: installed.keys
@@ -62,6 +72,28 @@ data class UiState(
     /** „Oglądaj dalej” do pokazania: najwyżej N pozycji z jednego serwisu, kolejność z komputera. */
     val contVisible: List<ContinueItem> get() = limitPerService(cont, settings?.continuePerService ?: 3)
 }
+
+data class CloudView(
+    val serverName: String,
+    val userName: String,
+    val urls: List<String>,
+    val usingUrl: String?,
+    val lastSync: Long,
+)
+
+data class LinkView(val code: String, val qrUrl: String, val expiresAt: Long)
+
+/** Akcje serwera synchronizacji dla ekranów ustawień (TV i telefon). */
+class CloudActions(
+    val login: (address: String, username: String, password: String) -> Unit,
+    val linkStart: (address: String) -> Unit,
+    val linkCancel: () -> Unit,
+    val approve: (code: String) -> Unit,
+    val setUrls: (text: String) -> Unit,
+    val logout: () -> Unit,
+    /** Zapamiętane adresy (podpowiedź w polu po wylogowaniu). */
+    val savedUrls: String,
+)
 
 fun limitPerService(items: List<ContinueItem>, max: Int): List<ContinueItem> {
     val n = max.coerceIn(1, 5)
@@ -77,6 +109,9 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val apps = Apps(app)
     private val sync = SyncClient(http)
+    private val cloud = CloudSync(http, java.io.File(app.filesDir, "cloud.json"))
+    private var linkJob: Job? = null
+    @Volatile private var foreground = false
     private val justWatch = JustWatch(http) { _state.value.services }
 
     private val _state = MutableStateFlow(UiState())
@@ -90,12 +125,20 @@ class AppState(app: Application) : AndroidViewModel(app) {
     init {
         val services = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
         _state.update { it.copy(services = services) }
-        runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
+        if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(), cloud = cloudView()) }
+        else runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s) } } }
         refreshApps()
         viewModelScope.launch {
             syncNow(quiet = true)
             loadLogos()
+        }
+        // Serwer: co minutę, gdy aplikacja jest na ekranie (zmiany z komputera i innych urządzeń).
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000)
+                if (foreground && cloud.data.loggedIn) syncNow(quiet = true)
+            }
         }
     }
 
@@ -114,8 +157,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Po powrocie do aplikacji: ktoś mógł doinstalować serwis albo zmienić ustawienia na komputerze. */
     fun onResume() {
+        foreground = true
         refreshApps()
         viewModelScope.launch { syncNow(quiet = true) }
+    }
+
+    fun onPause() {
+        foreground = false
     }
 
     private fun refreshApps() {
@@ -287,6 +335,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Ostatni zapis wygrywa: nowszy stan z komputera zapisujemy, nowszy z TV wysyłamy. */
     suspend fun syncNow(quiet: Boolean = false) {
+        if (cloud.data.loggedIn) return cloudSync(quiet)
         val local = prefs.get()
         val link = local.sync ?: return
         if (!quiet) _state.update { it.copy(syncBusy = true, syncMessage = "Synchronizuję…") }
@@ -314,6 +363,137 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun syncNowAsync() = viewModelScope.launch { syncNow() }
 
     private suspend fun pushToPc() {
-        if (prefs.get().sync != null) syncNow(quiet = true)
+        if (cloud.data.loggedIn || prefs.get().sync != null) syncNow(quiet = true)
     }
+
+    // ---------- serwer synchronizacji (protokół 2) ----------
+
+    private fun cloudView(): CloudView? {
+        val d = cloud.data
+        if (!d.loggedIn) return null
+        return CloudView(d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync)
+    }
+
+    private val kind: String get() = if (apps.isTv) "tv" else "phone"
+
+    private suspend fun cloudSync(quiet: Boolean) {
+        if (!quiet) _state.update { it.copy(syncBusy = true, cloudMessage = "Synchronizuję…") }
+        try {
+            val p = prefs.get()
+            val remote = cloud.sync(LocalSettings(p.myPlatforms, p.region, p.language, p.continuePerService, p.updatedAt))
+            prefs.applyCloud(remote)
+            _state.update {
+                it.copy(cont = cloud.continueList(), cloud = cloudView(), syncBusy = false,
+                    cloudMessage = if (quiet) it.cloudMessage else "Ustawienia zgodne z serwerem.")
+            }
+            if (remote.region != null) loadLogos()
+        } catch (e: CloudException) {
+            _state.update {
+                it.copy(cloud = cloudView(), syncBusy = false,
+                    cloudMessage = if (quiet && !e.unauthorized) it.cloudMessage else e.text)
+            }
+        }
+    }
+
+    private suspend fun afterLogin() {
+        prefs.setSync(null) // połączenie bezpośrednio z komputerem zastępuje serwer
+        contFile.delete()
+        _state.update { it.copy(link = null, cloud = cloudView()) }
+        cloudSync(quiet = true)
+        val d = cloud.data
+        _state.update { it.copy(syncBusy = false, cloudMessage = "Połączono z serwerem ${d.serverName ?: ""} jako ${d.userName}. Ustawienia pobrane.") }
+    }
+
+    /** Logowanie hasłem (telefon; na TV jako wyjście awaryjne). */
+    fun cloudLogin(address: String, username: String, password: String) {
+        if (username.isBlank() || password.isEmpty()) {
+            _state.update { it.copy(cloudMessage = "Wpisz nazwę konta i hasło.") }
+            return
+        }
+        viewModelScope.launch {
+            _state.update { it.copy(syncBusy = true, cloudMessage = "Łączę z serwerem…") }
+            try {
+                cloud.login(address, username, password, deviceName(), kind)
+                afterLogin()
+            } catch (e: CloudException) {
+                _state.update { it.copy(syncBusy = false, cloudMessage = e.text) }
+            }
+        }
+    }
+
+    /** Łączenie kodem: TV pokazuje kod i QR, użytkownik zatwierdza na telefonie, komputerze albo w panelu. */
+    fun cloudLinkStart(address: String) {
+        linkJob?.cancel()
+        linkJob = viewModelScope.launch {
+            _state.update { it.copy(syncBusy = true, cloudMessage = "Łączę z serwerem…") }
+            val started: Triple<app.watchmevod.core.data.LinkStart, ServerInfo, String>
+            try {
+                started = cloud.linkStart(address, deviceName(), kind)
+            } catch (e: CloudException) {
+                _state.update { it.copy(syncBusy = false, cloudMessage = e.text) }
+                return@launch
+            }
+            val (l, info, url) = started
+            val expires = System.currentTimeMillis() + l.expiresIn * 1000L
+            _state.update {
+                it.copy(syncBusy = false, cloudMessage = null, link = LinkView(l.userCode, "$url/link?code=${l.userCode}", expires))
+            }
+            while (System.currentTimeMillis() < expires) {
+                delay(l.interval.coerceAtLeast(2) * 1000L)
+                try {
+                    if (cloud.linkPoll(info, url, address, l.pollId)) {
+                        afterLogin()
+                        return@launch
+                    }
+                } catch (e: CloudException) {
+                    if (e.code != "network") {
+                        _state.update { it.copy(link = null, cloudMessage = e.text) }
+                        return@launch
+                    }
+                }
+            }
+            _state.update { it.copy(link = null, cloudMessage = "Kod wygasł. Wygeneruj nowy.") }
+        }
+    }
+
+    fun cloudLinkCancel() {
+        linkJob?.cancel()
+        _state.update { it.copy(link = null, syncBusy = false) }
+    }
+
+    /** Zatwierdzenie kodu z telewizora na tym urządzeniu (telefon zalogowany do serwera). */
+    fun cloudApprove(code: String) = viewModelScope.launch {
+        try {
+            val c = cloud.linkCheck(code)
+            cloud.linkApprove(code)
+            _state.update { it.copy(cloudMessage = "Połączono urządzenie: ${c.deviceName}.") }
+        } catch (e: CloudException) {
+            _state.update { it.copy(cloudMessage = e.text) }
+        }
+    }
+
+    fun cloudSetUrls(text: String) {
+        try {
+            cloud.setUrls(text)
+            _state.update { it.copy(cloud = cloudView(), cloudMessage = "Adresy zapisane.") }
+            viewModelScope.launch { syncNow(quiet = true) }
+        } catch (e: CloudException) {
+            _state.update { it.copy(cloudMessage = e.text) }
+        }
+    }
+
+    fun cloudLogout() = viewModelScope.launch {
+        cloud.logout()
+        _state.update { it.copy(cloud = null, cloudMessage = "Wylogowano z serwera. Ustawienia zostały na tym urządzeniu.") }
+    }
+
+    fun cloudActions() = CloudActions(
+        login = ::cloudLogin,
+        linkStart = ::cloudLinkStart,
+        linkCancel = ::cloudLinkCancel,
+        approve = { cloudApprove(it) },
+        setUrls = ::cloudSetUrls,
+        logout = { cloudLogout() },
+        savedUrls = cloud.data.urls.joinToString(", "),
+    )
 }

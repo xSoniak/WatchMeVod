@@ -81,6 +81,18 @@ class Prefs(private val context: Context) {
         }
     }
 
+    /** Ustawienia z serwera synchronizacji (protokół 2) – z czasem zmiany z serwera, nie z tego urządzenia. */
+    suspend fun applyCloud(r: RemoteSettings) {
+        if (r.isEmpty) return
+        context.store.edit { p ->
+            r.myPlatforms?.let { p[K.mine] = it.toSet() }
+            r.region?.let { p[K.region] = it }
+            r.language?.let { p[K.language] = it }
+            r.continuePerService?.let { p[K.perService] = it.coerceIn(1, 5) }
+            if (r.updatedAt > (p[K.updatedAt] ?: 0L)) p[K.updatedAt] = r.updatedAt
+        }
+    }
+
     suspend fun setSync(link: SyncLink?) {
         context.store.edit { p ->
             if (link == null) {

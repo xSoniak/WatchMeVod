@@ -91,7 +91,7 @@
         <button data-tab="reklamy">Blokowanie reklam</button>
         <button data-tab="konta">Konta serwisów</button>
         <button data-tab="wyglad">Wygląd</button>
-        <button data-tab="sync">Synchronizacja z TV</button>
+        <button data-tab="sync">Synchronizacja</button>
         <button data-tab="info">O programie</button>
       </nav>
       <div class="card" data-tab="ogolne">
@@ -107,7 +107,7 @@
       <div class="card" data-tab="ogolne">
         <h3>Oglądaj dalej</h3>
         <p class="muted">Rząd na ekranie Start (i na telewizorze po połączeniu) z tym, co zaczęte. Lista zostaje
-          na tym komputerze; nic nie jest wysyłane poza serwisy, z których pochodzi.</p>
+          na tym komputerze – trafia tylko na Twój serwer synchronizacji, jeśli go używasz.</p>
         <label class="switch"><input type="checkbox" id="cont-history"> Zapamiętuj, co oglądam w WatchMeVod</label>
         <div class="row" style="margin-top:12px">
         <label>Najwyżej z jednego serwisu
@@ -155,8 +155,17 @@
       </div>
 
       <div class="card" data-tab="sync">
-        <h3>Synchronizacja z Android TV</h3>
-        <p class="muted">Komputer udostępnia ustawienia w sieci domowej. Na telewizorze wpisz adres i kod parowania.</p>
+        <h3>Serwer synchronizacji</h3>
+        <p class="muted">Jedno miejsce na ustawienia, „Oglądaj dalej” i logowania do serwisów – wspólne dla komputerów,
+          telefonów i telewizorów. Serwer (WatchMeVod Sync) działa w Dockerze, np. na NAS-ie; instrukcja w
+          <b>server/README.md</b>. Bez serwera wszystko działa dalej na tym komputerze.</p>
+        <div id="cloud-box"></div>
+      </div>
+
+      <div class="card" data-tab="sync">
+        <h3>Telewizor bez serwera (ten komputer jako serwer)</h3>
+        <p class="muted">Gdy nie masz serwera synchronizacji: komputer udostępnia ustawienia w sieci domowej.
+          Na telewizorze wpisz adres i kod parowania.</p>
         <div class="row">
           <label class="switch"><input type="checkbox" id="sync-on"> Włącz synchronizację w sieci lokalnej</label>
         </div>

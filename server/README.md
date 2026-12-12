@@ -1,0 +1,93 @@
+# WatchMeVod Sync: serwer synchronizacji
+
+WatchMeVod Sync to jedno miejsce na:
+- ustawienia (moje platformy, region, język, limit „Oglądaj dalej”, blokowanie reklam, adresy Jellyfin/Plex);
+- listę „Oglądaj dalej”;
+- zaszyfrowane logowania do serwisów.
+
+Korzystają z niego komputery, telefony i telewizory z WatchMeVod.
+
+Serwer **tylko przechowuje dane**. Filmy dalej odtwarzają urządzenia: program na PC, a na telefonie i TV aplikacje serwisów.
+
+Każde urządzenie ma u siebie pełną kopię danych. Gdy serwer jest wyłączony albo poza zasięgiem, wszystko działa dalej, a zmiany wymienią się po ponownym połączeniu.
+
+- Node.js 22, **bez zależności** (tylko moduły wbudowane).
+- Dane: pliki JSON w `/data`, czyli `db.json` (konta, urządzenia) i `users/<id>.json` (rekordy).
+- Port: **47800/TCP**. Ten port nie koliduje z popularnymi aplikacjami ani z panelem TrueNAS (80/443). Nie jest to też zakres portów aplikacji z katalogu TrueNAS.
+- Protokół: [`shared/sync-protocol-v2.md`](../shared/sync-protocol-v2.md).
+
+## Konfiguracja (zmienne środowiskowe)
+
+| zmienna | domyślnie | opis |
+|---|---|---|
+| `WMV_PORT` | `47800` | port nasłuchu |
+| `WMV_DATA` | `/data` | katalog danych |
+| `WMV_PUBLIC_URLS` | – | adresy dla urządzeń po przecinku, np. `http://192.168.1.20:47800,https://wmv.example.com` |
+| `WMV_TRUST_PROXY` | `0` | `1`, gdy ruch z zewnątrz idzie przez Cloudflare Tunnel albo reverse proxy (limit logowań liczy się wtedy po prawdziwym adresie klienta) |
+| `WMV_NAME` | `WatchMeVod` | nazwa serwera pokazywana w aplikacjach |
+| `WMV_SHARED` | – | katalog z `services.json`, gdy kod uruchamiasz bez obrazu (wariant TrueNAS niżej) |
+
+## TrueNAS SCALE 24.10 / 25.04
+
+Najprostszy wariant nie wymaga budowania obrazu: oficjalny `node:22-alpine` uruchamia kod z datasetu.
+
+1. W **Shell** TrueNAS (jako root) utwórz katalogi. Zamień `tank` na swoją pulę.
+   ```sh
+   mkdir -p /mnt/tank/apps/watchmevod-sync/data /mnt/tank/apps/watchmevod-sync/shared
+   chown -R 568:568 /mnt/tank/apps/watchmevod-sync/data
+   ```
+2. Skopiuj z repozytorium (np. przez SMB albo `scp`):
+   - katalog `server/` do `/mnt/tank/apps/watchmevod-sync/server`;
+   - plik `shared/services.json` do `/mnt/tank/apps/watchmevod-sync/shared/services.json`.
+3. Otwórz **Apps → Discover Apps → ⋮ → Install via YAML**. Wklej [`truenas-app.yaml`](truenas-app.yaml) i popraw w nim:
+   - ścieżki (`tank`);
+   - `WMV_PUBLIC_URLS`: adres NAS-a w sieci domowej i, jeśli chcesz, domenę z zewnątrz.
+4. Otwórz panel serwera `http://<adres-NAS>:47800` i utwórz konto administratora.
+5. Zaloguj urządzenia:
+   - **Komputer:** WatchMeVod → Ustawienia → Synchronizacja → Serwer synchronizacji. Wpisz adres, nazwę konta i hasło.
+   - **Telefon:** Ustawienia → Serwer synchronizacji. Wpisz adres, nazwę konta i hasło.
+   - **Telewizor:** Ustawienia → Serwer synchronizacji → wpisz adres → **Połącz kodem**. Na ekranie pojawi się kod i QR. Zatwierdź kod:
+     - na telefonie albo komputerze (pole „Połącz telewizor”);
+     - albo w panelu www: zeskanuj QR telefonem albo wpisz kod w zakładce Urządzenia.
+
+**Aktualizacja:** podmień pliki w `server/` i `shared/`, potem **Apps → watchmevod-sync → Restart**.
+
+Obraz można też zbudować na NAS-ie (`docker build -f server/Dockerfile -t watchmevod-sync:26.11.0 .` w katalogu repozytorium). Wtedy w YAML-u użyj `image: watchmevod-sync:26.11.0` i `pull_policy: never`. W takim wariancie wolumeny `server` i `shared` są zbędne.
+
+## Dostęp spoza domu (np. Cloudflare)
+
+Aplikacje najpierw próbują adresu w sieci domowej, z limitem około 2 s. Gdy nie odpowiada, łączą się przez domenę. Wystarczy, że po pierwszym połączeniu znają oba adresy (`WMV_PUBLIC_URLS`).
+
+Domena powinna prowadzić do serwera przez **HTTPS**, bo hasło i token idą wtedy szyfrowane:
+
+- **Cloudflare Tunnel** (aplikacja `cloudflared`, w TrueNAS dostępna w katalogu Apps):
+  1. W Zero Trust dodaj Public Hostname, np. `wmv.twojadomena.pl`.
+  2. Ustaw usługę na `http://<adres-NAS>:47800`.
+  3. Ustaw `WMV_TRUST_PROXY=1`.
+
+  Nie trzeba otwierać portów na routerze.
+- **Reverse proxy** (Nginx Proxy Manager, Caddy, Traefik): host `wmv.twojadomena.pl` z certyfikatem, przekierowany na `http://<adres-NAS>:47800`. Tu też ustaw `WMV_TRUST_PROXY=1`.
+
+Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści portu 47800, bo Cloudflare obsługuje tylko wybrane porty. Dlatego potrzebny jest tunel albo proxy na 443.
+
+## Bezpieczeństwo
+
+- Hasła: scrypt. Tokeny urządzeń: losowe 256 bitów, a serwer trzyma tylko ich skrót SHA-256.
+- Po 10 nieudanych logowaniach z jednego adresu albo na jedno konto następuje blokada na 15 minut.
+- Logowania do serwisów są szyfrowane **na komputerze** kluczem z hasła konta (PBKDF2 + AES-256-GCM). Serwer zapisuje tylko szyfrogram.
+- Serwer widzi hasło w chwili logowania, więc poza domem używaj HTTPS.
+- Każde urządzenie można wylogować w panelu (Urządzenia → Usuń).
+- Panel www:
+  - konta domowników dodaje i usuwa administrator;
+  - reset hasła przez administratora usuwa zapisane logowania do serwisów, bo bez starego hasła nie da się ich odszyfrować.
+- Kopia zapasowa: wystarczy katalog `data/`, np. snapshot datasetu.
+
+## Rozwój
+
+```sh
+cd server
+npm test                      # testy (node --test)
+WMV_DATA=./data node src/main.js
+```
+
+Testy klienta komputera z prawdziwym serwerem: `cd desktop && npm test` (plik `test/cloud.test.js`).

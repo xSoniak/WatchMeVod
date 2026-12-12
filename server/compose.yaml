@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# WatchMeVod Sync – zwykły Docker / Podman (docker compose up -d -f server/compose.yaml z katalogu głównego repo).
+# TrueNAS SCALE: patrz server/truenas-app.yaml i server/README.md.
+services:
+  watchmevod-sync:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    image: watchmevod-sync:26.11.0
+    container_name: watchmevod-sync
+    restart: unless-stopped
+    ports:
+      - "47800:47800"
+    environment:
+      # Adresy, pod którymi urządzenia znajdą serwer: w domu i poza domem (po przecinku).
+      WMV_PUBLIC_URLS: "http://192.168.1.20:47800,https://wmv.example.com"
+      # 1, gdy przed serwerem stoi reverse proxy / Cloudflare Tunnel (prawdziwy adres klienta do limitu logowań).
+      WMV_TRUST_PROXY: "0"
+      TZ: Europe/Warsaw
+    volumes:
+      - ./data:/data

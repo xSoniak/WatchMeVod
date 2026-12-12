@@ -23,7 +23,12 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
-- **Synchronizacja z komputerem:** adres i 6-cyfrowy kod z WatchMeVod na PC
+- **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
+  „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www
+  (QR otwiera panel z kodem), bez wpisywania hasła pilotem. Logowanie hasłem też jest dostępne.
+  Co minutę, gdy aplikacja jest na ekranie, ustawienia i „Oglądaj dalej” są dociągane z serwera.
+  Bez połączenia aplikacja działa na zapisanej kopii.
+- **Synchronizacja z komputerem bez serwera:** adres i 6-cyfrowy kod z WatchMeVod na PC
   ([protokół](../shared/sync-protocol.md)). Moje platformy, region i język są wspólne, a zapis zmiany
   od razu idzie na komputer. Przy powrocie do aplikacji stan jest cicho dociągany (ostatni zapis wygrywa).
 

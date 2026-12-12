@@ -97,6 +97,10 @@ fun StartScreen(
                     Gap(10)
                     Text("Połączono z komputerem ${it.pcName}", fontSize = 13.sp, color = Wmv.muted)
                 }
+                state.cloud?.let {
+                    Gap(10)
+                    Text("Synchronizacja: ${it.serverName} · ${it.userName}", fontSize = 13.sp, color = Wmv.muted)
+                }
             }
         }
         val cont = state.contVisible

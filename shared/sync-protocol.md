@@ -1,5 +1,8 @@
 # Protokół synchronizacji WatchMeVod (wersja 1)
 
+> Od 26.11.0 jest też wersja 2: osobny serwer z kontami dla wielu komputerów, telefonów i telewizorów
+> ([sync-protocol-v2.md](sync-protocol-v2.md)). Wersja 1 działa dalej jako wariant bez serwera.
+
 Komputer z WatchMeVod (desktop) działa jako serwer w sieci lokalnej. Telewizor z Android TV
 jest klientem. Nie ma chmury ani kont: dane nie wychodzą poza sieć domową.
 

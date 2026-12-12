@@ -37,9 +37,13 @@ bez przeklikiwania kolejnych platform.
   **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
   Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
-  komputerze i trafia tylko na sparowany telewizor albo telefon. Pozycję usuniesz krzyżykiem.
+  komputerze i trafia tylko na sparowany telewizor albo telefon (albo na Twój serwer synchronizacji). Pozycję usuniesz krzyżykiem.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
-- **Synchronizacja PC ↔ Android TV / telefon** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
+- **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
+  ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
+  poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię
+  i działa bez serwera. Szczegóły: [server/README.md](server/README.md), [protokół 2](shared/sync-protocol-v2.md).
+- **Synchronizacja PC ↔ Android TV / telefon bez serwera** w sieci domowej ([protokół 1](shared/sync-protocol.md)).
 - **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
   (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem
   i rząd „Oglądaj dalej” pobierany z komputera.
@@ -133,6 +137,7 @@ desktop/   aplikacja na Linuxa (Electron, bez frameworka UI)
   src/main/      proces główny: widoki serwisów, JustWatch, logotypy, ustawienia, serwer synchronizacji
   src/renderer/  interfejs (HTML/CSS/JS), nawigacja przestrzenna dla trybu TV
   test/          testy node:test
+server/    serwer synchronizacji WatchMeVod Sync (Node.js bez zależności, Docker, panel www)
 android-tv/ aplikacje na Androida (Kotlin, Compose)
   core/   wspólne: dane (JustWatch, synchronizacja, aplikacje serwisów), stan ekranów, testy JUnit
   app/    Android TV / Google TV (Compose for TV)
@@ -156,6 +161,7 @@ z JustWatch ani z żadnym serwisem VOD.
 | electron-chrome-extensions, electron-chrome-web-store | MIT | dodatki Chrome |
 | AndroidX, Jetpack Compose, Compose for TV, Material 3 | Apache-2.0 | interfejs na Androidzie |
 | OkHttp, kotlinx.serialization, Coil | Apache-2.0 | sieć, JSON, obrazki (Android) |
+| ZXing core | Apache-2.0 | kod QR do łączenia telewizora z serwerem |
 
 Listy filtrów (EasyList, uBlock Origin) są pobierane w trakcie działania programu, nie są częścią repozytorium.
 

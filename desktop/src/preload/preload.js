@@ -43,6 +43,18 @@ contextBridge.exposeInMainWorld('wmv', {
     pair: () => invoke('sync:pair'),
     remove: (id) => invoke('sync:remove', id),
   },
+  cloud: {
+    status: () => invoke('cloud:status'),
+    probe: (address) => invoke('cloud:probe', { address }),
+    login: (address, username, password) => invoke('cloud:login', { address, username, password }),
+    logout: () => invoke('cloud:logout'),
+    sync: () => invoke('cloud:sync'),
+    setUrls: (text) => invoke('cloud:urls', { text }),
+    setSessions: (on) => invoke('cloud:sessions', { on }),
+    linkCheck: (code) => invoke('cloud:link-check', { code }),
+    linkApprove: (code) => invoke('cloud:link-approve', { code }),
+    panel: (url) => invoke('cloud:panel', url),
+  },
   ext: {
     list: () => invoke('ext:list'),
     store: () => invoke('ext:store'),
@@ -64,6 +76,7 @@ contextBridge.exposeInMainWorld('wmv', {
     settings: on('settings'),
     widevine: on('widevine'),
     sync: on('sync'),
+    cloud: on('cloud'),
     continue: on('continue'),
   },
 });
