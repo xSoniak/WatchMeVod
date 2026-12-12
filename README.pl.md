@@ -1,9 +1,14 @@
-# WatchMeVod
+<p align="center">
+  <img src="desktop/src/assets/logo.svg" alt="WatchMeVod logo" width="128" height="128">
+</p>
 
-[English](README.md) · **Polski**
+<h1 align="center">WatchMeVod</h1>
 
-Wszystkie serwisy VOD w jednym programie i odpowiedź na pytanie **„gdzie obejrzę ten film?”**
-bez przeklikiwania kolejnych platform.
+<p align="center">Wszystkie serwisy VOD w jednym programie – i odpowiedź na pytanie „gdzie to obejrzę?”</p>
+
+<p align="center"><a href="README.md">English</a> · <b>Polski</b></p>
+
+Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, telefony z Androidem i w przeglądarce (przez serwer synchronizacji).
 
 - **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
   serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
@@ -58,6 +63,34 @@ bez przeklikiwania kolejnych platform.
 - **Telefon z Androidem:** to samo w wersji na dotyk – Start z „Oglądaj dalej”, wyszukiwarka, parowanie
   z komputerem, a do tego „Udostępnij → WatchMeVod” z dowolnej aplikacji, które od razu szuka tytułu.
   Szczegóły: [docs/ANDROID-PHONE.md](docs/ANDROID-PHONE.md).
+
+## Zrzuty ekranu
+
+**Linux:** ekran startowy z „Oglądaj dalej” ze wszystkich serwisów i wyszukiwarka „gdzie obejrzę”.
+
+<p>
+  <img src="docs/screenshots/desktop-home.webp" alt="Linux app: home screen" width="49%">
+  <img src="docs/screenshots/desktop-search.webp" alt="Linux app: where-to-watch search" width="49%">
+</p>
+
+**Tryb TV i Android TV / Google TV:** duże kafelki pod pilota, ta sama wyszukiwarka, oferta otwiera aplikację serwisu.
+
+<p>
+  <img src="docs/screenshots/desktop-tv-mode.webp" alt="Linux app in TV mode" width="32%">
+  <img src="docs/screenshots/android-tv-home.webp" alt="Android TV: home screen" width="32%">
+  <img src="docs/screenshots/android-tv-search.webp" alt="Android TV: search" width="32%">
+</p>
+
+**Telefon z Androidem i panel w przeglądarce** (z Twojego serwera synchronizacji):
+
+<p>
+  <img src="docs/screenshots/phone-home.webp" alt="Android phone: home screen" width="22%">
+  <img src="docs/screenshots/phone-search.webp" alt="Android phone: search" width="22%">
+  <img src="docs/screenshots/web-panel.webp" alt="WatchMeVod in the browser" width="52%">
+</p>
+
+<sub>Zrzuty z profilu demonstracyjnego (interfejs po angielsku). Grafiki filmów i logotypy serwisów pochodzą z JustWatch i należą
+do ich właścicieli; *Big Buck Bunny* © Blender Foundation (CC BY 3.0).</sub>
 
 ## Obsługiwane serwisy
 

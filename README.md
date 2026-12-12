@@ -1,9 +1,14 @@
-# WatchMeVod
+<p align="center">
+  <img src="desktop/src/assets/logo.svg" alt="WatchMeVod logo" width="128" height="128">
+</p>
 
-**English** · [Polski](README.pl.md)
+<h1 align="center">WatchMeVod</h1>
 
-All your streaming services in one app, and an answer to **"where can I watch this film?"**
-without clicking through every platform. For Linux desktops, Android TV / Google TV, Android phones,
+<p align="center">All your streaming services in one app – and an answer to “where can I watch this?”</p>
+
+<p align="center"><b>English</b> · <a href="README.pl.md">Polski</a></p>
+
+No more clicking through every platform to find a film. For Linux desktops, Android TV / Google TV, Android phones,
 and any browser through the sync server.
 
 - **Linux (desktop):** a full app with a cinema-style home screen: big service tiles, a background
@@ -58,6 +63,34 @@ and any browser through the sync server.
 - **Android phone:** the same for touch: home with continue watching, search, pairing with the computer, plus
   "Share → WatchMeVod" from any app, which searches for the title straight away.
   Details (Polish): [docs/ANDROID-PHONE.md](docs/ANDROID-PHONE.md).
+
+## Screenshots
+
+**Linux app:** home screen with *Continue watching* from all services, and the "where to watch" search.
+
+<p>
+  <img src="docs/screenshots/desktop-home.webp" alt="Linux app: home screen" width="49%">
+  <img src="docs/screenshots/desktop-search.webp" alt="Linux app: where-to-watch search" width="49%">
+</p>
+
+**TV mode and Android TV / Google TV:** big tiles for the remote, the same search with offers that open the service's app.
+
+<p>
+  <img src="docs/screenshots/desktop-tv-mode.webp" alt="Linux app in TV mode" width="32%">
+  <img src="docs/screenshots/android-tv-home.webp" alt="Android TV: home screen" width="32%">
+  <img src="docs/screenshots/android-tv-search.webp" alt="Android TV: search" width="32%">
+</p>
+
+**Android phone and the web panel** (served by your own sync server):
+
+<p>
+  <img src="docs/screenshots/phone-home.webp" alt="Android phone: home screen" width="22%">
+  <img src="docs/screenshots/phone-search.webp" alt="Android phone: search" width="22%">
+  <img src="docs/screenshots/web-panel.webp" alt="WatchMeVod in the browser" width="52%">
+</p>
+
+<sub>Screenshots use a demo profile. Film artwork and service logos come from JustWatch and belong to their owners;
+*Big Buck Bunny* © Blender Foundation (CC BY 3.0).</sub>
 
 ## Supported services
 
