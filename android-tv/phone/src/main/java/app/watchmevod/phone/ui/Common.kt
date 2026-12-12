@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.phone.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -79,9 +81,9 @@ fun NavPill(current: Screen, onNav: (Screen) -> Unit, modifier: Modifier = Modif
     ) {
         Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             for ((screen, label, icon) in listOf(
-                Triple(Screen.START, "Start", Icons.Filled.Home),
-                Triple(Screen.SEARCH, "Szukaj", Icons.Filled.Search),
-                Triple(Screen.SETTINGS, "Ustawienia", Icons.Filled.Settings),
+                Triple(Screen.START, tr("Start"), Icons.Filled.Home),
+                Triple(Screen.SEARCH, tr("Search"), Icons.Filled.Search),
+                Triple(Screen.SETTINGS, tr("Settings"), Icons.Filled.Settings),
             )) {
                 val active = screen == current
                 Row(

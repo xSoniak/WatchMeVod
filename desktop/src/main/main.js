@@ -18,6 +18,8 @@ const { CloudSync, EXTRA_COOKIE_DOMAINS } = require('./cloud-sync');
 const { ContinueStore, Covers, continueSettings } = require('./continue');
 const { AccountImport } = require('./continue-import');
 const desktopEntry = require('./desktop-entry');
+const I18n = require('../i18n/i18n');
+const { t } = I18n;
 
 app.setName('WatchMeVod');
 // Wayland/X11 wybierane automatycznie; skróty multimedialne działają też w tle.
@@ -48,7 +50,7 @@ function send(channel, payload) {
 
 function serviceById(id) {
   const s = services.find((x) => x.id === id);
-  if (!s) throw new Error(`Nieznany serwis: ${id}`);
+  if (!s) throw new Error(`Unknown service: ${id}`);
   return resolveService(s, settings.get().serviceUrls);
 }
 
@@ -70,8 +72,14 @@ async function probe(url) {
 // Serwis z adresem serwera wybranym automatycznie (w domu / poza domem).
 async function serviceFor(id) {
   const s = services.find((x) => x.id === id);
-  if (!s) throw new Error(`Nieznany serwis: ${id}`);
+  if (!s) throw new Error(`Unknown service: ${id}`);
   return (await pickServer(s, settings.get().serviceUrls, probe)).service;
+}
+
+// Język interfejsu: ustawienie „system” idzie za językiem systemu (polski albo angielski).
+function applyLang() {
+  const sys = (app.getPreferredSystemLanguages?.() || [])[0] || app.getLocale();
+  I18n.setLang(I18n.resolve(settings.get().uiLanguage, sys));
 }
 
 function applyMode(mode) {
@@ -165,17 +173,17 @@ function createWindow() {
 function showContextMenu(wc, params) {
   const items = [];
   if (params.isEditable) {
-    items.push({ role: 'cut', label: 'Wytnij' }, { role: 'copy', label: 'Kopiuj' }, { role: 'paste', label: 'Wklej' });
+    items.push({ role: 'cut', label: t('Cut') }, { role: 'copy', label: t('Copy') }, { role: 'paste', label: t('Paste') });
   } else if (params.selectionText) {
-    items.push({ role: 'copy', label: 'Kopiuj' });
+    items.push({ role: 'copy', label: t('Copy') });
   }
   if (items.length) items.push({ type: 'separator' });
   const h = wc.navigationHistory;
   items.push(
-    { label: 'Wstecz', enabled: h.canGoBack(), click: () => h.goBack() },
-    { label: 'Dalej', enabled: h.canGoForward(), click: () => h.goForward() },
-    { label: 'Odśwież', click: () => wc.reload() },
-    { label: 'Wróć do WatchMeVod', click: () => views.hide() },
+    { label: t('Back'), enabled: h.canGoBack(), click: () => h.goBack() },
+    { label: t('Forward'), enabled: h.canGoForward(), click: () => h.goForward() },
+    { label: t('Reload'), click: () => wc.reload() },
+    { label: t('Back to WatchMeVod'), click: () => views.hide() },
   );
   const ext = extensions ? extensions.contextMenuItems(wc, params) : [];
   if (ext.length) items.push({ type: 'separator' }, ...ext);
@@ -192,7 +200,7 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiLanguage', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService'];
     if ('continuePerService' in (patch || {})) {
       const n = Number(patch.continuePerService);
       if (!(Number.isInteger(n) && n >= 1 && n <= 5)) delete patch.continuePerService;
@@ -229,7 +237,7 @@ function registerIpc() {
   });
   ipcMain.handle('search', (_e, q) => justwatch.search(q).then(
     (items) => ({ items }),
-    (err) => ({ error: err.message, code: err.code || 'ERR' }),
+    (err) => ({ error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' }),
   ));
 
   ipcMain.handle('svc:open', async (_e, { id, query, url: direct }) => {
@@ -263,11 +271,11 @@ function registerIpc() {
   });
   ipcMain.handle('svc:set-url', (_e, { id, local, remote }) => {
     const s = serviceById(id);
-    if (!s.server) throw new Error('Ten serwis ma stały adres.');
+    if (!s.server) throw new Error('This service has a fixed address.');
     const out = {};
     for (const [k, v] of Object.entries({ local, remote })) {
       const clean = v ? normalizeServerUrl(v) : '';
-      if (v && !clean) return { error: `To nie wygląda na adres serwera: ${v}` };
+      if (v && !clean) return { error: t('That doesn’t look like a server address: {v}', { v }) };
       out[k] = clean || '';
     }
     settings.update({ serviceUrls: { ...settings.get().serviceUrls, [id]: out } });
@@ -299,7 +307,7 @@ function registerIpc() {
     try {
       return { list: await extensions.install(idOrUrl) };
     } catch (e) {
-      return { error: e.message, list: extensions.list() };
+      return { error: t(e.message), list: extensions.list() };
     }
   });
   ipcMain.handle('ext:open', async (_e, { id, kind }) => {
@@ -308,7 +316,7 @@ function registerIpc() {
       await extensions.openPage(String(id), kind === 'options' ? 'options' : 'popup');
       return {};
     } catch (e) {
-      return { error: e.message };
+      return { error: t(e.message) };
     }
   });
   ipcMain.handle('ext:remove', async (_e, id) => {
@@ -391,6 +399,7 @@ app.whenReady().then(async () => {
   }
   services = loadServices();
   settings = new Settings(app.getPath('userData'));
+  applyLang();
   justwatch = new JustWatch({ getSettings: () => settings.get(), services });
   adblock = new AdBlock({
     dir: app.getPath('userData'),
@@ -432,6 +441,7 @@ app.whenReady().then(async () => {
     onStatus: (st) => send('cloud', st),
   });
   settings.onChange((s) => {
+    applyLang();
     send('settings', s);
     send('continue', cont.list(s));
     views?.updateRemote();

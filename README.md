@@ -3,7 +3,7 @@
 Wszystkie serwisy VOD w jednym programie i odpowiedź na pytanie **„gdzie obejrzę ten film?”**
 bez przeklikiwania kolejnych platform.
 
-*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop, Android TV / Google TV and Android phones.*
+*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop, Android TV / Google TV, Android phones and a web panel. The interface is in English and Polish (Settings → Language: System / Polski / English).*
 
 - **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
   serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
@@ -38,6 +38,10 @@ bez przeklikiwania kolejnych platform.
   Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
   komputerze i trafia tylko na sparowany telewizor albo telefon (albo na Twój serwer synchronizacji). Pozycję usuniesz krzyżykiem.
+- **Język interfejsu:** angielski i polski na wszystkich platformach. W Ustawieniach wybierasz „Systemowy” (domyślnie:
+  polski, gdy system jest po polsku, w przeciwnym razie angielski), „Polski” albo „English”. Wybór zostaje na danym
+  urządzeniu (nie synchronizuje się). Teksty w kodzie są po angielsku, polski słownik: `desktop/src/i18n/pl.js`,
+  `server/web/pl.js`, `android-tv/core/.../Pl.kt` – testy pilnują, by żadnego tekstu nie brakowało.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,

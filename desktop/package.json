@@ -1,8 +1,8 @@
 {
   "name": "watchmevod",
   "productName": "WatchMeVod",
-  "version": "26.11.1",
-  "description": "Wszystkie serwisy VOD w jednym oknie i wyszukiwarka „gdzie obejrzę ten film”.",
+  "version": "26.12.0",
+  "description": "All your VOD services in one window, plus a “where can I watch it” search.",
   "license": "GPL-3.0-or-later",
   "author": "WatchMeVod contributors",
   "homepage": "https://github.com/watchmevod/watchmevod",

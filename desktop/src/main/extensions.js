@@ -104,7 +104,7 @@ class Extensions {
     await this.init();
     const ext = this.session.extensions.getExtension(id);
     const page = ext && pageOf(ext, kind);
-    if (!page) throw new Error('Ten dodatek nie ma takiej strony.');
+    if (!page) throw new Error('This extension has no such page.');
     const url = `chrome-extension://${id}/${page.replace(/^\//, '')}`;
     const w = kind === 'popup'
       ? this.popupWindow(url, 420, 640, { asTab: false })
@@ -123,7 +123,7 @@ class Extensions {
   // Link ze sklepu (…/detail/nazwa/<id>) albo samo 32-znakowe ID.
   async install(idOrUrl) {
     const id = parseExtensionId(idOrUrl);
-    if (!id) throw new Error('To nie wygląda na link ani ID dodatku ze sklepu Chrome.');
+    if (!id) throw new Error('That doesn’t look like a Chrome Web Store link or extension ID.');
     await this.init();
     await installExtension(id, { session: this.session, extensionsPath: this.extensionsPath });
     return this.list();

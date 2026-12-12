@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -60,10 +62,10 @@ import coil3.compose.AsyncImage
 import java.util.Calendar
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..10 -> "Dzień dobry"
-    in 11..17 -> "Miłego dnia"
-    in 18..22 -> "Dobry wieczór"
-    else -> "Dobranoc"
+    in 5..10 -> tr("Good morning")
+    in 11..17 -> tr("Have a nice day")
+    in 18..22 -> tr("Good evening")
+    else -> tr("Good night")
 }
 
 /** Margines bezpieczny od krawędzi ekranu TV. */
@@ -96,7 +98,7 @@ fun StartScreen(
                 Text(greeting().uppercase(), fontSize = 13.sp, letterSpacing = 2.sp, color = Wmv.muted, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    "Co dziś oglądamy?",
+                    tr("What are we watching today?"),
                     style = TextStyle(
                         fontSize = 40.sp, fontWeight = FontWeight.ExtraBold,
                         brush = Brush.horizontalGradient(listOf(Color.White, Color(0xFFBFEAFF), Color(0xFFD8C9FF), Color(0xFFFFC4DC))),
@@ -120,22 +122,22 @@ fun StartScreen(
                     Row(Modifier.padding(horizontal = 22.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.Search, null, Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
-                        Text("Gdzie obejrzę? Wpisz tytuł filmu lub serialu", fontSize = 16.sp)
+                        Text(tr("Where can I watch it? Type a movie or show title"), fontSize = 16.sp)
                     }
                 }
                 state.settings?.sync?.let {
                     Spacer(Modifier.height(14.dp))
-                    Text("Połączono z komputerem ${it.pcName}", fontSize = 15.sp, color = Wmv.muted)
+                    Text(tr("Connected to the computer {name}", "name" to it.pcName), fontSize = 15.sp, color = Wmv.muted)
                 }
                 state.cloud?.let {
                     Spacer(Modifier.height(14.dp))
-                    Text("Synchronizacja: ${it.serverName} · ${it.userName}", fontSize = 15.sp, color = Wmv.muted)
+                    Text(tr("Sync: {server} · {name}", "server" to it.serverName, "name" to it.userName), fontSize = 15.sp, color = Wmv.muted)
                 }
             }
         }
         if (state.contVisible.isNotEmpty()) item {
             Column {
-                SectionTitle("Oglądaj dalej", Modifier.padding(horizontal = Edge))
+                SectionTitle(tr("Continue watching"), Modifier.padding(horizontal = Edge))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 12.dp, horizontal = Edge)) {
                     itemsIndexed(state.contVisible, key = { _, it -> it.key }) { i, it ->
                         ContinueCard(it, state, onClick = { onContinue(it) }, modifier = if (i == 0) Modifier.focusRequester(firstCont) else Modifier)
@@ -145,13 +147,13 @@ fun StartScreen(
         }
         if (mine.isNotEmpty()) item {
             Column {
-                SectionTitle("Moje platformy", Modifier.padding(horizontal = Edge))
+                SectionTitle(tr("My platforms"), Modifier.padding(horizontal = Edge))
                 TileRow(mine, state, onOpen, firstTile)
             }
         }
         if (others.isNotEmpty()) item {
             Column {
-                SectionTitle(if (mine.isEmpty()) "Serwisy" else "Pozostałe", Modifier.padding(horizontal = Edge))
+                SectionTitle(if (mine.isEmpty()) tr("Services") else tr("Other"), Modifier.padding(horizontal = Edge))
                 TileRow(others, state, onOpen, if (mine.isEmpty()) firstTile else null)
             }
         }
@@ -215,7 +217,7 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
         }
         Spacer(Modifier.height(8.dp))
         Text(service.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text)
-        if (app == null) Text("Nie zainstalowano", fontSize = 12.sp, color = Wmv.muted)
+        if (app == null) Text(tr("Not installed"), fontSize = 12.sp, color = Wmv.muted)
     }
 }
 

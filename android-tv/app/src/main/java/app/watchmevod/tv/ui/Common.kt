@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -180,9 +182,9 @@ fun Modifier.tvTextField(): Modifier {
 private data class NavTab(val screen: app.watchmevod.core.Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val NAV_TABS = listOf(
-    NavTab(app.watchmevod.core.Screen.START, "Start", androidx.compose.material.icons.Icons.Filled.Home),
-    NavTab(app.watchmevod.core.Screen.SEARCH, "Szukaj", androidx.compose.material.icons.Icons.Filled.Search),
-    NavTab(app.watchmevod.core.Screen.SETTINGS, "Ustawienia", androidx.compose.material.icons.Icons.Filled.Settings),
+    NavTab(app.watchmevod.core.Screen.START, tr("Start"), androidx.compose.material.icons.Icons.Filled.Home),
+    NavTab(app.watchmevod.core.Screen.SEARCH, tr("Search"), androidx.compose.material.icons.Icons.Filled.Search),
+    NavTab(app.watchmevod.core.Screen.SETTINGS, tr("Settings"), androidx.compose.material.icons.Icons.Filled.Settings),
 )
 
 /**

@@ -9,8 +9,8 @@ module.exports = {
   wait: 2500,
   script: `
     const nf = window.netflix;
-    if (/\\/(login|LoginHelp)/i.test(location.pathname)) return { error: 'niezalogowany' };
-    if (!nf || !nf.reactContext) return { error: 'brak danych strony' };
+    if (/\\/(login|LoginHelp)/i.test(location.pathname)) return { error: 'not signed in' };
+    if (!nf || !nf.reactContext) return { error: 'no page data' };
     const fc = nf.falcorCache || {};
     const profs = Object.values(fc.profiles || {}).map((p) => p && p.summary && p.summary.value).filter(Boolean);
     const names = profs.map((p) => p.profileName);

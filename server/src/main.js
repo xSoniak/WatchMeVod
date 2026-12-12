@@ -24,9 +24,9 @@ const { server, db } = createApp({
 });
 
 server.listen(port, host, () => {
-  console.log(`WatchMeVod Sync ${version} nasłuchuje na ${host}:${port}`);
-  if (publicUrls.length) console.log(`Adresy dla urządzeń: ${publicUrls.join(', ')}`);
-  if (!db.users().length) console.log(`Brak kont: otwórz panel w przeglądarce i utwórz konto administratora.`);
+  console.log(`WatchMeVod Sync ${version} listening on ${host}:${port}`);
+  if (publicUrls.length) console.log(`Addresses for devices: ${publicUrls.join(", ")}`);
+  if (!db.users().length) console.log("No accounts yet: open the panel in a browser and create the admin account.");
 });
 
 function shutdown() {

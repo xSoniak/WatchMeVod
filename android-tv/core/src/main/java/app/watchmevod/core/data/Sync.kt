@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.core.data
 
+import app.watchmevod.core.tr
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -102,22 +104,22 @@ class SyncClient(private val http: OkHttpClient) {
                 val text = res.body.string()
                 when {
                     res.isSuccessful -> parse(text)
-                    res.code == 401 -> throw SyncException("Komputer nie rozpoznaje już tego urządzenia – połącz ponownie.", unauthorized = true)
+                    res.code == 401 -> throw SyncException(tr("The computer no longer recognises this device – pair it again."), unauthorized = true)
                     res.code == 403 -> throw SyncException(errorText(text))
-                    res.code == 404 -> throw SyncException("Komputer ma starszą wersję WatchMeVod.", notFound = true)
-                    else -> throw SyncException("Komputer odpowiedział błędem ${res.code}.")
+                    res.code == 404 -> throw SyncException(tr("The computer has an older version of WatchMeVod."), notFound = true)
+                    else -> throw SyncException(tr("The computer answered with error {code}.", "code" to res.code))
                 }
             }
         } catch (e: IOException) {
-            throw SyncException("Brak połączenia z komputerem $host:$port. Sprawdź, czy WatchMeVod na komputerze ma włączoną synchronizację.")
+            throw SyncException(tr("No connection to the computer {addr}. Check that sync is turned on in WatchMeVod on the computer.", "addr" to "$host:$port"))
         }
     }
 
     private fun errorText(text: String): String =
         when (runCatching { json.decodeFromString<ErrorResponse>(text).error }.getOrDefault("")) {
-            "bad_code" -> "Zły kod. Sprawdź 6 cyfr na komputerze."
-            "pairing_closed" -> "Kod wygasł albo parowanie jest zamknięte. Wygeneruj nowy kod na komputerze."
-            else -> "Komputer odrzucił połączenie."
+            "bad_code" -> tr("Wrong code. Check the 6 digits on the computer.")
+            "pairing_closed" -> tr("The code has expired or pairing is closed. Generate a new code on the computer.")
+            else -> tr("The computer refused the connection.")
         }
 
     companion object {

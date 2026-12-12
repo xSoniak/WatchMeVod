@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.core.data
 
+import app.watchmevod.core.tr
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -90,16 +92,16 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
         val req = Request.Builder().url(API).post(body).header("accept", "application/json").build()
         val text = try {
             http.newCall(req).execute().use { res ->
-                if (res.code == 429) throw JustWatchException("JustWatch chwilowo ogranicza zapytania – spróbuj za minutę.")
-                if (!res.isSuccessful) throw JustWatchException("JustWatch: błąd ${res.code}")
+                if (res.code == 429) throw JustWatchException(tr("JustWatch is limiting requests for now – try again in a minute."))
+                if (!res.isSuccessful) throw JustWatchException(tr("JustWatch: error {status}", "status" to res.code))
                 res.body.string()
             }
         } catch (e: IOException) {
-            throw JustWatchException("Brak połączenia z JustWatch – sprawdź internet.")
+            throw JustWatchException(tr("No connection to JustWatch – check your internet."))
         }
         val root = json.parseToJsonElement(text).jsonObject
         (root["errors"] as? JsonArray)?.firstOrNull()?.let {
-            throw JustWatchException("JustWatch zmienił format danych: ${it.jsonObject.str("message")}")
+            throw JustWatchException(tr("JustWatch changed its data format: {msg}", "msg" to it.jsonObject.str("message")))
         }
         root["data"]?.jsonObject ?: JsonObject(emptyMap())
     }

@@ -15,7 +15,7 @@ function parse(captured) {
     if (/\/cms\/routes\/home/.test(c.url)) route = j;
     else collections.push(j);
   }
-  if (!route) return { error: 'niezalogowany albo brak strony głównej' };
+  if (!route) return { error: 'not signed in or no home page' };
   const cwId = (route.included || []).find((x) => x.type === 'collection' && /continue-watching/.test(x.attributes?.name || ''))?.id;
   if (!cwId) return [];
   const col = collections.find((j) => j.data?.id === cwId) || route;

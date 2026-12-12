@@ -87,7 +87,7 @@ class AccountImport {
         if (!force && Date.now() - last < EVERY_MS - 60e3) continue;
         await Promise.race([
           this.runOne(id),
-          delay(RUN_TIMEOUT).then(() => { this.state[id] = { at: Date.now(), count: 0, error: 'przekroczony czas', profiles: this.state[id]?.profiles }; }),
+          delay(RUN_TIMEOUT).then(() => { this.state[id] = { at: Date.now(), count: 0, error: 'timed out', profiles: this.state[id]?.profiles }; }),
         ]);
       }
     } finally {
@@ -126,7 +126,7 @@ class AccountImport {
           ? imp.parse(captured, opts)
           : await Promise.race([
               wc.executeJavaScript(`(async () => { const OPTS = ${JSON.stringify(opts)}; ${imp.script} })()`),
-              delay(SCRIPT_TIMEOUT).then(() => ({ error: 'serwis nie odpowiedział' })),
+              delay(SCRIPT_TIMEOUT).then(() => ({ error: 'the service didn’t respond' })),
             ]);
         if (result?.navigate && /^https:\/\//.test(result.navigate)) {
           url = result.navigate;
@@ -137,7 +137,7 @@ class AccountImport {
       }
       const profiles = Array.isArray(result?.profiles) ? result.profiles.map(String).slice(0, 12) : this.state[id]?.profiles;
       if (result?.needProfile) {
-        this.state[id] = { at: Date.now(), count: 0, error: 'wybierz profil', profiles: result.needProfile.map(String).slice(0, 12) };
+        this.state[id] = { at: Date.now(), count: 0, error: 'choose a profile', profiles: result.needProfile.map(String).slice(0, 12) };
       } else if (!result || result.error || result.navigate) {
         this.state[id] = { at: Date.now(), count: 0, error: result?.error || 'brak danych', profiles };
       } else {
@@ -175,7 +175,7 @@ class AccountImport {
     });
     await Promise.race([
       dbg.sendCommand('Network.enable', { maxResourceBufferSize: 20e6, maxTotalBufferSize: 80e6 }),
-      delay(5e3).then(() => { throw new Error('debugger nie odpowiada'); }),
+      delay(5e3).then(() => { throw new Error('the debugger didn’t respond'); }),
     ]);
   }
 

@@ -194,8 +194,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     private fun notInstalled(service: Service) {
         val where = apps.deviceName
-        if (apps.openStore(service)) toast("${service.name}: nie ma tej aplikacji na $where – otwieram Sklep Google Play.")
-        else toast("${service.name}: nie ma tej aplikacji na $where. Zainstaluj ją ze Sklepu Google Play.")
+        if (apps.openStore(service)) toast(tr("{name}: the app isn’t on {where} – opening Google Play.", "name" to service.name, "where" to where))
+        else toast(tr("{name}: the app isn’t on {where}. Install it from Google Play.", "name" to service.name, "where" to where))
     }
 
     // ---------- oglądaj dalej ----------
@@ -205,7 +205,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val service = s.services.firstOrNull { it.id == item.serviceId } ?: return
         val app = s.installed[service.id] ?: return notInstalled(service)
-        if (!apps.open(app, item.url)) toast("${service.name}: nie udało się otworzyć aplikacji.")
+        if (!apps.open(app, item.url)) toast(tr("{name}: couldn’t open the app.", "name" to service.name))
     }
 
     private suspend fun loadContinue(link: SyncLink) {
@@ -256,12 +256,12 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val s = _state.value
         val service = p.serviceId?.let { id -> s.services.firstOrNull { it.id == id } }
         if (service == null) {
-            toast("${p.name}: tego serwisu nie ma jeszcze w WatchMeVod.")
+            toast(tr("{name}: this service isn’t in WatchMeVod yet.", "name" to p.name))
             return
         }
         val app = s.installed[service.id] ?: return notInstalled(service)
         val url = p.url ?: Services.searchUrl(service, title.title)
-        if (!apps.open(app, url)) toast("${service.name}: nie udało się otworzyć aplikacji.")
+        if (!apps.open(app, url)) toast(tr("{name}: couldn’t open the app.", "name" to service.name))
     }
 
     // ---------- ustawienia ----------
@@ -302,23 +302,23 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun pair(address: String, code: String) {
         val hp = SyncClient.parseAddress(address)
         if (hp == null) {
-            _state.update { it.copy(syncMessage = "Wpisz adres komputera, np. 192.168.1.20 (port 47800 dopisze się sam).") }
+            _state.update { it.copy(syncMessage = tr("Enter the computer’s address, e.g. 192.168.1.20 (port 47800 is added for you).")) }
             return
         }
         if (!Regex("""\d{6}""").matches(code.trim())) {
-            _state.update { it.copy(syncMessage = "Kod ma 6 cyfr – widać go na komputerze w Ustawienia → Synchronizacja z TV.") }
+            _state.update { it.copy(syncMessage = tr("The code has 6 digits – you’ll find it on the computer in Settings → Sync.")) }
             return
         }
         val (host, port) = hp
         viewModelScope.launch {
-            _state.update { it.copy(syncBusy = true, syncMessage = "Łączę z $host:$port…") }
+            _state.update { it.copy(syncBusy = true, syncMessage = tr("Connecting to {addr}…", "addr" to "$host:$port")) }
             try {
                 val info = runCatching { sync.info(host, port) }.getOrNull()
                 val (token, remote) = sync.pair(host, port, code, deviceName())
                 val pcName = info?.host?.takeIf { it.isNotBlank() } ?: host
                 prefs.setSync(SyncLink(host, port, token, pcName))
                 prefs.applyRemote(remote)
-                _state.update { it.copy(syncBusy = false, syncMessage = "Połączono z komputerem $pcName. Ustawienia pobrane.") }
+                _state.update { it.copy(syncBusy = false, syncMessage = tr("Connected to the computer {name}. Settings downloaded.", "name" to pcName)) }
                 loadContinue(SyncLink(host, port, token, pcName))
                 loadLogos()
             } catch (e: SyncException) {
@@ -330,7 +330,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun unpair() = viewModelScope.launch {
         prefs.setSync(null)
         clearContinue()
-        _state.update { it.copy(syncMessage = "Rozłączono. Ustawienia zostały na tym urządzeniu.") }
+        _state.update { it.copy(syncMessage = tr("Disconnected. The settings stay on this device.")) }
     }
 
     /** Ostatni zapis wygrywa: nowszy stan z komputera zapisujemy, nowszy z TV wysyłamy. */
@@ -338,7 +338,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         if (cloud.data.loggedIn) return cloudSync(quiet)
         val local = prefs.get()
         val link = local.sync ?: return
-        if (!quiet) _state.update { it.copy(syncBusy = true, syncMessage = "Synchronizuję…") }
+        if (!quiet) _state.update { it.copy(syncBusy = true, syncMessage = tr("Syncing…")) }
         try {
             val remote = sync.getState(link)
             val mine = local.myPlatforms
@@ -349,7 +349,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                     SyncClient.newer(SyncState(updatedAt = local.updatedAt), answer)?.let { prefs.applyRemote(it) }
                 }
             }
-            if (!quiet) _state.update { it.copy(syncBusy = false, syncMessage = "Ustawienia zgodne z komputerem ${link.pcName}.") }
+            if (!quiet) _state.update { it.copy(syncBusy = false, syncMessage = tr("Settings match the computer {name}.", "name" to link.pcName)) }
             loadContinue(link)
         } catch (e: SyncException) {
             if (e.unauthorized) {
@@ -377,14 +377,14 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val kind: String get() = if (apps.isTv) "tv" else "phone"
 
     private suspend fun cloudSync(quiet: Boolean) {
-        if (!quiet) _state.update { it.copy(syncBusy = true, cloudMessage = "Synchronizuję…") }
+        if (!quiet) _state.update { it.copy(syncBusy = true, cloudMessage = tr("Syncing…")) }
         try {
             val p = prefs.get()
             val remote = cloud.sync(LocalSettings(p.myPlatforms, p.region, p.language, p.continuePerService, p.updatedAt))
             prefs.applyCloud(remote)
             _state.update {
                 it.copy(cont = cloud.continueList(), cloud = cloudView(), syncBusy = false,
-                    cloudMessage = if (quiet) it.cloudMessage else "Ustawienia zgodne z serwerem.")
+                    cloudMessage = if (quiet) it.cloudMessage else tr("Settings match the server."))
             }
             if (remote.region != null) loadLogos()
         } catch (e: CloudException) {
@@ -401,17 +401,17 @@ class AppState(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(link = null, cloud = cloudView()) }
         cloudSync(quiet = true)
         val d = cloud.data
-        _state.update { it.copy(syncBusy = false, cloudMessage = "Połączono z serwerem ${d.serverName ?: ""} jako ${d.userName}. Ustawienia pobrane.") }
+        _state.update { it.copy(syncBusy = false, cloudMessage = tr("Connected to the server {server} as {name}. Settings downloaded.", "server" to (d.serverName ?: ""), "name" to d.userName)) }
     }
 
     /** Logowanie hasłem (telefon; na TV jako wyjście awaryjne). */
     fun cloudLogin(address: String, username: String, password: String) {
         if (username.isBlank() || password.isEmpty()) {
-            _state.update { it.copy(cloudMessage = "Wpisz nazwę konta i hasło.") }
+            _state.update { it.copy(cloudMessage = tr("Enter the account name and password.")) }
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(syncBusy = true, cloudMessage = "Łączę z serwerem…") }
+            _state.update { it.copy(syncBusy = true, cloudMessage = tr("Connecting to the server…")) }
             try {
                 cloud.login(address, username, password, deviceName(), kind)
                 afterLogin()
@@ -425,7 +425,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun cloudLinkStart(address: String) {
         linkJob?.cancel()
         linkJob = viewModelScope.launch {
-            _state.update { it.copy(syncBusy = true, cloudMessage = "Łączę z serwerem…") }
+            _state.update { it.copy(syncBusy = true, cloudMessage = tr("Connecting to the server…")) }
             val started: Triple<app.watchmevod.core.data.LinkStart, ServerInfo, String>
             try {
                 started = cloud.linkStart(address, deviceName(), kind)
@@ -452,7 +452,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                     }
                 }
             }
-            _state.update { it.copy(link = null, cloudMessage = "Kod wygasł. Wygeneruj nowy.") }
+            _state.update { it.copy(link = null, cloudMessage = tr("The code has expired. Generate a new one.")) }
         }
     }
 
@@ -466,7 +466,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         try {
             val c = cloud.linkCheck(code)
             cloud.linkApprove(code)
-            _state.update { it.copy(cloudMessage = "Połączono urządzenie: ${c.deviceName}.") }
+            _state.update { it.copy(cloudMessage = tr("Device connected: {device}.", "device" to c.deviceName)) }
         } catch (e: CloudException) {
             _state.update { it.copy(cloudMessage = e.text) }
         }
@@ -475,7 +475,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun cloudSetUrls(text: String) {
         try {
             cloud.setUrls(text)
-            _state.update { it.copy(cloud = cloudView(), cloudMessage = "Adresy zapisane.") }
+            _state.update { it.copy(cloud = cloudView(), cloudMessage = tr("Addresses saved.")) }
             viewModelScope.launch { syncNow(quiet = true) }
         } catch (e: CloudException) {
             _state.update { it.copy(cloudMessage = e.text) }
@@ -484,7 +484,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun cloudLogout() = viewModelScope.launch {
         cloud.logout()
-        _state.update { it.copy(cloud = null, cloudMessage = "Wylogowano z serwera. Ustawienia zostały na tym urządzeniu.") }
+        _state.update { it.copy(cloud = null, cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
     }
 
     /** Adresy, z którymi łączy się synchronizacja (serwer i komputer) – do zgody na sieć lokalną. */
@@ -492,8 +492,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         cloud.data.urls + listOfNotNull(_state.value.settings?.sync?.let { "http://${it.host}:${it.port}" })
 
     fun localNetworkDenied() {
-        val text = "Bez zgody „Urządzenia w pobliżu” (sieć lokalna) to urządzenie nie połączy się z adresem w sieci domowej – " +
-            "zostaje tylko adres z domeną. Zgodę włączysz w ustawieniach systemu: Aplikacje → WatchMeVod → Uprawnienia."
+        val text = tr("Without the “Nearby devices” permission (local network) this device can’t connect to an address on your home network – only the domain address is left. You can turn the permission on in system settings: Apps → WatchMeVod → Permissions.")
         _state.update { it.copy(cloudMessage = text, syncMessage = text) }
     }
 

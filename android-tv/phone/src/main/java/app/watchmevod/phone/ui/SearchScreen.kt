@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.phone.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -82,11 +84,10 @@ fun SearchScreen(
         if (!s.searched) item {
             Column {
                 Gap(8)
-                Text("Gdzie obejrzę?", style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, brush = Wmv.grad))
+                Text(tr("Where can I watch it?"), style = TextStyle(fontSize = 30.sp, fontWeight = FontWeight.ExtraBold, brush = Wmv.grad))
                 Gap(4)
                 Text(
-                    "Wpisz tytuł – pokażę, w których serwisach jest w abonamencie, do wypożyczenia lub kupienia. " +
-                        "Możesz też udostępnić tytuł z aplikacji serwisu do WatchMeVod.",
+                    tr("Type a title – I’ll show which services have it in a subscription, to rent or to buy. You can also share a title from a service app to WatchMeVod."),
                     fontSize = 14.sp, color = Wmv.muted,
                 )
             }
@@ -98,10 +99,10 @@ fun SearchScreen(
                 modifier = Modifier.fillMaxWidth().focusRequester(field),
                 singleLine = true,
                 textStyle = TextStyle(fontSize = 16.sp, color = Wmv.text),
-                placeholder = { Text("Tytuł filmu lub serialu", color = Wmv.muted) },
+                placeholder = { Text(tr("Movie or show title"), color = Wmv.muted) },
                 leadingIcon = { Icon(Icons.Filled.Search, null, tint = Wmv.muted) },
                 trailingIcon = {
-                    if (s.query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, "Wyczyść", tint = Wmv.muted) }
+                    if (s.query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Filled.Close, tr("Clear"), tint = Wmv.muted) }
                 },
                 shape = RoundedCornerShape(50),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -118,7 +119,7 @@ fun SearchScreen(
                 FilterChip(
                     selected = s.onlyMine,
                     onClick = { onOnlyMine(!s.onlyMine) },
-                    label = { Text("Tylko moje platformy") },
+                    label = { Text(tr("Only my platforms")) },
                     leadingIcon = if (s.onlyMine) ({ Icon(Icons.Filled.Check, null, Modifier.size(16.dp)) }) else null,
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Wmv.violet, selectedLabelColor = Color.White,
                         selectedLeadingIconColor = Color.White, labelColor = Wmv.text),
@@ -127,10 +128,10 @@ fun SearchScreen(
                 if (s.loading) CircularProgressIndicator(Modifier.size(18.dp), color = Wmv.cyan, strokeWidth = 2.dp)
             }
             val status = when {
-                s.loading -> "Szukam „${s.query}”…"
+                s.loading -> tr("Searching for “{q}”…", "q" to s.query)
                 s.error != null -> s.error
-                s.searched -> "„${s.query}”: ${results.size} " + plural(results.size) +
-                    (s.results.size - results.size).let { if (it > 0) " (ukryte: $it – nie ma ich w Twoich abonamentach)" else "" }
+                s.searched -> "“${s.query}”: " + trn(results.size, "{n} result", "{n} results") +
+                    (s.results.size - results.size).let { if (it > 0) tr(" (hidden: {n} – not in a subscription on your platforms)", "n" to it) else "" }
                 else -> null
             }
             if (status != null) Text(status, fontSize = 13.sp, color = Wmv.muted)
@@ -138,19 +139,13 @@ fun SearchScreen(
         items(results, key = { it.id }) { ResultCard(it, state, onOpen) }
         if (s.searched && results.isNotEmpty()) item {
             Text(
-                "Dane o filmach i dostępności: JustWatch. WatchMeVod nie jest powiązany z JustWatch ani z serwisami VOD.",
+                tr("Movie and availability data: JustWatch. WatchMeVod is not affiliated with JustWatch or with the VOD services."),
                 fontSize = 12.sp, color = Wmv.muted,
             )
         }
     }
     // Pierwsze wejście w wyszukiwarkę: od razu klawiatura.
     LaunchedEffect(Unit) { if (!s.searched) runCatching { field.requestFocus(); keyboard?.show() } }
-}
-
-private fun plural(n: Int) = when {
-    n == 1 -> "wynik"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "wyniki"
-    else -> "wyników"
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -172,7 +167,7 @@ private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Un
                     t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
                     fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
                 )
-                val meta = (if (t.isShow) "Serial" else "Film") + (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
+                val meta = (if (t.isShow) tr("Series") else tr("Movie")) + (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
                 Text(meta, fontSize = 12.sp, color = Wmv.muted)
                 if (t.overview.isNotEmpty()) {
                     Gap(6)
@@ -182,7 +177,7 @@ private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Un
         }
         val groups = Kind.entries.filter { t.providers[it].orEmpty().isNotEmpty() }
         Gap(10)
-        if (groups.isEmpty()) Text("Brak w serwisach VOD w wybranym regionie.", fontSize = 13.sp, color = Wmv.muted)
+        if (groups.isEmpty()) Text(tr("Not on VOD services in the chosen region."), fontSize = 13.sp, color = Wmv.muted)
         for (k in groups) {
             Text(k.label, Modifier.padding(top = 4.dp, bottom = 4.dp), fontSize = 12.sp, color = Wmv.muted, fontWeight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,7 +215,7 @@ private fun ProviderChip(p: Provider, state: UiState, onClick: () -> Unit) {
         }
         if (service != null && !installed) {
             Spacer(Modifier.width(5.dp))
-            Text("· brak aplikacji", fontSize = 10.sp, color = Wmv.text.copy(alpha = .6f))
+            Text(tr("· no app"), fontSize = 10.sp, color = Wmv.text.copy(alpha = .6f))
         }
     }
 }

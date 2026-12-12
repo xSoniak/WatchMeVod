@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -41,6 +43,7 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.watchmevod.tv.BuildConfig
 import app.watchmevod.core.Screen
+import app.watchmevod.core.I18n
 import app.watchmevod.core.LANGUAGES
 import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
@@ -74,6 +77,8 @@ fun SettingsScreen(
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val uiLanguage = remember { I18n.setting(context) }
     var address by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
     val first = remember { FocusRequester() }
@@ -91,17 +96,17 @@ fun SettingsScreen(
         }
         item {
             Card {
-                SectionTitle("Moje platformy")
+                SectionTitle(tr("My platforms"))
                 Text(
-                    "Zaznacz serwisy, które masz. Trafiają na górę ekranu startowego i do filtra wyszukiwarki." +
-                        if (settings?.myPlatforms == null) " Na razie to zainstalowane aplikacje serwisów." else "",
+                    tr("Tick the services you have. They go to the top of the Start screen and into the search filter.") +
+                        if (settings?.myPlatforms == null) tr(" For now these are the installed service apps.") else "",
                     fontSize = 14.sp, color = Wmv.muted,
                 )
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     for ((i, s) in state.services.withIndex()) {
                         val on = s.id in state.mine
-                        val note = if (s.id in state.installed) "" else "  · brak aplikacji"
+                        val note = if (s.id in state.installed) "" else "  " + tr("· no app")
                         Pill((if (on) "✓  " else "") + s.name + note, { onToggle(s.id) },
                             if (i == 0) Modifier.focusRequester(first) else Modifier, active = on)
                     }
@@ -110,56 +115,63 @@ fun SettingsScreen(
         }
         item {
             Card {
-                SectionTitle("Region i język")
-                Text("Region decyduje, które oferty pokazuje wyszukiwarka.", fontSize = 14.sp, color = Wmv.muted)
+                SectionTitle(tr("Region and language"))
+                Text(tr("The region decides which offers the search shows."), fontSize = 14.sp, color = Wmv.muted)
                 Spacer(Modifier.height(12.dp))
                 Row {
-                    Pill("Region: " + (REGIONS.firstOrNull { it.first == settings?.region }?.second ?: settings?.region.orEmpty()), { dialog = "region" })
+                    Pill(tr("Region: ") + (REGIONS.firstOrNull { it.first == settings?.region }?.second ?: settings?.region.orEmpty()), { dialog = "region" })
                     Spacer(Modifier.width(12.dp))
-                    Pill("Język: " + (LANGUAGES.firstOrNull { it.first == settings?.language }?.second ?: settings?.language.orEmpty()), { dialog = "language" })
+                    Pill(tr("Descriptions: ") + (LANGUAGES.firstOrNull { it.first == settings?.language }?.second ?: settings?.language.orEmpty()), { dialog = "language" })
                 }
             }
         }
         item {
             Card {
-                SectionTitle("Oglądaj dalej")
+                SectionTitle(tr("Continue watching"))
                 Text(
-                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera (bezpośrednio albo przez serwer). Tu ustawiasz, ile pozycji " +
-                        "pokazać z jednego serwisu (wspólne z komputerem). Które serwisy trafiają na listę, wybierasz na komputerze.",
+                    tr("A row on the Start screen with what you have started – the list comes from the computer (directly or through the server). Here you set how many items to show from one service (shared with the computer). Which services go on the list is chosen on the computer."),
                     fontSize = 14.sp, color = Wmv.muted,
                 )
                 Spacer(Modifier.height(12.dp))
-                Pill("Z jednego serwisu: najwyżej ${settings?.continuePerService ?: 3}", { dialog = "perService" })
+                Pill(tr("From one service: at most {n}", "n" to (settings?.continuePerService ?: 3)), { dialog = "perService" })
+            }
+        }
+        item {
+            Card {
+                SectionTitle(tr("App language"))
+                Text(tr("“System” follows the TV’s language: Polish if it is set to Polish, otherwise English."), fontSize = 14.sp, color = Wmv.muted)
+                Spacer(Modifier.height(12.dp))
+                Pill(tr("Language: ") + I18n.label(uiLanguage), { dialog = "ui" })
             }
         }
         item { ServerCard(state, cloud, onSyncNow) }
         if (state.cloud == null) item {
             Card {
-                SectionTitle("Komputer bez serwera")
+                SectionTitle(tr("Computer without a server"))
                 val link = settings?.sync
                 if (link != null) {
-                    Text("Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region, język i limit „Oglądaj dalej” są wspólne.",
+                    Text(tr("Connected to the computer {name} ({addr}). My platforms, region, language and the “Continue watching” limit are shared.", "name" to link.pcName, "addr" to "${link.host}:${link.port}"),
                         fontSize = 14.sp, color = Wmv.text)
                     Spacer(Modifier.height(12.dp))
                     Row {
-                        Pill(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz", onSyncNow, Modifier.focusRequester(syncBtn), active = true)
+                        Pill(if (state.syncBusy) tr("Syncing…") else tr("Sync now"), onSyncNow, Modifier.focusRequester(syncBtn), active = true)
                         // Przycisk „Połącz” znika po sparowaniu – fokus przechodzi tutaj, a nie na przypadkowy element.
                         LaunchedEffect(link.host) { if (!linkedOnEntry) runCatching { syncBtn.requestFocus() } }
                         Spacer(Modifier.width(12.dp))
-                        Pill("Rozłącz", onUnpair)
+                        Pill(tr("Disconnect"), onUnpair)
                     }
                 } else {
                     Text(
-                        "Na komputerze otwórz WatchMeVod → Ustawienia → Synchronizacja z TV, włącz ją i odczytaj adres oraz 6-cyfrowy kod.",
+                        tr("On the computer open WatchMeVod → Settings → Sync, turn on sync on the local network and read the address and the 6-digit code."),
                         fontSize = 14.sp, color = Wmv.muted,
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Field(address, { address = it }, "Adres komputera, np. 192.168.1.20", 360, KeyboardType.Uri)
+                        Field(address, { address = it }, tr("Computer address, e.g. 192.168.1.20"), 360, KeyboardType.Uri)
                         Spacer(Modifier.width(12.dp))
-                        Field(code, { code = it.filter(Char::isDigit).take(6) }, "Kod (6 cyfr)", 180, KeyboardType.NumberPassword)
+                        Field(code, { code = it.filter(Char::isDigit).take(6) }, tr("Code (6 digits)"), 180, KeyboardType.NumberPassword)
                         Spacer(Modifier.width(12.dp))
-                        Pill(if (state.syncBusy) "Łączę…" else "Połącz", { onPair(address, code) }, active = true)
+                        Pill(if (state.syncBusy) tr("Connecting…") else tr("Connect"), { onPair(address, code) }, active = true)
                     }
                 }
                 state.syncMessage?.let {
@@ -170,11 +182,9 @@ fun SettingsScreen(
         }
         item {
             Card {
-                SectionTitle("O programie")
+                SectionTitle(tr("About"))
                 Text(
-                    "WatchMeVod ${BuildConfig.VERSION_NAME} – wolne oprogramowanie (GPL-3.0). Kafelki uruchamiają aplikacje serwisów " +
-                        "zainstalowane na telewizorze; WatchMeVod niczego nie odtwarza sam i nie obchodzi zabezpieczeń. " +
-                        "Dane o filmach: JustWatch.",
+                    tr("WatchMeVod {version} – free software (GPL-3.0). Tiles launch the service apps installed on the TV; WatchMeVod doesn’t play anything itself and doesn’t bypass any protection. Movie data: JustWatch.", "version" to BuildConfig.VERSION_NAME),
                     fontSize = 14.sp, color = Wmv.muted,
                 )
             }
@@ -182,11 +192,17 @@ fun SettingsScreen(
     }
 
     when (dialog) {
-        "region" -> OptionDialog("Region", REGIONS, settings?.region ?: "PL", onRegion) { dialog = null }
-        "language" -> OptionDialog("Język opisów", LANGUAGES, settings?.language ?: "pl-PL", onLanguage) { dialog = null }
+        "region" -> OptionDialog(tr("Region"), REGIONS, settings?.region ?: "PL", onRegion) { dialog = null }
+        "language" -> OptionDialog(tr("Description language"), LANGUAGES, settings?.language ?: "pl-PL", onLanguage) { dialog = null }
         "perService" -> OptionDialog(
-            "Oglądaj dalej: z jednego serwisu", PER_SERVICE, settings?.continuePerService ?: 3, onPerService,
+            tr("Continue watching: from one service"), PER_SERVICE, settings?.continuePerService ?: 3, onPerService,
         ) { dialog = null }
+        "ui" -> OptionDialog(tr("App language"), I18n.CHOICES.map { it to I18n.label(it) }, uiLanguage, {
+            if (it != uiLanguage) {
+                I18n.save(context, it)
+                (context as? android.app.Activity)?.recreate()
+            }
+        }) { dialog = null }
     }
 }
 
@@ -233,23 +249,23 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
     var pass by rememberSaveable { mutableStateOf("") }
     val afterLink = remember { FocusRequester() }
     Card {
-        SectionTitle("Serwer synchronizacji")
+        SectionTitle(tr("Sync server"))
         val c = state.cloud
         val link = state.link
         when {
             c != null -> {
-                val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else "jeszcze nie"
+                val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else tr("not yet")
                 Text(
-                    "Połączono z ${c.serverName} jako ${c.userName}. Moje platformy, region, język i „Oglądaj dalej” są wspólne " +
-                        "z komputerem i telefonem. Ostatnia synchronizacja: $last" + (c.usingUrl?.let { " · $it" } ?: "") + ".",
+                    tr("Connected to {server} as {name}. My platforms, region, language and “Continue watching” are shared with the computer and phone. Last sync: {last}", "server" to c.serverName, "name" to c.userName, "last" to last) +
+                        (c.usingUrl?.let { " · $it" } ?: "") + ".",
                     fontSize = 14.sp, color = Wmv.text,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row {
-                    Pill(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz", onSyncNow, Modifier.focusRequester(afterLink), active = true)
+                    Pill(if (state.syncBusy) tr("Syncing…") else tr("Sync now"), onSyncNow, Modifier.focusRequester(afterLink), active = true)
                     LaunchedEffect(c.userName) { runCatching { afterLink.requestFocus() } }
                     Spacer(Modifier.width(12.dp))
-                    Pill("Wyloguj", cloud.logout)
+                    Pill(tr("Sign out"), cloud.logout)
                 }
             }
             link != null -> {
@@ -257,60 +273,57 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                     QrCode(link.qrUrl, 168)
                     Spacer(Modifier.width(24.dp))
                     Column {
-                        Text("Kod połączenia", fontSize = 14.sp, color = Wmv.muted)
+                        Text(tr("Connection code"), fontSize = 14.sp, color = Wmv.muted)
                         Text(link.code, fontSize = 40.sp, fontWeight = FontWeight.ExtraBold, color = Wmv.text, letterSpacing = 4.sp)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Zeskanuj kod QR telefonem albo wpisz kod w WatchMeVod na komputerze (Ustawienia → Synchronizacja), " +
-                                "na telefonie (Ustawienia → Serwer synchronizacji) albo w panelu serwera. Kod jest ważny 10 minut.",
+                            tr("Scan the QR code with your phone, or enter the code in WatchMeVod on the computer (Settings → Sync), on the phone (Settings → Sync server) or in the server panel. The code is valid for 10 minutes."),
                             fontSize = 14.sp, color = Wmv.muted,
                         )
                         Spacer(Modifier.height(12.dp))
                         // Przycisk „Połącz kodem” znika – fokus na „Anuluj”, a nie na przypadkowy element niżej.
-                        Pill("Anuluj", cloud.linkCancel, Modifier.focusRequester(afterLink))
+                        Pill(tr("Cancel"), cloud.linkCancel, Modifier.focusRequester(afterLink))
                         LaunchedEffect(link.code) { runCatching { afterLink.requestFocus() } }
                     }
                 }
             }
             else -> {
                 Text(
-                    "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
-                        "Adres lokalny działa w domu, zewnętrzny (np. domena) – poza domem; wystarczy jeden. Port dopiszesz po dwukropku " +
-                        "(bez portu lokalny używa 47800). Telewizor połączysz kodem, bez wpisywania hasła.",
+                    tr("A WatchMeVod Sync server (e.g. in Docker on a NAS) joins your computer, phone and TV into one account. The local address works at home, the external one (e.g. a domain) away from home; one is enough. Add a port after a colon (without one, the local address uses 47800). You connect the TV with a code, without typing a password."),
                     fontSize = 14.sp, color = Wmv.muted,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column {
-                        Text("Adres lokalny", fontSize = 13.sp, color = Wmv.muted)
+                        Text(tr("Local address"), fontSize = 13.sp, color = Wmv.muted)
                         Spacer(Modifier.height(4.dp))
-                        Field(local, { local = it.trim() }, "np. 192.168.1.20 albo 192.168.1.20:48000", 400, KeyboardType.Uri)
+                        Field(local, { local = it.trim() }, tr("e.g. 192.168.1.20 or 192.168.1.20:48000"), 400, KeyboardType.Uri)
                     }
                     Spacer(Modifier.width(16.dp))
                     Column {
-                        Text("Adres zewnętrzny (opcjonalnie)", fontSize = 13.sp, color = Wmv.muted)
+                        Text(tr("External address (optional)"), fontSize = 13.sp, color = Wmv.muted)
                         Spacer(Modifier.height(4.dp))
-                        Field(external, { external = it.trim() }, "np. wmv.twojadomena.pl", 400, KeyboardType.Uri)
+                        Field(external, { external = it.trim() }, tr("e.g. wmv.yourdomain.com"), 400, KeyboardType.Uri)
                     }
                 }
                 if (badAddress) {
                     Spacer(Modifier.height(8.dp))
-                    Text("Popraw adres – przykład: 192.168.1.20:47800 albo wmv.domena.pl.", fontSize = 14.sp, color = Wmv.pink)
+                    Text(tr("Fix the address – for example: 192.168.1.20:47800 or wmv.example.com."), fontSize = 14.sp, color = Wmv.pink)
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Pill(if (state.syncBusy) "Łączę…" else "Połącz kodem", { if (!badAddress) cloud.linkStart(address) }, active = true)
+                    Pill(if (state.syncBusy) tr("Connecting…") else tr("Connect with a code"), { if (!badAddress) cloud.linkStart(address) }, active = true)
                     Spacer(Modifier.width(12.dp))
-                    Pill(if (withPassword) "Ukryj logowanie hasłem" else "Zaloguj hasłem", { withPassword = !withPassword })
+                    Pill(if (withPassword) tr("Hide password sign-in") else tr("Sign in with a password"), { withPassword = !withPassword })
                 }
                 if (withPassword) {
                     Spacer(Modifier.height(12.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Field(user, { user = it }, "Nazwa konta", 240, KeyboardType.Text)
+                        Field(user, { user = it }, tr("Account name"), 240, KeyboardType.Text)
                         Spacer(Modifier.width(12.dp))
-                        Field(pass, { pass = it }, "Hasło", 240, KeyboardType.Password, password = true)
+                        Field(pass, { pass = it }, tr("Password"), 240, KeyboardType.Password, password = true)
                         Spacer(Modifier.width(12.dp))
-                        Pill("Zaloguj", { if (!badAddress) cloud.login(address, user, pass) }, active = true)
+                        Pill(tr("Sign in"), { if (!badAddress) cloud.login(address, user, pass) }, active = true)
                     }
                 }
             }

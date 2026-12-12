@@ -1,7 +1,7 @@
 {
   "name": "watchmevod-sync",
-  "version": "26.12.0",
-  "description": "Serwer synchronizacji WatchMeVod: jedno miejsce na ustawienia i „Oglądaj dalej” z PC, telefonu i telewizora.",
+  "version": "26.13.0",
+  "description": "WatchMeVod sync server: one place for settings and “Continue watching” from your computer, phone and TV.",
   "license": "GPL-3.0-or-later",
   "private": true,
   "main": "src/main.js",

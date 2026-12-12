@@ -8,9 +8,9 @@ module.exports = {
   wait: 1500,
   script: `
     const data = window.ytInitialData;
-    if (!data) return { error: 'brak danych strony' };
+    if (!data) return { error: 'no page data' };
     const logged = JSON.stringify(data.responseContext || {}).includes('"logged_in","value":"1"');
-    if (!logged) return { error: 'niezalogowany' };
+    if (!logged) return { error: 'not signed in' };
     const lockups = [];
     const walk = (o) => {
       if (!o || typeof o !== 'object') return;

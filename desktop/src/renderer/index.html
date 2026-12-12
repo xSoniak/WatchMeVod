@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
@@ -9,18 +9,18 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <!-- Pasek otwartego serwisu (tryb desktop). Pod nim main ustawia widok serwisu. -->
+  <!-- Bar of the open service (desktop mode). The main process places the service view below it. -->
   <div id="svcbar" hidden>
-    <button id="svc-home" class="svcbtn strong" title="Wróć do WatchMeVod (F10 / Ctrl+Backspace / 2× Esc)">◂ WatchMeVod</button>
-    <button class="svcbtn" data-nav-act="back" title="Wstecz">‹</button>
-    <button class="svcbtn" data-nav-act="forward" title="Dalej">›</button>
-    <button class="svcbtn" data-nav-act="reload" title="Odśwież">⟳</button>
-    <button class="svcbtn" data-nav-act="home" title="Strona główna serwisu">⌂</button>
+    <button id="svc-home" class="svcbtn strong" title="Back to WatchMeVod (F10 / Ctrl+Backspace / 2× Esc)">◂ WatchMeVod</button>
+    <button class="svcbtn" data-nav-act="back" title="Back">‹</button>
+    <button class="svcbtn" data-nav-act="forward" title="Forward">›</button>
+    <button class="svcbtn" data-nav-act="reload" title="Reload">⟳</button>
+    <button class="svcbtn" data-nav-act="home" title="Service home page">⌂</button>
     <span id="svc-name"></span>
     <span id="svc-title"></span>
     <div id="svc-tabs"></div>
     <browser-action-list id="ext-actions" partition="persist:wmv-services" alignment="bottom left"></browser-action-list>
-    <button id="svc-close" class="svcbtn" title="Zamknij serwis">✕</button>
+    <button id="svc-close" class="svcbtn" title="Close service">✕</button>
   </div>
 
   <div id="ambient" aria-hidden="true"></div>
@@ -28,16 +28,16 @@
   <header id="topbar">
     <div class="brand"><img class="brand-mark" src="../assets/logo.svg" alt="" aria-hidden="true">WatchMe<span class="brand-grad">Vod</span></div>
     <nav class="navpill">
-      <button class="tab" data-screen="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Start</button>
-      <button class="tab" data-screen="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>Szukaj</button>
-      <button class="tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 3l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.7 3-1.8 1.5a6 6 0 0 1 0 1.9l1.8 1.5-1.7 3-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3h-3.4l-.4-2.3a6 6 0 0 1-1.6-.9l-2.2.8-1.7-3 1.8-1.5a6 6 0 0 1 0-1.9L4.4 8.4l1.7-3 2.2.8c.5-.4 1-.7 1.6-.9L10.3 3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ustawienia</button>
+      <button class="tab" data-screen="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span data-t>Start</span></button>
+      <button class="tab" data-screen="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg><span data-t>Search</span></button>
+      <button class="tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 3l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.7 3-1.8 1.5a6 6 0 0 1 0 1.9l1.8 1.5-1.7 3-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3h-3.4l-.4-2.3a6 6 0 0 1-1.6-.9l-2.2.8-1.7-3 1.8-1.5a6 6 0 0 1 0-1.9L4.4 8.4l1.7-3 2.2.8c.5-.4 1-.7 1.6-.9L10.3 3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span data-t>Settings</span></button>
     </nav>
     <div class="top-right">
       <form id="quick-search" class="searchbox" autocomplete="off">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
-        <input id="q" type="search" placeholder="Gdzie obejrzę…">
+        <input id="q" type="search" placeholder="Where can I watch…">
       </form>
-      <button id="mode-toggle" class="ghost round" title="Przełącz tryb TV / desktop">📺 Tryb TV</button>
+      <button id="mode-toggle" class="ghost round" title="Switch TV / desktop mode">📺 TV mode</button>
     </div>
   </header>
 
@@ -46,202 +46,213 @@
     <section id="screen-start" class="screen">
       <div class="hero">
         <p id="hello" class="hello"></p>
-        <h1>Co dziś oglądamy?</h1>
+        <h1 data-t>What are we watching today?</h1>
         <form id="hero-search" class="searchbox big" autocomplete="off">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
-          <input id="hero-q" type="search" placeholder="Wpisz tytuł filmu lub serialu – sprawdzę, gdzie go obejrzysz">
+          <input id="hero-q" type="search" placeholder="Type a movie or show title – I’ll check where you can watch it">
         </form>
         <div id="hero-facts" class="facts"></div>
       </div>
       <div id="notice"></div>
-      <h2 id="cont-h" class="row-title" hidden>Oglądaj dalej</h2>
+      <h2 id="cont-h" class="row-title" hidden data-t>Continue watching</h2>
       <div id="cont-row" class="cont-row" hidden></div>
-      <h2 class="row-title">Moje platformy</h2>
+      <h2 class="row-title" data-t>My platforms</h2>
       <div id="tiles-mine" class="tiles"></div>
-      <h2 id="others-h" class="row-title">Pozostałe</h2>
+      <h2 id="others-h" class="row-title" data-t>Other</h2>
       <div id="tiles-others" class="tiles dim"></div>
     </section>
 
     <section id="screen-search" class="screen empty" hidden>
       <div class="search-top">
-        <h1 class="search-title">Gdzie obejrzę?</h1>
-        <p class="search-sub">Wpisz tytuł filmu albo serialu – pokażę, w których serwisach jest w abonamencie,
-          do wypożyczenia lub kupienia.</p>
+        <h1 class="search-title" data-t>Where can I watch it?</h1>
+        <p class="search-sub" data-t>Type a movie or show title – I’ll show which services have it in a subscription,
+          to rent or to buy.</p>
         <form id="search-form" class="searchbox big" autocomplete="off">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
-          <input id="search-q" type="search" placeholder="Tytuł filmu lub serialu">
-          <button type="submit" class="search-go">Szukaj</button>
+          <input id="search-q" type="search" placeholder="Movie or show title">
+          <button type="submit" class="search-go" data-t>Search</button>
         </form>
         <div class="search-head">
-          <label class="switch"><input type="checkbox" id="only-mine"> Tylko moje platformy</label>
+          <label class="switch"><input type="checkbox" id="only-mine"> <span data-t>Only my platforms</span></label>
           <span id="search-status"></span>
         </div>
       </div>
       <div id="results"></div>
-      <p class="attrib">
-        Dane o filmach i dostępności: <a href="https://www.justwatch.com/" data-ext>JustWatch</a>.
-        WatchMeVod nie jest powiązany z JustWatch ani z serwisami VOD.
+      <p class="attrib" data-t>
+        Movie and availability data: <a href="https://www.justwatch.com/" data-ext>JustWatch</a>.
+        WatchMeVod is not affiliated with JustWatch or with the VOD services.
       </p>
     </section>
 
     <section id="screen-settings" class="screen" hidden>
       <nav id="settings-tabs" class="subtabs">
-        <button data-tab="ogolne">Ogólne</button>
-        <button data-tab="rozszerzenia">Rozszerzenia</button>
-        <button data-tab="reklamy">Blokowanie reklam</button>
-        <button data-tab="konta">Konta serwisów</button>
-        <button data-tab="wyglad">Wygląd</button>
-        <button data-tab="sync">Synchronizacja</button>
-        <button data-tab="info">O programie</button>
+        <button data-tab="ogolne" data-t>General</button>
+        <button data-tab="rozszerzenia" data-t>Extensions</button>
+        <button data-tab="reklamy" data-t>Ad blocking</button>
+        <button data-tab="konta" data-t>Service accounts</button>
+        <button data-tab="wyglad" data-t>Appearance</button>
+        <button data-tab="sync" data-t>Sync</button>
+        <button data-tab="info" data-t>About</button>
       </nav>
       <div class="card" data-tab="ogolne">
-        <h3>Odtwarzanie</h3>
-        <label class="switch"><input type="checkbox" id="pause-on-leave"> Zatrzymuj film i dźwięk, gdy wracam z serwisu do ekranu głównego</label>
-        <p class="muted small-note">Gdy opcja jest wyłączona, film gra dalej w tle, a na ekranie głównym widać pastylkę
-          z informacją, co i gdzie leci.</p>
-        <label class="switch"><input type="checkbox" id="remote-overlay"> Pilot w serwisach (tryb TV)</label>
-        <p class="muted small-note">Strony serwisów nie obsługują strzałek – same tylko się przewijają. Nakładka zaznacza
-          ramką przyciski i kafelki: strzałki przesuwają ramkę, Enter klika, Backspace cofa. W odtwarzaczu strzałki
-          i Enter trafiają do filmu (przewijanie, pauza). Nakładka nie ingeruje w odtwarzanie chronione DRM.</p>
+        <h3 data-t>Language</h3>
+        <div class="row">
+          <label><span data-t>App language</span>
+            <select id="ui-language">
+              <option value="system" data-t>System</option><option value="pl">Polski</option><option value="en">English</option>
+            </select>
+          </label>
+        </div>
+        <p class="muted small-note" data-t>“System” follows the language of your computer: Polish if it is set to Polish, otherwise English.</p>
       </div>
       <div class="card" data-tab="ogolne">
-        <h3>Oglądaj dalej</h3>
-        <p class="muted">Rząd na ekranie Start (i na telewizorze po połączeniu) z tym, co zaczęte. Lista zostaje
-          na tym komputerze – trafia tylko na Twój serwer synchronizacji, jeśli go używasz.</p>
-        <label class="switch"><input type="checkbox" id="cont-history"> Zapamiętuj, co oglądam w WatchMeVod</label>
+        <h3 data-t>Playback</h3>
+        <label class="switch"><input type="checkbox" id="pause-on-leave"> <span data-t>Pause video and sound when I go back from a service to the home screen</span></label>
+        <p class="muted small-note" data-t>When this is off, the video keeps playing in the background and the home screen shows a pill
+          telling you what is playing and where.</p>
+        <label class="switch"><input type="checkbox" id="remote-overlay"> <span data-t>Remote control in services (TV mode)</span></label>
+        <p class="muted small-note" data-t>Service websites don’t support arrow keys – they only scroll. The overlay draws a frame around
+          buttons and tiles: arrows move the frame, Enter clicks, Backspace goes back. In the player, arrows
+          and Enter go to the video (seeking, pause). The overlay doesn’t touch DRM-protected playback.</p>
+      </div>
+      <div class="card" data-tab="ogolne">
+        <h3 data-t>Continue watching</h3>
+        <p class="muted" data-t>A row on the Start screen (and on the TV once connected) with what you have started. The list stays
+          on this computer – it only goes to your sync server, if you use one.</p>
+        <label class="switch"><input type="checkbox" id="cont-history"> <span data-t>Remember what I watch in WatchMeVod</span></label>
         <div class="row" style="margin-top:12px">
-        <label>Najwyżej z jednego serwisu
+        <label><span data-t>At most from one service</span>
           <select id="cont-per-service">
-            <option value="1">1 pozycja</option><option value="2">2 pozycje</option><option value="3">3 pozycje</option>
-            <option value="4">4 pozycje</option><option value="5">5 pozycji</option>
+            <option value="1" data-t>1 item</option><option value="2" data-t>2 items</option><option value="3" data-t>3 items</option>
+            <option value="4" data-t>4 items</option><option value="5" data-t>5 items</option>
           </select>
         </label>
         </div>
-        <h4>Z kont serwisów</h4>
-        <p class="muted small-note">WatchMeVod pobiera listę „oglądaj dalej” z konta, na którym jesteś zalogowany –
-          także to, co oglądasz na telewizorze. Wyłącz serwis, z którego jej nie chcesz.</p>
+        <h4 data-t>From service accounts</h4>
+        <p class="muted small-note" data-t>WatchMeVod fetches the “continue watching” list from the account you are signed in to –
+          including what you watch on your TV. Turn off any service you don’t want it from.</p>
         <div id="cont-accounts" class="checks checks-list"></div>
         <div class="row-btns">
-          <button id="cont-refresh" class="ghost small">Odśwież z kont teraz</button>
-          <button id="cont-clear" class="ghost small">Wyczyść historię</button>
+          <button id="cont-refresh" class="ghost small" data-t>Refresh from accounts now</button>
+          <button id="cont-clear" class="ghost small" data-t>Clear history</button>
         </div>
         <p id="cont-status" class="muted small-note"></p>
       </div>
       <div class="card" data-tab="ogolne">
-        <h3>Moje platformy</h3>
-        <p class="muted">Zaznacz serwisy, które masz. Trafiają na górę ekranu Start i do filtra wyszukiwarki.</p>
+        <h3 data-t>My platforms</h3>
+        <p class="muted" data-t>Tick the services you have. They go to the top of the Start screen and into the search filter.</p>
         <div id="platform-checks" class="checks"></div>
       </div>
 
       <div class="card" data-tab="ogolne">
-        <h3>Region i język</h3>
+        <h3 data-t>Region and language</h3>
         <div class="row">
-          <label>Region dostępności
+          <label><span data-t>Availability region</span>
             <select id="region">
-              <option value="PL">Polska</option><option value="CZ">Czechy</option><option value="SK">Słowacja</option>
-              <option value="DE">Niemcy</option><option value="AT">Austria</option><option value="GB">Wielka Brytania</option>
-              <option value="IE">Irlandia</option><option value="NL">Holandia</option><option value="FR">Francja</option>
-              <option value="ES">Hiszpania</option><option value="IT">Włochy</option><option value="SE">Szwecja</option>
-              <option value="NO">Norwegia</option><option value="DK">Dania</option><option value="US">USA</option>
-              <option value="CA">Kanada</option>
+              <option value="PL" data-t>Poland</option><option value="CZ" data-t>Czechia</option><option value="SK" data-t>Slovakia</option>
+              <option value="DE" data-t>Germany</option><option value="AT" data-t>Austria</option><option value="GB" data-t>United Kingdom</option>
+              <option value="IE" data-t>Ireland</option><option value="NL" data-t>Netherlands</option><option value="FR" data-t>France</option>
+              <option value="ES" data-t>Spain</option><option value="IT" data-t>Italy</option><option value="SE" data-t>Sweden</option>
+              <option value="NO" data-t>Norway</option><option value="DK" data-t>Denmark</option><option value="US" data-t>USA</option>
+              <option value="CA" data-t>Canada</option>
             </select>
           </label>
-          <label>Język opisów
+          <label><span data-t>Description language</span>
             <select id="language">
-              <option value="pl-PL">polski</option><option value="en-US">angielski</option><option value="de-DE">niemiecki</option>
+              <option value="pl-PL" data-t>Polish</option><option value="en-US" data-t>English</option><option value="de-DE" data-t>German</option>
             </select>
           </label>
         </div>
       </div>
 
       <div class="card" data-tab="sync">
-        <h3>Serwer synchronizacji</h3>
-        <p class="muted">Jedno miejsce na ustawienia, „Oglądaj dalej” i logowania do serwisów – wspólne dla komputerów,
-          telefonów i telewizorów. Serwer (WatchMeVod Sync) działa w Dockerze, np. na NAS-ie; instrukcja w
-          <b>server/README.md</b>. Bez serwera wszystko działa dalej na tym komputerze.</p>
+        <h3 data-t>Sync server</h3>
+        <p class="muted" data-t>One place for settings, “Continue watching” and service sign-ins – shared by computers,
+          phones and TVs. The server (WatchMeVod Sync) runs in Docker, e.g. on a NAS; instructions in
+          <b>server/README.md</b>. Without a server everything keeps working on this computer.</p>
         <div id="cloud-box"></div>
       </div>
 
       <div class="card" data-tab="sync">
-        <h3>Telewizor bez serwera (ten komputer jako serwer)</h3>
-        <p class="muted">Gdy nie masz serwera synchronizacji: komputer udostępnia ustawienia w sieci domowej.
-          Na telewizorze wpisz adres i kod parowania.</p>
+        <h3 data-t>TV without a server (this computer as the server)</h3>
+        <p class="muted" data-t>If you don’t have a sync server: this computer shares its settings on your home network.
+          On the TV, enter the address and the pairing code.</p>
         <div class="row">
-          <label class="switch"><input type="checkbox" id="sync-on"> Włącz synchronizację w sieci lokalnej</label>
+          <label class="switch"><input type="checkbox" id="sync-on"> <span data-t>Turn on sync on the local network</span></label>
         </div>
         <div id="sync-info"></div>
       </div>
 
       <div class="card" data-tab="reklamy">
-        <h3>Blokowanie reklam</h3>
-        <p class="muted">Filtry uBlock Origin i EasyList (silnik Ghostery), odświeżane co 24 h. Na YouTube dodatkowo
-          pomijacz: jeśli reklama mimo to się pojawi, zostaje wyciszona i przewinięta. Serwisów płatnych
-          (Netflix, Disney+ itd.) lepiej nie włączać – mogą przestać odtwarzać.</p>
+        <h3 data-t>Ad blocking</h3>
+        <p class="muted" data-t>uBlock Origin and EasyList filters (Ghostery engine), refreshed every 24 h. On YouTube there is also
+          a skipper: if an ad still shows up, it is muted and skipped. Better not to turn it on for paid services
+          (Netflix, Disney+ etc.) – they may stop playing.</p>
         <div id="adblock-checks" class="checks"></div>
         <div class="row" style="margin-top:10px">
           <span id="adblock-status" class="muted"></span>
-          <button id="adblock-refresh" class="ghost small">Odśwież listy filtrów</button>
+          <button id="adblock-refresh" class="ghost small" data-t>Refresh filter lists</button>
         </div>
       </div>
 
       <div class="card" data-tab="rozszerzenia">
-        <h3>Rozszerzenia (dodatki Chrome)</h3>
-        <p class="muted">Rozszerzenia ze sklepu Chrome (np. Bitwarden do haseł, uBlock Origin Lite) działają we wszystkich
-          serwisach. „Otwórz” pokazuje okno dodatku (np. logowanie do Bitwardena). W serwisie ikona dodatku jest też na
-          pasku u góry, a jego funkcje (np. „Autouzupełnij”) w menu pod prawym przyciskiem myszy. Obsługiwane są dodatki
-          Manifest V3; niektóre funkcje przeglądarki mogą działać częściowo.</p>
+        <h3 data-t>Extensions (Chrome add-ons)</h3>
+        <p class="muted" data-t>Extensions from the Chrome Web Store (e.g. Bitwarden for passwords, uBlock Origin Lite) work in all
+          services. “Open” shows the extension window (e.g. the Bitwarden sign-in). In a service, the extension icon is also on
+          the top bar, and its features (e.g. “Autofill”) are in the right-click menu. Manifest V3 extensions are
+          supported; some browser features may only partly work.</p>
         <div class="row">
-          <button id="ext-store">Otwórz sklep Chrome</button>
-          <button id="ext-reload" class="ghost small">Odśwież listę</button>
+          <button id="ext-store" data-t>Open the Chrome Web Store</button>
+          <button id="ext-reload" class="ghost small" data-t>Refresh list</button>
         </div>
         <div class="row" style="margin-top:8px">
-          <input id="ext-id" type="text" spellcheck="false" placeholder="albo wklej link do dodatku ze sklepu Chrome / jego ID">
-          <button id="ext-install">Zainstaluj</button>
+          <input id="ext-id" type="text" spellcheck="false" placeholder="or paste a Chrome Web Store link / extension ID">
+          <button id="ext-install" data-t>Install</button>
         </div>
         <ul id="ext-list" class="ext-list"></ul>
       </div>
 
       <div class="card" data-tab="wyglad">
-        <h3>Logotypy serwisów</h3>
-        <p class="muted">Logotypy są znakami towarowymi serwisów, więc nie ma ich w kodzie programu.
-          WatchMeVod pobiera je na Twój komputer z wybranego źródła.</p>
+        <h3 data-t>Service logos</h3>
+        <p class="muted" data-t>Logos are trademarks of the services, so they are not part of the program’s code.
+          WatchMeVod downloads them to your computer from the source you choose.</p>
         <div class="row">
-          <label>Źródło
+          <label><span data-t>Source</span>
             <select id="logo-source">
-              <option value="justwatch">JustWatch (automatycznie)</option>
-              <option value="custom">Własne źródło</option>
-              <option value="off">Bez logotypów</option>
+              <option value="justwatch" data-t>JustWatch (automatic)</option>
+              <option value="custom" data-t>Custom source</option>
+              <option value="off" data-t>No logos</option>
             </select>
           </label>
           <input id="logo-custom" type="text" spellcheck="false"
-                 placeholder="folder (np. ~/Obrazy/loga) albo adres https://…/{id}.png">
-          <button id="logo-save">Zapisz</button>
-          <button id="logo-refresh" class="ghost">Pobierz ponownie</button>
+                 placeholder="a folder (e.g. ~/Pictures/logos) or an address https://…/{id}.png">
+          <button id="logo-save" data-t>Save</button>
+          <button id="logo-refresh" class="ghost" data-t>Download again</button>
         </div>
-        <p class="muted small-note">Pliki w folderze nazwij identyfikatorem serwisu: <span id="logo-ids"></span>
-          (rozszerzenie .svg, .png, .webp lub .jpg).</p>
+        <p class="muted small-note"><span data-t>Name the files in the folder after the service ID:</span> <span id="logo-ids"></span>
+          <span data-t>(extension .svg, .png, .webp or .jpg).</span></p>
       </div>
 
       <div class="card" data-tab="konta">
-        <h3>Własne serwery (Plex, Jellyfin)</h3>
-        <p class="muted">Wpisz adres, pod którym otwierasz serwer w przeglądarce – w domu (sieć lokalna) i poza domem
-          (adres publiczny). Gdy podasz oba, WatchMeVod przy każdym otwarciu sprawdza, czy serwer w domu odpowiada,
-          a jeśli nie – sam łączy się z adresem publicznym. Logujesz się osobno na każdym z adresów.</p>
+        <h3 data-t>Your own servers (Plex, Jellyfin)</h3>
+        <p class="muted" data-t>Enter the address you use to open the server in a browser – at home (local network) and away from home
+          (public address). If you give both, WatchMeVod checks on every launch whether the home server answers,
+          and if it doesn’t, connects to the public address on its own. You sign in separately on each address.</p>
         <div id="server-urls"></div>
       </div>
 
       <div class="card" data-tab="konta">
-        <h3>Dane logowania serwisów</h3>
-        <p class="muted">Logowania do serwisów są od siebie niezależne. „Wyczyść” wylogowuje z jednego serwisu
-          i usuwa jego ciasteczka oraz dane strony.</p>
+        <h3 data-t>Service sign-in data</h3>
+        <p class="muted" data-t>Sign-ins to services are independent of each other. “Clear” signs you out of one service
+          and removes its cookies and site data.</p>
         <div id="svc-data" class="checks"></div>
       </div>
 
       <div class="card" data-tab="info">
-        <h3>O programie</h3>
+        <h3 data-t>About</h3>
         <p id="about" class="muted"></p>
-        <p class="muted">Skróty: <b>F10</b>, <b>Ctrl+Backspace</b> albo <b>2× Esc</b> – powrót z serwisu.
-          W trybie TV: strzałki / pad – ruch, <b>Enter</b> / A – wybór, <b>Esc</b> / B – wstecz.</p>
+        <p class="muted" data-t>Shortcuts: <b>F10</b>, <b>Ctrl+Backspace</b> or <b>2× Esc</b> – back from a service.
+          In TV mode: arrows / gamepad – move, <b>Enter</b> / A – select, <b>Esc</b> / B – back.</p>
       </div>
     </section>
   </main>
@@ -250,11 +261,13 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="picker-title">
       <h3 id="picker-title"></h3>
       <div id="picker-list"></div>
-      <button id="picker-cancel" class="ghost">Anuluj</button>
+      <button id="picker-cancel" class="ghost" data-t>Cancel</button>
     </div>
   </div>
 
   <div id="toast" hidden></div>
+  <script src="../i18n/pl.js"></script>
+  <script src="../i18n/i18n.js"></script>
   <script src="spatial-nav.js"></script>
   <script src="app.js"></script>
 </body>

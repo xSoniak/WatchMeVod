@@ -30,8 +30,11 @@ const PACKAGES = `query WmvPackages($country: Country!) {
 }`;
 
 class JustWatchError extends Error {
-  constructor(message, code) {
-    super(message);
+  // message: angielski tekst (klucz tłumaczenia), vars: wartości do wstawienia ({status} itd.)
+  constructor(message, code, vars) {
+    super(message.replace(/\{(\w+)\}/g, (m, k) => (vars && k in vars ? String(vars[k]) : m)));
+    this.key = message;
+    this.vars = vars;
     this.code = code;
   }
 }
@@ -64,12 +67,12 @@ class JustWatch {
         body: JSON.stringify({ query, variables }),
       });
     } catch {
-      throw new JustWatchError('Brak połączenia z JustWatch – sprawdź internet.', 'NETWORK');
+      throw new JustWatchError('No connection to JustWatch – check your internet.', 'NETWORK');
     }
-    if (res.status === 429) throw new JustWatchError('JustWatch chwilowo ogranicza zapytania – spróbuj za minutę.', 'RATE');
-    if (!res.ok) throw new JustWatchError(`JustWatch: błąd ${res.status}`, 'HTTP');
+    if (res.status === 429) throw new JustWatchError('JustWatch is limiting requests for now – try again in a minute.', 'RATE');
+    if (!res.ok) throw new JustWatchError('JustWatch: error {status}', 'HTTP', { status: res.status });
     const json = await res.json();
-    if (json.errors?.length) throw new JustWatchError(`JustWatch zmienił format danych: ${json.errors[0].message}`, 'SCHEMA');
+    if (json.errors?.length) throw new JustWatchError('JustWatch changed its data format: {msg}', 'SCHEMA', { msg: json.errors[0].message });
     return json.data;
   }
 

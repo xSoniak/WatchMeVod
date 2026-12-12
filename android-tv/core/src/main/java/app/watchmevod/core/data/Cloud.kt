@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.core.data
 
+import app.watchmevod.core.tr
+
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
@@ -94,17 +96,17 @@ class CloudException(val code: String, val status: Int = 0) : Exception(code) {
     /** Komunikat dla użytkownika. */
     val text: String
         get() = when (code) {
-            "network" -> "Brak połączenia z serwerem. Aplikacja działa dalej na zapisanych danych."
-            "bad_address" -> "To nie wygląda na adres serwera, np. 192.168.1.20 albo https://wmv.twojadomena.pl."
-            "not_wmv" -> "Pod tym adresem nie ma serwera WatchMeVod Sync."
-            "other_server" -> "Pod tym adresem odpowiada inny serwer WatchMeVod Sync."
-            "needs_setup" -> "Serwer nie ma jeszcze kont. Utwórz konto w panelu serwera w przeglądarce."
-            "bad_credentials" -> "Zła nazwa konta albo hasło."
-            "too_many_attempts" -> "Za dużo nieudanych prób. Spróbuj za 15 minut."
-            "unauthorized" -> "Serwer wylogował to urządzenie. Połącz je ponownie."
-            "bad_code" -> "Nie ma takiego kodu albo wygasł."
-            "expired" -> "Kod wygasł. Wygeneruj nowy."
-            else -> "Serwer odpowiedział błędem ($code)."
+            "network" -> tr("No connection to the server. The app keeps working with the saved data.")
+            "bad_address" -> tr("That doesn’t look like a server address, e.g. 192.168.1.20 or https://wmv.yourdomain.com.")
+            "not_wmv" -> tr("There is no WatchMeVod Sync server at this address.")
+            "other_server" -> tr("A different WatchMeVod Sync server answers at this address.")
+            "needs_setup" -> tr("The server has no accounts yet. Create one in the server panel in a browser.")
+            "bad_credentials" -> tr("Wrong account name or password.")
+            "too_many_attempts" -> tr("Too many failed attempts. Try again in 15 minutes.")
+            "unauthorized" -> tr("The server signed this device out. Connect it again.")
+            "bad_code" -> tr("No such code, or it has expired.")
+            "expired" -> tr("The code has expired. Generate a new one.")
+            else -> tr("The server answered with an error ({code}).", "code" to code)
         }
 }
 

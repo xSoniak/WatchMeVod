@@ -124,7 +124,7 @@ class SyncServer {
       const token = crypto.randomBytes(32).toString('base64url');
       const device = {
         id: crypto.randomUUID(),
-        name: String(body.deviceName || 'Urządzenie').slice(0, 60),
+        name: String(body.deviceName || 'Device').slice(0, 60),
         tokenHash: sha256(token),
         pairedAt: Date.now(),
       };

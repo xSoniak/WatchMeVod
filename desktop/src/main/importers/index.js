@@ -4,7 +4,7 @@
 //   wait   – ile poczekać po wczytaniu (ms), zanim strona przygotuje dane,
 //   script – treść funkcji async wykonywanej na stronie; zwraca tablicę pozycji
 //            { title, subtitle?, url, image?, position?, duration?, progress?, updatedAt? }
-//            albo { error: 'opis' } (np. niezalogowany).
+//            albo { error: tekst } (np. niezalogowany).
 'use strict';
 
 module.exports = {

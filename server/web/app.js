@@ -3,6 +3,12 @@
 // Start, wyszukiwarka i ustawienia (WatchMeVod w przeglądarce): watch.js.
 'use strict';
 
+// Teksty po angielsku, polski słownik w pl.js. Język: localStorage „wmv.lang” (system/pl/en).
+const { t } = window.I18n;
+const LANG = 'wmv.lang';
+document.documentElement.lang = I18n.setLang(I18n.resolve(localStorage.getItem(LANG) || 'system', navigator.language));
+I18n.applyDom(document);
+
 const $ = (s) => document.querySelector(s);
 const TOKEN = 'wmv.token';
 let token = localStorage.getItem(TOKEN);
@@ -11,17 +17,18 @@ let services = {};
 let pendingLink = null;
 
 const ERRORS = {
-  bad_credentials: 'Zła nazwa konta albo hasło.',
-  too_many_attempts: 'Za dużo nieudanych prób. Spróbuj za 15 minut.',
-  weak_password: 'Hasło musi mieć co najmniej 8 znaków.',
-  bad_username: 'Nazwa konta: litery, cyfry, kropka, myślnik lub podkreślnik (do 40 znaków).',
-  user_exists: 'Takie konto już istnieje.',
-  bad_code: 'Nie ma takiego kodu albo wygasł. Sprawdź kod na telewizorze.',
-  already_setup: 'Konto administratora już istnieje – zaloguj się.',
-  cannot_delete_self: 'Nie możesz usunąć własnego konta.',
-  network: 'Brak połączenia z serwerem.',
+  bad_credentials: 'Wrong account name or password.',
+  too_many_attempts: 'Too many failed attempts. Try again in 15 minutes.',
+  weak_password: 'The password must have at least 8 characters.',
+  bad_username: 'Account name: letters, digits, dot, hyphen or underscore (up to 40 characters).',
+  user_exists: 'That account already exists.',
+  bad_code: 'No such code, or it has expired. Check the code on the TV.',
+  already_setup: 'The admin account already exists – sign in.',
+  cannot_delete_self: 'You can’t delete your own account.',
+  network: 'No connection to the server.',
+  password_mismatch: 'The passwords don’t match.',
 };
-const errText = (e) => ERRORS[e] || (/\s/.test(e) ? e : `Błąd: ${e}`);
+const errText = (e) => (ERRORS[e] ? t(ERRORS[e]) : /\s/.test(e) ? e : t('Error: {e}', { e }));
 
 async function api(method, path, body) {
   const headers = {};
@@ -77,8 +84,8 @@ function show(view) {
 
 const deviceName = () => {
   const ua = navigator.userAgent;
-  const b = /Firefox/.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'przeglądarka';
-  return `Panel www (${b})`;
+  const b = /Firefox/.test(ua) ? 'Firefox' : /Edg\//.test(ua) ? 'Edge' : /Chrome/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : 'browser';
+  return `Web panel (${b})`;
 };
 
 // --- ekrany ---
@@ -141,8 +148,8 @@ async function loadServices() {
 }
 
 // --- urządzenia ---
-const KIND = { pc: 'komputer', tv: 'telewizor', phone: 'telefon', web: 'panel www' };
-const fmt = (t) => (t ? new Date(t).toLocaleString('pl-PL', { dateStyle: 'medium', timeStyle: 'short' }) : '–');
+const KIND = { pc: 'computer', tv: 'TV', phone: 'phone', web: 'web panel' };
+const fmt = (ms) => (ms ? new Date(ms).toLocaleString(I18n.locale(), { dateStyle: 'medium', timeStyle: 'short' }) : '–');
 
 async function renderDevices() {
   const ul = $('#devices');
@@ -161,17 +168,17 @@ async function renderDevices() {
     n.textContent = d.name;
     const b = document.createElement('span');
     b.className = 'badge';
-    b.textContent = d.current ? 'ta przeglądarka' : KIND[d.kind] || d.kind;
+    b.textContent = d.current ? t('this browser') : KIND[d.kind] ? t(KIND[d.kind]) : d.kind;
     n.append(b);
     const s = document.createElement('div');
     s.className = 'sub';
-    s.textContent = `Ostatnio: ${fmt(d.lastSeen)} · dodane ${fmt(d.createdAt)}`;
+    s.textContent = t('Last seen: {last} · added {added}', { last: fmt(d.lastSeen), added: fmt(d.createdAt) });
     g.append(n, s);
     const del = document.createElement('button');
     del.className = 'danger ghost';
-    del.textContent = d.current ? 'Wyloguj' : 'Usuń';
+    del.textContent = d.current ? t('Sign out') : t('Remove');
     del.onclick = async () => {
-      if (!(await ask(`Wylogować „${d.name}”? Urządzenie przestanie się synchronizować, dopóki nie zalogujesz go ponownie.`, { ok: 'Wyloguj' }))) return;
+      if (!(await ask(t('Sign out “{name}”? The device stops syncing until you sign it in again.', { name: d.name }), { ok: t('Sign out') }))) return;
       await api('DELETE', `/v2/devices/${d.id}`);
       if (d.current) {
         setToken(null);
@@ -188,9 +195,9 @@ async function linkDevice(code) {
   $('#link-err').textContent = '';
   try {
     const d = await api('POST', '/v2/link/check', { userCode: code });
-    if (!(await ask(`Połączyć urządzenie „${d.deviceName}” z kontem ${me.user.name}?`, { ok: 'Połącz' }))) return;
+    if (!(await ask(t('Connect the device “{device}” to the account {name}?', { device: d.deviceName, name: me.user.name }), { ok: t('Connect') }))) return;
     await api('POST', '/v2/link/approve', { userCode: code });
-    toast(`Połączono: ${d.deviceName}`);
+    toast(t('Connected: {device}', { device: d.deviceName }));
     $('#f-link').reset();
     renderTab('devices');
   } catch (e) {
@@ -219,22 +226,22 @@ async function renderUsers() {
     if (u.admin) {
       const b = document.createElement('span');
       b.className = 'badge';
-      b.textContent = 'administrator';
+      b.textContent = t('administrator');
       n.append(b);
     }
     const s = document.createElement('div');
     s.className = 'sub';
-    s.textContent = `Urządzeń: ${u.devices} · od ${fmt(u.createdAt)}`;
+    s.textContent = t('Devices: {n} · since {since}', { n: u.devices, since: fmt(u.createdAt) });
     g.append(n, s);
     const reset = document.createElement('button');
     reset.className = 'ghost';
-    reset.textContent = 'Nowe hasło';
+    reset.textContent = t('New password');
     reset.onclick = async () => {
-      const p = await ask(`Nowe hasło dla ${u.name}. Zapisane logowania do serwisów tego konta przepadną (zaszyfrowane starym hasłem).`, { input: true, ok: 'Ustaw' });
+      const p = await ask(t('New password for {name}. The saved service sign-ins of this account will be lost (they are encrypted with the old password).', { name: u.name }), { input: true, ok: t('Set') });
       if (!p) return;
       try {
         await api('POST', `/v2/admin/users/${u.id}/password`, { password: p });
-        toast('Hasło zmienione');
+        toast(t('Password changed'));
       } catch (e) {
         $('#user-err').textContent = errText(e.message);
       }
@@ -243,9 +250,9 @@ async function renderUsers() {
     if (u.id !== me.user.id) {
       const del = document.createElement('button');
       del.className = 'danger ghost';
-      del.textContent = 'Usuń';
+      del.textContent = t('Remove');
       del.onclick = async () => {
-        if (!(await ask(`Usunąć konto ${u.name} razem z jego danymi synchronizacji?`, { ok: 'Usuń' }))) return;
+        if (!(await ask(t('Delete the account {name} together with its sync data?', { name: u.name }), { ok: t('Remove') }))) return;
         await api('DELETE', `/v2/admin/users/${u.id}`);
         renderUsers();
       };
@@ -298,7 +305,7 @@ function form(sel, fn) {
 }
 
 form('#f-setup', async (v) => {
-  if (v.password !== v.password2) throw new Error('Hasła się różnią.');
+  if (v.password !== v.password2) throw new Error('password_mismatch');
   const r = await api('POST', '/v2/setup', { username: v.username, password: v.password, deviceName: deviceName(), kind: 'web' });
   setToken(r.token);
   route();
@@ -314,7 +321,7 @@ form('#f-login', async (v, f) => {
 form('#f-link', async (v) => linkDevice(v.code));
 
 form('#f-pass', async (v, f) => {
-  if (v.new !== v.new2) throw new Error('Hasła się różnią.');
+  if (v.new !== v.new2) throw new Error('password_mismatch');
   const body = { oldPassword: v.old, newPassword: v.new };
   const { keyring } = await api('GET', '/v2/keyring');
   if (keyring && crypto.subtle) {
@@ -326,13 +333,13 @@ form('#f-pass', async (v, f) => {
   }
   await api('POST', '/v2/password', body);
   f.reset();
-  toast('Hasło zmienione. Inne urządzenia pozostają zalogowane.');
+  toast(t('Password changed. Other devices stay signed in.'));
 });
 
 form('#f-user', async (v, f) => {
   await api('POST', '/v2/admin/users', { username: v.username, password: v.password, admin: v.admin === 'on' });
   f.reset();
-  toast('Konto dodane');
+  toast(t('Account added'));
   renderUsers();
 });
 
@@ -342,6 +349,13 @@ $('#logout').onclick = async () => {
   } catch { /* token i tak usuwamy */ }
   setToken(null);
   route();
+};
+
+$('#ui-language').value = localStorage.getItem(LANG) || 'system';
+$('#ui-language').onchange = (e) => {
+  if (e.target.value === 'system') localStorage.removeItem(LANG);
+  else localStorage.setItem(LANG, e.target.value);
+  location.reload();
 };
 
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => renderTab(b.dataset.tab);

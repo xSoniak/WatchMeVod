@@ -7,11 +7,11 @@
 'use strict';
 
 Object.assign(ERRORS, {
-  justwatch_network: 'Serwer nie może połączyć się z JustWatch – sprawdź internet na serwerze.',
-  justwatch_rate: 'JustWatch chwilowo ogranicza zapytania – spróbuj za minutę.',
-  justwatch_http: 'JustWatch nie odpowiedział poprawnie – spróbuj za chwilę.',
-  justwatch_schema: 'JustWatch zmienił format danych – wyszukiwarka wymaga aktualizacji serwera.',
-  too_many_requests: 'Za dużo wyszukiwań naraz – spróbuj za minutę.',
+  justwatch_network: 'The server can’t connect to JustWatch – check the internet on the server.',
+  justwatch_rate: 'JustWatch is limiting requests for now – try again in a minute.',
+  justwatch_http: 'JustWatch didn’t answer properly – try again shortly.',
+  justwatch_schema: 'JustWatch changed its data format – the search needs a server update.',
+  too_many_requests: 'Too many searches at once – try again in a minute.',
 });
 
 const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '' };
@@ -196,7 +196,7 @@ function renderContinue(p) {
   box.textContent = '';
   const items = continueList(W.recs, p.per);
   if (!items.length) {
-    box.append(el('p', 'muted', 'Pusto. Lista pojawi się, gdy któreś urządzenie wyśle to, co oglądasz.'));
+    box.append(el('p', 'muted', t('Empty. The list shows up once one of your devices sends what you are watching.')));
     return;
   }
   for (const it of items) {
@@ -218,8 +218,8 @@ function renderContinue(p) {
     meta.append(el('div', 't', it.title || svc.name), el('div', 's', [svc.name, it.subtitle].filter(Boolean).join(' · ')));
     a.append(img, bar, meta);
     const x = el('button', 'hide', '×');
-    x.title = 'Usuń z listy';
-    x.setAttribute('aria-label', `Usuń z listy: ${it.title || svc.name}`);
+    x.title = t('Remove from list');
+    x.setAttribute('aria-label', t('Remove from list: {title}', { title: it.title || svc.name }));
     x.onclick = () => hideItem(it);
     tile.append(a, x);
     box.append(tile);
@@ -231,8 +231,8 @@ function renderPlatforms(p) {
   box.textContent = '';
   const mine = serviceList().filter((s) => p.mine.includes(s.id));
   if (!mine.length) {
-    const msg = el('p', 'muted', 'Nie wybrano platform. ');
-    const go = el('button', 'ghost', 'Wybierz w Ustawieniach');
+    const msg = el('p', 'muted', t('No platforms chosen. '));
+    const go = el('button', 'ghost', t('Choose in Settings'));
     go.onclick = () => renderTab('settings');
     msg.append(go);
     box.append(msg);
@@ -242,7 +242,7 @@ function renderPlatforms(p) {
     const home = homeOf(svc);
     const a = el(home ? 'a' : 'div', 'svc' + (home ? '' : ' off'));
     if (home) extLink(a, home);
-    else a.title = 'Ustaw adres serwera w aplikacji na komputerze (Ustawienia → serwisy).';
+    else a.title = t('Set the server address in the computer app (Settings → Service accounts).');
     a.append(logoEl(svc), el('span', null, svc.name));
     box.append(a);
   }
@@ -258,8 +258,8 @@ async function renderStart() {
 
 // --- wyszukiwarka ---
 const GROUPS = [
-  ['W abonamencie i za darmo', ['flatrate', 'free', 'ads']],
-  ['Wypożyczenie i zakup', ['rent', 'buy']],
+  ['Subscription and free', ['flatrate', 'free', 'ads']],
+  ['Rent and buy', ['rent', 'buy']],
 ];
 
 function onMine(r, mine) {
@@ -290,7 +290,7 @@ function renderDirect(p) {
   const list = q ? serviceList().filter((s) => p.mine.includes(s.id)).map((s) => [s, searchUrlOf(s, q)]).filter(([, u]) => u) : [];
   box.hidden = !list.length;
   if (!list.length) return;
-  box.append(el('span', 'muted', 'Szukaj bezpośrednio w:'));
+  box.append(el('span', 'muted', t('Search directly in:')));
   for (const [s, u] of list) {
     const a = extLink(el('a', 'chip mine'), u);
     a.append(logoEl(s, 'logo xs'), el('span', null, s.name));
@@ -307,7 +307,7 @@ function renderResults() {
   const only = $('#only-mine').checked;
   const list = only ? W.results.filter((r) => onMine(r, p.mine)) : W.results;
   if (!list.length) {
-    box.append(el('p', 'muted', only && W.results.length ? 'Brak na Twoich platformach – odznacz „tylko moje platformy”, żeby zobaczyć wszystkie oferty.' : 'Nic nie znaleziono.'));
+    box.append(el('p', 'muted', only && W.results.length ? t('Not on your platforms – untick “only my platforms” to see all offers.') : t('Nothing found.')));
     return;
   }
   for (const r of list) {
@@ -323,7 +323,7 @@ function renderResults() {
     }
     const body = el('div', 'body');
     const h = el('h3', null, r.title);
-    body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? 'serial' : 'film', r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
+    body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
     if (r.overview) body.append(el('p', 'overview', r.overview));
     let any = false;
     for (const [label, kinds] of GROUPS) {
@@ -332,11 +332,11 @@ function renderResults() {
       any = true;
       provs.sort((a, b) => Number(p.mine.includes(b.serviceId)) - Number(p.mine.includes(a.serviceId)));
       const row = el('div', 'chips');
-      row.append(el('span', 'label', label));
+      row.append(el('span', 'label', t(label)));
       for (const x of provs) row.append(chip(x, r.title, p.mine));
       body.append(row);
     }
-    if (!any) body.append(el('p', 'muted', 'Brak ofert w tym regionie.'));
+    if (!any) body.append(el('p', 'muted', t('No offers in this region.')));
     if (r.link) {
       const jw = extLink(el('a', 'jw', 'JustWatch ↗'), r.link);
       body.append(jw);
@@ -351,7 +351,7 @@ async function search(q) {
   W.query = q.trim();
   const err = $('#f-search .err') || $('#t-search .err');
   err.textContent = '';
-  $('#results').textContent = 'Szukam…';
+  $('#results').textContent = t('Searching…');
   try {
     const d = await api('GET', `/v2/web/search?q=${encodeURIComponent(W.query)}&country=${p.region}&language=${encodeURIComponent(p.language)}`);
     W.results = d.results;
@@ -407,12 +407,12 @@ function renderSettings() {
 $('#region').onchange = async (e) => {
   await putRecs([{ k: 's:region', v: e.target.value }]);
   W.results = null;
-  toast('Region zapisany');
+  toast(t('Region saved'));
 };
 $('#language').onchange = async (e) => {
   await putRecs([{ k: 's:language', v: e.target.value }]);
   W.results = null;
-  toast('Język zapisany');
+  toast(t('Language saved'));
 };
 
 $('#f-search').addEventListener('submit', (ev) => {

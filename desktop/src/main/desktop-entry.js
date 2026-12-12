@@ -22,14 +22,15 @@ function desktopFile(appImage) {
     '[Desktop Entry]',
     'Type=Application',
     'Name=WatchMeVod',
-    'Comment=Wszystkie serwisy VOD w jednym programie',
+    'Comment=All your VOD services in one app',
+    'Comment[pl]=Wszystkie serwisy VOD w jednym programie',
     `Exec=${exec} %U`,
     `TryExec=${appImage}`,
     `Icon=${APP_ID}`,
     `StartupWMClass=${APP_ID}`,
     'Categories=AudioVideo;Video;Player;',
     'Terminal=false',
-    '# Zapisane przez WatchMeVod (AppImage) – usuń razem z programem.',
+    '# Written by WatchMeVod (AppImage) – remove it together with the app.',
     '',
   ].join('\n');
 }

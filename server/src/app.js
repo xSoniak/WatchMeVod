@@ -24,6 +24,8 @@ const STATIC = {
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
   '/watch.js': ['watch.js', 'text/javascript; charset=utf-8'],
+  '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
+  '/pl.js': ['pl.js', 'text/javascript; charset=utf-8'],
 };
 
 class HttpError extends Error {
@@ -94,7 +96,7 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     const dev = {
       id: crypto.randomUUID(),
       userId: user.id,
-      name: String(deviceName || 'Urządzenie').trim().slice(0, 60) || 'Urządzenie',
+      name: String(deviceName || 'Device').trim().slice(0, 60) || 'Device',
       kind: KINDS.has(kind) ? kind : 'pc',
       tokenHash: A.sha256(token),
       createdAt: now(),

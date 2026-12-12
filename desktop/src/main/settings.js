@@ -12,6 +12,7 @@ const DEFAULTS = Object.freeze({
   logoCustom: '', // folder albo adres z {id}
   myPlatforms: [],
   uiMode: 'desktop', // 'desktop' | 'tv'
+  uiLanguage: 'system', // 'system' | 'pl' | 'en' – język interfejsu tego komputera (nie synchronizowany)
   adblock: { youtube: true }, // serviceId -> blokowanie reklam
   pauseOnLeave: true, // zatrzymaj film po powrocie z serwisu na ekran główny
   remoteOverlay: true, // tryb TV: nakładka pilota na stronach serwisów (strzałki + Enter)

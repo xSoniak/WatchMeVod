@@ -2,6 +2,9 @@
 // WatchMeVod – interfejs (bez frameworka, żeby łatwo było go czytać i rozwijać).
 'use strict';
 
+// Tłumaczenia: teksty w kodzie są po angielsku, polski słownik w ../i18n/pl.js.
+const { t, tn } = window.I18n;
+
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
@@ -40,11 +43,6 @@ function toast(msg, ms = 3500) {
   toastTimer = setTimeout(() => (t.hidden = true), ms);
 }
 
-// 1 wynik, 2–4 wyniki, 5+ wyników (12–14 też „wyników”)
-function plural(n, one, few, many) {
-  const w = n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
-  return `${n} ${w}`;
-}
 
 const svc = (id) => state.services.find((s) => s.id === id);
 const isMine = (id) => state.settings.myPlatforms.includes(id);
@@ -80,7 +78,7 @@ function tile(s) {
       style: { '--c': s.color },
       'data-id': s.id,
       'data-focus': true,
-      title: s.name + (s.drm ? '' : ' (bez DRM)') + (open ? ' – otwarty' : ''),
+      title: s.name + (s.drm ? '' : t(' (no DRM)')) + (open ? t(' – open') : ''),
       onclick: () => openService(s.id),
       onmouseenter: () => ambient(s.color),
       onfocus: () => ambient(s.color),
@@ -90,13 +88,13 @@ function tile(s) {
         ? h('img', { class: 'tile-logo', src: state.logos[s.id], alt: '' })
         : h('span', { class: 'tile-mono', 'aria-hidden': 'true' }, s.name.slice(0, 1)),
       h('span', { class: 'tile-name' }, s.name)),
-    open ? h('span', { class: 'tile-dot' }, 'otwarty') : null,
+    open ? h('span', { class: 'tile-dot' }, t('open')) : null,
   );
 }
 
 function greeting() {
   const hr = new Date().getHours();
-  return hr >= 5 && hr < 18 ? 'Dzień dobry' : 'Dobry wieczór';
+  return hr >= 5 && hr < 12 ? t('Good morning') : hr >= 12 && hr < 18 ? t('Good afternoon') : t('Good evening');
 }
 
 function renderStart() {
@@ -105,7 +103,7 @@ function renderStart() {
   // Przerysowanie nie może zgubić fokusu (pilot / pad w trybie TV).
   const focusedId = document.activeElement?.closest?.('.tile')?.dataset.id;
   $('#tiles-mine').replaceChildren(
-    ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, 'Nie wybrano jeszcze platform – zrób to w Ustawieniach, wtedy trafią tutaj.')]),
+    ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, t('No platforms chosen yet – pick them in Settings and they will show up here.'))]),
   );
   $('#tiles-others').replaceChildren(...others.map(tile));
   if (focusedId) $(`.tile[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
@@ -114,14 +112,14 @@ function renderStart() {
   renderCont();
   const wv = state.widevine?.status;
   $('#hero-facts').replaceChildren(...[
-    h('span', { class: 'fact' }, h('b', {}, String(mine.length)), ` z ${state.services.length} platform w Twoim zestawie`),
-    state.views.open.length ? h('span', { class: 'fact' }, 'Otwarte: ', h('b', {}, state.views.open.map((id) => svc(id).name).join(', '))) : null,
-    h('span', { class: 'fact' }, 'DRM (Widevine): ', h('b', {}, wv === 'ready' ? 'gotowy' : wv === 'error' ? 'niedostępny' : 'przygotowanie…')),
+    h('span', { class: 'fact' }, h('b', {}, String(mine.length)), t(' of {total} platforms in your set', { total: state.services.length })),
+    state.views.open.length ? h('span', { class: 'fact' }, t('Open: '), h('b', {}, state.views.open.map((id) => svc(id).name).join(', '))) : null,
+    h('span', { class: 'fact' }, 'DRM (Widevine): ', h('b', {}, wv === 'ready' ? t('ready') : wv === 'error' ? t('unavailable') : t('preparing…'))),
   ].filter(Boolean));
 
   const notice = [];
   if (state.widevine?.status === 'error') {
-    notice.push(h('div', { class: 'notice warn' }, `Widevine (DRM) niedostępny: ${state.widevine.message}. Netflix, Disney+ i inne nie odtworzą filmów.`));
+    notice.push(h('div', { class: 'notice warn' }, t('Widevine (DRM) unavailable: {msg}. Netflix, Disney+ and others won’t play videos.', { msg: state.widevine.message })));
   }
   $('#notice').replaceChildren(...notice);
 }
@@ -158,8 +156,8 @@ function contCard(it) {
     pct != null ? h('span', { class: 'cont-bar' }, h('i', { style: { width: `${Math.max(3, pct)}%` } })) : null),
     h('button', {
       class: 'cont-x',
-      title: 'Usuń z „Oglądaj dalej”',
-      'aria-label': 'Usuń z listy',
+      title: t('Remove from “Continue watching”'),
+      'aria-label': t('Remove from list'),
       onclick: async () => renderCont(await wmv.cont.remove(it.key)),
     }, '✕'),
   );
@@ -198,41 +196,41 @@ async function renderContSettings(st) {
     ...st.importers.map((imp) => {
       const s = svc(imp.id);
       const on = c.accounts?.[imp.id] !== false;
-      const note = !on ? 'wyłączone' : imp.error ? imp.error : imp.count != null ? plural(imp.count, 'pozycja', 'pozycje', 'pozycji') : '';
+      const note = !on ? t('off') : imp.error ? t(imp.error) : imp.count != null ? tn(imp.count, '{n} item', '{n} items') : '';
       // Serwisy z profilami (Netflix): lista należy do profilu – wybierz swój.
       const profile = imp.profiles?.length && on
         ? h('select', {
-            title: 'Profil, z którego brać listę',
+            title: t('Profile to take the list from'),
             onchange: (e) => saveSettings({ continueWatching: { ...c, profiles: { ...c.profiles, [imp.id]: e.target.value || undefined } } }),
           },
-          h('option', { value: '' }, 'Profil…'),
+          h('option', { value: '' }, t('Profile…')),
           ...imp.profiles.map((p) => h('option', { value: p, selected: p === imp.profile }, p)))
         : null;
-      return h('label', { class: 'check', style: { '--c': s.color }, title: imp.error || '' },
+      return h('label', { class: 'check', style: { '--c': s.color }, title: imp.error ? t(imp.error) : '' },
         h('input', { type: 'checkbox', checked: on, onchange: (e) => save({ ...(c.accounts || {}), [imp.id]: e.target.checked }) }),
         s.name, profile, note ? h('small', { class: 'muted' }, note) : null);
     }),
   );
   enhanceSelects();
-  $('#cont-status').textContent = st.running ? 'Pobieranie z kont…' : '';
+  $('#cont-status').textContent = st.running ? t('Fetching from accounts…') : '';
 }
 
 async function openService(id, query, url) {
   const res = await wmv.svc.open(id, query, url);
   if (res.needsUrl) {
-    toast(`${svc(id).name}: najpierw wpisz adres swojego serwera.`, 5000);
+    toast(t('{name}: enter your server address first.', { name: svc(id).name }), 5000);
     state.settingsTab = 'konta';
     showScreen('settings');
     setTimeout(() => $(`#url-${id}`)?.focus(), 50);
     return;
   }
-  if (res.copied) toast(`${svc(id).name}: tytuł „${query}” skopiowany – wklej go w wyszukiwarkę serwisu (Ctrl+V).`, 6000);
+  if (res.copied) toast(t('{name}: title “{query}” copied – paste it into the service’s search (Ctrl+V).', { name: svc(id).name, query }), 6000);
 }
 
 // ---------- wyszukiwarka ----------
 
 const KIND_LABEL = {
-  flatrate: 'Abonament', free: 'Za darmo', ads: 'Z reklamami', rent: 'Wypożyczenie', buy: 'Kupno', cinema: 'W kinie',
+  flatrate: 'Subscription', free: 'Free', ads: 'With ads', rent: 'Rent', buy: 'Buy', cinema: 'In cinemas',
 };
 
 function providerChip(p, item) {
@@ -243,7 +241,7 @@ function providerChip(p, item) {
     // Serwis spoza naszej listy (np. Rakuten, kino) – otwieramy w zwykłej przeglądarce.
     return h('button', {
       class: 'chip other',
-      title: p.url ? `${p.name}: otwórz w przeglądarce` : p.name,
+      title: p.url ? t('{name}: open in browser', { name: p.name }) : p.name,
       disabled: !p.url,
       onclick: () => wmv.openExternal(p.url),
     }, icon, label);
@@ -253,7 +251,7 @@ function providerChip(p, item) {
     {
       class: 'chip' + (isMine(s.id) ? ' mine' : ''),
       style: { '--c': s.color },
-      title: p.url ? `Otwórz „${item.title}” w ${s.name}` : `Otwórz ${s.name} i wyszukaj „${item.title}”`,
+      title: p.url ? t('Open “{title}” in {name}', { title: item.title, name: s.name }) : t('Open {name} and search for “{title}”', { title: item.title, name: s.name }),
       onclick: () => openService(s.id, item.title, p.url),
     },
     icon,
@@ -265,7 +263,7 @@ function resultCard(item) {
   const groups = Object.keys(KIND_LABEL)
     .filter((k) => item.providers[k].length)
     .map((k) => h('div', { class: 'pgroup' },
-      h('span', { class: 'plabel' }, KIND_LABEL[k]),
+      h('span', { class: 'plabel' }, t(KIND_LABEL[k])),
       h('div', { class: 'pchips' }, ...item.providers[k].map((p) => providerChip(p, item)))));
   return h(
     'article',
@@ -275,10 +273,10 @@ function resultCard(item) {
       'div',
       { class: 'rbody' },
       h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null),
-      h('div', { class: 'meta' }, item.type === 'tv' ? 'Serial' : 'Film', item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
-      groups.length ? groups : h('div', { class: 'muted' }, 'Brak w serwisach VOD w wybranym regionie.'),
+      h('div', { class: 'meta' }, item.type === 'tv' ? t('Series') : t('Movie'), item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
+      groups.length ? groups : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
       h('p', { class: 'overview' }, item.overview || ''),
-      item.link ? h('a', { class: 'jwlink', href: item.link, 'data-ext': true }, 'Szczegóły na JustWatch') : null,
+      item.link ? h('a', { class: 'jwlink', href: item.link, 'data-ext': true }, t('Details on JustWatch')) : null,
     ),
   );
 }
@@ -295,8 +293,8 @@ function renderResults() {
   if (state.lastQuery) {
     const hidden = state.lastResults.length - items.length;
     $('#search-status').textContent =
-      `„${state.lastQuery}”: ${plural(items.length, 'wynik', 'wyniki', 'wyników')}` +
-      (hidden ? ` (ukryte: ${hidden} – nie ma ich w abonamencie na Twoich platformach)` : '');
+      `“${state.lastQuery}”: ${tn(items.length, '{n} result', '{n} results')}` +
+      (hidden ? t(' (hidden: {n} – not in a subscription on your platforms)', { n: hidden }) : '');
   }
 }
 
@@ -307,13 +305,13 @@ async function runSearch(q) {
   showScreen('search');
   $('#screen-search').classList.remove('empty');
   for (const id of ['#q', '#hero-q', '#search-q']) $(id).value = q;
-  $('#search-status').textContent = `Szukam „${q}”…`;
+  $('#search-status').textContent = t('Searching for “{q}”…', { q });
   $('#results').replaceChildren();
   const res = await wmv.search(q);
   if (res.error) {
     state.lastResults = [];
-    $('#search-status').textContent = res.error;
-    toast(res.error);
+    $('#search-status').textContent = t(res.error);
+    toast(t(res.error));
     return;
   }
   state.lastResults = res.items;
@@ -342,7 +340,7 @@ function syncPickers() {
 }
 
 function openPicker(sel) {
-  const title = sel.closest('label')?.firstChild?.textContent?.trim() || 'Wybierz';
+  const title = sel.closest('label')?.firstChild?.textContent?.trim() || t('Choose');
   $('#picker-title').textContent = title;
   $('#picker-list').replaceChildren(
     ...[...sel.options].map((o) =>
@@ -394,6 +392,7 @@ function renderSettings() {
   $('#logo-ids').textContent = state.services.map((x) => x.id).join(', ');
   $('#region').value = s.region;
   $('#language').value = s.language;
+  $('#ui-language').value = s.uiLanguage || 'system';
   syncPickers();
   $('#platform-checks').replaceChildren(
     ...state.services.map((x) =>
@@ -432,9 +431,9 @@ function renderSettings() {
           class: 'ghost small',
           onclick: async () => {
             await wmv.svc.clear(x.id);
-            toast(`${x.name}: dane wyczyszczone.`);
+            toast(t('{name}: data cleared.', { name: x.name }));
           },
-        }, 'Wyczyść')),
+        }, t('Clear'))),
     ),
   );
   $('#sync-on').checked = s.sync.enabled;
@@ -442,8 +441,8 @@ function renderSettings() {
   renderCloud();
   renderContSettings();
   wmv.info().then((i) => {
-    const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
-    $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · licencja GPL-3.0`;
+    const wv = i.widevine.status === 'ready' ? t('ready') : i.widevine.status === 'pending' ? t('downloading…') : t('error: {msg}', { msg: i.widevine.message });
+    $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · ${t('license GPL-3.0')}`;
   });
 }
 
@@ -459,8 +458,8 @@ function renderServers() {
       return h('div', { class: 'server', style: { '--c': x.color } },
         h('h4', {}, x.name),
         h('div', { class: 'row' },
-          field('local', 'W domu (sieć lokalna)', x.server.localHint),
-          field('remote', 'Poza domem (adres publiczny)', x.server.remoteHint)),
+          field('local', t('At home (local network)'), x.server.localHint),
+          field('remote', t('Away from home (public address)'), x.server.remoteHint)),
         h('div', { class: 'row', style: { 'margin-top': '10px' } },
           h('button', {
             onclick: async () => {
@@ -468,13 +467,13 @@ function renderServers() {
               if (r.error) return toast(r.error, 5000);
               $(`#url-${x.id}`).value = r.local;
               $(`#url-${x.id}-remote`).value = r.remote;
-              toast(`${x.name}: zapisano.`);
+              toast(t('{name}: saved.', { name: x.name }));
               checkServer(x);
               loadLogos();
             },
-          }, 'Zapisz'),
-          h('button', { class: 'ghost', onclick: () => checkServer(x) }, 'Sprawdź połączenie')),
-        x.needsUrl ? null : h('p', { class: 'muted small-note' }, `Bez adresów ${x.name} otwiera się przez ${new URL(x.home).host} (logowanie kontem ${x.name}).`),
+          }, t('Save')),
+          h('button', { class: 'ghost', onclick: () => checkServer(x) }, t('Check connection'))),
+        x.needsUrl ? null : h('p', { class: 'muted small-note' }, t('Without addresses, {name} opens through {host} (sign in with your {name} account).', { name: x.name, host: new URL(x.home).host })),
         status);
     }),
   );
@@ -484,23 +483,23 @@ function renderServers() {
 async function checkServer(x, quiet = false) {
   const box = $(`#srv-status-${x.id}`);
   if (!box) return;
-  if (!quiet) box.textContent = 'Sprawdzam…';
+  if (!quiet) box.textContent = t('Checking…');
   const st = await wmv.svc.serverStatus(x.id);
   if (!st || (!st.local && !st.remote)) {
-    box.textContent = x.needsUrl ? 'Nie podano adresu.' : '';
+    box.textContent = x.needsUrl ? t('No address given.') : '';
     return;
   }
-  const part = (label, r) => (r ? [`${label}: `, h('span', { class: r.ok ? 'ok' : 'bad' }, r.ok ? 'odpowiada' : 'brak połączenia'), ' · '] : []);
-  const using = { local: 'adres w domu', remote: 'adres publiczny' }[st.using] || '—';
-  box.replaceChildren(...part('W domu', st.local), ...part('Poza domem', st.remote), 'Teraz WatchMeVod użyje: ', h('b', {}, using));
+  const part = (label, r) => (r ? [`${label}: `, h('span', { class: r.ok ? 'ok' : 'bad' }, r.ok ? t('answers') : t('no connection')), ' · '] : []);
+  const using = { local: t('home address'), remote: t('public address') }[st.using] || '—';
+  box.replaceChildren(...part(t('At home'), st.local), ...part(t('Away'), st.remote), t('WatchMeVod will now use: '), h('b', {}, using));
 }
 
 async function renderAdblock(st) {
   st = st || (await wmv.adblock.status());
-  const when = st.updatedAt ? new Date(st.updatedAt).toLocaleString('pl-PL') : '—';
-  const label = { idle: 'nieużywane', loading: 'pobieranie list…', ready: `listy z ${when}`, error: 'błąd' }[st.status];
-  $('#adblock-status').textContent = `Filtry: ${label}` + (st.error ? ` (${st.error})` : '') +
-    (st.active.length ? ` · aktywne w: ${st.active.map((id) => svc(id)?.name || id).join(', ')}` : '');
+  const when = st.updatedAt ? new Date(st.updatedAt).toLocaleString(I18n.locale()) : '—';
+  const label = { idle: t('not used'), loading: t('downloading lists…'), ready: t('lists from {when}', { when }), error: t('error') }[st.status];
+  $('#adblock-status').textContent = t('Filters: {label}', { label }) + (st.error ? ` (${st.error})` : '') +
+    (st.active.length ? t(' · active in: {list}', { list: st.active.map((id) => svc(id)?.name || id).join(', ') }) : '');
 }
 
 async function renderExtensions(list) {
@@ -508,7 +507,7 @@ async function renderExtensions(list) {
   try {
     list = list || (await wmv.ext.list());
   } catch (e) {
-    box.replaceChildren(h('li', { class: 'muted' }, `Dodatki niedostępne: ${e.message}`));
+    box.replaceChildren(h('li', { class: 'muted' }, t('Extensions unavailable: {msg}', { msg: e.message })));
     return;
   }
   box.replaceChildren(
@@ -517,16 +516,16 @@ async function renderExtensions(list) {
           h('li', {},
             x.icon ? h('img', { src: x.icon, alt: '' }) : null,
             h('span', {}, x.name, h('small', { class: 'muted' }, ` ${x.version}`)),
-            x.hasPopup ? h('button', { class: 'small', onclick: () => openExtPage(x, 'popup') }, 'Otwórz') : null,
-            x.hasOptions ? h('button', { class: 'ghost small', onclick: () => openExtPage(x, 'options') }, 'Ustawienia') : null,
+            x.hasPopup ? h('button', { class: 'small', onclick: () => openExtPage(x, 'popup') }, t('Open')) : null,
+            x.hasOptions ? h('button', { class: 'ghost small', onclick: () => openExtPage(x, 'options') }, t('Settings')) : null,
             h('button', {
               class: 'ghost small',
               onclick: async () => {
                 renderExtensions(await wmv.ext.remove(x.id));
-                toast(`Usunięto: ${x.name}`);
+                toast(t('Removed: {name}', { name: x.name }));
               },
-            }, 'Usuń')))
-      : [h('li', { class: 'muted' }, 'Brak zainstalowanych dodatków.')]),
+            }, t('Remove'))))
+      : [h('li', { class: 'muted' }, t('No extensions installed.'))]),
   );
 }
 
@@ -539,39 +538,39 @@ async function renderSync(status) {
   status = status || (await wmv.sync.status());
   const box = $('#sync-info');
   if (!status.running) {
-    box.replaceChildren(h('p', { class: 'muted' }, 'Wyłączona.'));
+    box.replaceChildren(h('p', { class: 'muted' }, t('Off.')));
     return;
   }
   const addr = status.addresses.map((a) => `${a}:${status.port}`).join(', ') || `port ${status.port}`;
   box.replaceChildren(
-    h('p', {}, 'Adres komputera: ', h('b', {}, addr)),
+    h('p', {}, t('Computer address: '), h('b', {}, addr)),
     status.pairingCode
-      ? h('p', {}, 'Kod parowania: ', h('b', { class: 'code' }, status.pairingCode), h('span', { class: 'muted' }, ' (ważny 10 min)'))
-      : h('p', { class: 'muted' }, 'Brak aktywnego kodu.'),
-    h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.pair()) }, 'Nowy kod parowania'),
-    h('h4', {}, 'Sparowane urządzenia'),
+      ? h('p', {}, t('Pairing code: '), h('b', { class: 'code' }, status.pairingCode), h('span', { class: 'muted' }, t(' (valid for 10 min)')))
+      : h('p', { class: 'muted' }, t('No active code.')),
+    h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.pair()) }, t('New pairing code')),
+    h('h4', {}, t('Paired devices')),
     status.devices.length
       ? h('ul', {}, ...status.devices.map((d) =>
-          h('li', {}, `${d.name} – ${new Date(d.pairedAt).toLocaleString('pl-PL')} `,
-            h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.remove(d.id)) }, 'Usuń'))))
-      : h('p', { class: 'muted' }, 'Brak.'),
+          h('li', {}, `${d.name} – ${new Date(d.pairedAt).toLocaleString(I18n.locale())} `,
+            h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.remove(d.id)) }, t('Remove')))))
+      : h('p', { class: 'muted' }, t('None.')),
   );
 }
 
 // ---------- serwer synchronizacji (protokół 2) ----------
 const CLOUD_ERRORS = {
-  network: 'Brak połączenia z serwerem. Program działa dalej na danych z tego komputera.',
-  no_address: 'Brak adresu serwera.',
-  bad_address: 'To nie wygląda na adres serwera (np. 192.168.1.20:47800 albo https://wmv.twojadomena.pl).',
-  not_wmv: 'Pod tym adresem nie ma serwera WatchMeVod Sync.',
-  other_server: 'Pod tym adresem odpowiada inny serwer WatchMeVod Sync.',
-  needs_setup: 'Serwer nie ma jeszcze kont. Otwórz panel serwera w przeglądarce i utwórz konto administratora.',
-  bad_credentials: 'Zła nazwa konta albo hasło.',
-  too_many_attempts: 'Za dużo nieudanych prób logowania. Spróbuj za 15 minut.',
-  unauthorized: 'Serwer wylogował ten komputer (usunięty w panelu albo zmienione konto). Zaloguj się ponownie.',
-  bad_code: 'Nie ma takiego kodu albo wygasł. Sprawdź kod na telewizorze.',
+  network: 'No connection to the server. The app keeps working with the data on this computer.',
+  no_address: 'No server address.',
+  bad_address: 'That doesn’t look like a server address (e.g. 192.168.1.20:47800 or https://wmv.yourdomain.com).',
+  not_wmv: 'There is no WatchMeVod Sync server at this address.',
+  other_server: 'A different WatchMeVod Sync server answers at this address.',
+  needs_setup: 'The server has no accounts yet. Open the server panel in a browser and create the admin account.',
+  bad_credentials: 'Wrong account name or password.',
+  too_many_attempts: 'Too many failed sign-in attempts. Try again in 15 minutes.',
+  unauthorized: 'The server signed this computer out (removed in the panel or the account changed). Sign in again.',
+  bad_code: 'No such code, or it has expired. Check the code on the TV.',
 };
-const cloudErr = (e) => CLOUD_ERRORS[e] || `Błąd: ${e}`;
+const cloudErr = (e) => (CLOUD_ERRORS[e] ? t(CLOUD_ERRORS[e]) : t('Error: {e}', { e }));
 
 async function renderCloud(st) {
   st = st || (await wmv.cloud.status());
@@ -581,74 +580,74 @@ async function renderCloud(st) {
   if (!st.loggedIn) {
     const msg = h('p', { class: 'muted small-note', id: 'cloud-msg' }, st.error ? cloudErr(st.error) : '');
     const login = async () => {
-      msg.textContent = 'Łączenie…';
+      msg.textContent = t('Connecting…');
       const addr = readAddrFields();
-      if (addr == null) return (msg.textContent = 'Popraw adres serwera – przykład: 192.168.1.20:47800 albo wmv.twojadomena.pl.');
+      if (addr == null) return (msg.textContent = t(BAD_ADDR));
       const r = await wmv.cloud.login(addr, $('#cloud-user').value, $('#cloud-pass').value);
       if (r.error) {
         msg.textContent = cloudErr(r.error);
-        if (r.error === 'needs_setup') msg.append(' ', h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel(normalizeAddr(readAddrFields() || '')) }, 'Otwórz panel'));
+        if (r.error === 'needs_setup') msg.append(' ', h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel(normalizeAddr(readAddrFields() || '')) }, t('Open panel')));
         return;
       }
       $('#cloud-pass').value = '';
-      toast(`Połączono z serwerem jako ${r.user?.name}.`);
+      toast(t('Connected to the server as {name}.', { name: r.user?.name }));
       renderCloud(r);
     };
     box.replaceChildren(
       addrFields(st.urls),
       h('div', { class: 'row', style: { 'margin-top': '10px' } },
-        h('label', { class: 'grow' }, 'Nazwa konta', h('input', { id: 'cloud-user', type: 'text', spellcheck: 'false', autocomplete: 'username', value: st.user?.name || '' })),
-        h('label', { class: 'grow' }, 'Hasło', h('input', { id: 'cloud-pass', type: 'password', autocomplete: 'current-password', onkeydown: (e) => e.key === 'Enter' && login() }))),
-      h('div', { class: 'row-btns' }, h('button', { onclick: login }, 'Zaloguj')),
+        h('label', { class: 'grow' }, t('Account name'), h('input', { id: 'cloud-user', type: 'text', spellcheck: 'false', autocomplete: 'username', value: st.user?.name || '' })),
+        h('label', { class: 'grow' }, t('Password'), h('input', { id: 'cloud-pass', type: 'password', autocomplete: 'current-password', onkeydown: (e) => e.key === 'Enter' && login() }))),
+      h('div', { class: 'row-btns' }, h('button', { onclick: login }, t('Sign in'))),
       msg,
     );
   } else {
-    const when = st.lastSync ? new Date(st.lastSync).toLocaleString('pl-PL') : 'jeszcze nie';
+    const when = st.lastSync ? new Date(st.lastSync).toLocaleString(I18n.locale()) : t('not yet');
     const linkMsg = h('p', { class: 'muted small-note' });
     const approve = async () => {
       const code = $('#cloud-code').value;
       const c = await wmv.cloud.linkCheck(code);
       if (c.error) return (linkMsg.textContent = cloudErr(c.error));
-      if (!confirm(`Połączyć urządzenie „${c.deviceName}” z kontem ${st.user.name}?`)) return;
+      if (!confirm(t('Connect the device “{device}” to the account {name}?', { device: c.deviceName, name: st.user.name }))) return;
       const r = await wmv.cloud.linkApprove(code);
       if (r.error) return (linkMsg.textContent = cloudErr(r.error));
       $('#cloud-code').value = '';
       linkMsg.textContent = '';
-      toast(`Połączono: ${c.deviceName}`);
+      toast(t('Connected: {device}', { device: c.deviceName }));
     };
     box.replaceChildren(
-      h('p', {}, 'Połączono z ', h('b', {}, st.serverName || 'WatchMeVod Sync'), ' jako ', h('b', {}, st.user?.name || '?'), '.'),
+      h('p', {}, t('Connected to '), h('b', {}, st.serverName || 'WatchMeVod Sync'), t(' as '), h('b', {}, st.user?.name || '?'), '.'),
       h('p', { class: 'muted small-note' },
-        st.syncing ? 'Synchronizacja…' : `Ostatnia synchronizacja: ${when}`,
-        st.usingUrl ? ` · adres: ${st.usingUrl}` : ''),
+        st.syncing ? t('Syncing…') : t('Last sync: {when}', { when }),
+        st.usingUrl ? t(' · address: {url}', { url: st.usingUrl }) : ''),
       st.error ? h('p', { class: 'small-note warn' }, cloudErr(st.error)) : '',
       addrFields(st.urls, { 'margin-top': '12px' }),
       h('div', { class: 'row-btns' },
         h('button', { class: 'ghost small', onclick: async () => {
           const addr = readAddrFields();
-          if (addr == null) return toast('Popraw adres serwera – przykład: 192.168.1.20:47800 albo wmv.twojadomena.pl.', 5000);
+          if (addr == null) return toast(t(BAD_ADDR), 5000);
           const r = await wmv.cloud.setUrls(addr);
           if (r.error) return toast(cloudErr(r.error), 5000);
-          toast('Adresy zapisane.');
+          toast(t('Addresses saved.'));
           renderCloud(r);
-        } }, 'Zapisz adresy'),
-        h('button', { class: 'ghost small', onclick: async () => renderCloud(await wmv.cloud.sync()) }, 'Synchronizuj teraz'),
-        h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel() }, 'Otwórz panel serwera'),
+        } }, t('Save addresses')),
+        h('button', { class: 'ghost small', onclick: async () => renderCloud(await wmv.cloud.sync()) }, t('Sync now')),
+        h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel() }, t('Open server panel')),
         h('button', { class: 'ghost small', onclick: async () => {
-          if (!confirm('Wylogować ten komputer z serwera? Dane zostają na komputerze.')) return;
+          if (!confirm(t('Sign this computer out of the server? The data stays on the computer.'))) return;
           renderCloud(await wmv.cloud.logout());
-        } }, 'Wyloguj')),
+        } }, t('Sign out'))),
       h('label', { class: 'switch', style: { 'margin-top': '14px' } },
         h('input', { type: 'checkbox', checked: st.sessions, disabled: !st.canSessions, onchange: async (e) => renderCloud(await wmv.cloud.setSessions(e.target.checked)) }),
-        ' Synchronizuj logowania do serwisów między komputerami'),
+        t(' Sync service sign-ins between computers')),
       h('p', { class: 'muted small-note' }, st.canSessions
-        ? 'Ciasteczka logowania są szyfrowane na komputerze kluczem z Twojego hasła – serwer ich nie odczyta. Logowanie trafia tylko na komputer, który w danym serwisie nie jest zalogowany. Telefon i telewizor otwierają serwisy w ich aplikacjach, więc tam logujesz się osobno.'
-        : 'Niedostępne: klucz szyfrowania powstaje przy logowaniu hasłem. Wyloguj się i zaloguj ponownie.'),
-      h('h4', {}, 'Połącz telewizor'),
-      h('p', { class: 'muted small-note' }, 'Na telewizorze: Ustawienia → Serwer synchronizacji → Połącz kodem. Wpisz tu kod z ekranu.'),
+        ? t('Sign-in cookies are encrypted on the computer with a key from your password – the server can’t read them. A sign-in only goes to a computer that isn’t signed in to that service. The phone and TV open services in their own apps, so you sign in there separately.')
+        : t('Unavailable: the encryption key is made when you sign in with your password. Sign out and sign in again.')),
+      h('h4', {}, t('Connect a TV')),
+      h('p', { class: 'muted small-note' }, t('On the TV: Settings → Sync server → Connect with a code. Enter the code from the screen here.')),
       h('div', { class: 'row', style: { 'margin-top': '8px' } },
         h('input', { id: 'cloud-code', type: 'text', spellcheck: 'false', placeholder: 'ABCD-EFGH', maxlength: '9', onkeydown: (e) => e.key === 'Enter' && approve() }),
-        h('button', { class: 'ghost small', onclick: approve }, 'Połącz')),
+        h('button', { class: 'ghost small', onclick: approve }, t('Connect'))),
       linkMsg,
     );
   }
@@ -657,6 +656,7 @@ async function renderCloud(st) {
 
 // Dwa pola: adres lokalny (w domu) i zewnętrzny (np. domena). Port po dwukropku – np. 192.168.1.20:48000.
 // Bez schematu: lokalny dostaje http:// (i domyślny port 47800), zewnętrzny https://.
+const BAD_ADDR = 'Fix the server address – for example: 192.168.1.20:47800 or wmv.yourdomain.com.';
 const LOCAL_HOST = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)|\.(local|lan)$|^localhost$|^[^.]+$/;
 
 function isLocalAddr(u) {
@@ -690,10 +690,10 @@ function addrFields(urls, style) {
     e.target.classList.toggle('bad', !!v && !validAddr(v));
   };
   return h('div', { class: 'row', style: style || {} },
-    h('label', { class: 'grow' }, 'Adres lokalny (w domu)',
-      h('input', { id: 'cloud-local', type: 'text', spellcheck: 'false', placeholder: '192.168.1.20 (port domyślnie 47800)', value: local.replace(/^http:\/\//, ''), oninput: check })),
-    h('label', { class: 'grow' }, 'Adres zewnętrzny (poza domem, opcjonalnie)',
-      h('input', { id: 'cloud-ext', type: 'text', spellcheck: 'false', placeholder: 'wmv.twojadomena.pl', value: external.replace(/^https:\/\//, ''), oninput: check })));
+    h('label', { class: 'grow' }, t('Local address (at home)'),
+      h('input', { id: 'cloud-local', type: 'text', spellcheck: 'false', placeholder: t('192.168.1.20 (default port 47800)'), value: local.replace(/^http:\/\//, ''), oninput: check })),
+    h('label', { class: 'grow' }, t('External address (away from home, optional)'),
+      h('input', { id: 'cloud-ext', type: 'text', spellcheck: 'false', placeholder: 'wmv.yourdomain.com', value: external.replace(/^https:\/\//, ''), oninput: check })));
 }
 
 // Adresy z obu pól (najpierw lokalny) albo null, gdy któryś jest niepoprawny.
@@ -721,13 +721,13 @@ function renderViews(v) {
   if (active) {
     $('#svc-name').textContent = active.name;
     $('#svc-name').style.setProperty('--c', active.color);
-    $('#svc-title').textContent = v.loading ? 'Wczytywanie…' : v.title || '';
+    $('#svc-title').textContent = v.loading ? t('Loading…') : v.title || '';
     $('[data-nav-act=back]').disabled = !v.canGoBack;
     $('[data-nav-act=forward]').disabled = !v.canGoForward;
     if (v.activeTab) $('#ext-actions').setAttribute('tab', String(v.activeTab));
     $('#svc-tabs').replaceChildren(
       ...v.open.filter((id) => id !== v.activeId).map((id) =>
-        h('button', { class: 'svcbtn mini', style: { '--c': svc(id).color }, title: `Przełącz na ${svc(id).name}`, onclick: () => wmv.svc.show(id) }, svc(id).name)),
+        h('button', { class: 'svcbtn mini', style: { '--c': svc(id).color }, title: t('Switch to {name}', { name: svc(id).name }), onclick: () => wmv.svc.show(id) }, svc(id).name)),
     );
   }
   renderNowPlaying(v.media || []);
@@ -745,7 +745,7 @@ function renderNowPlaying(list) {
         h('button', {
           class: 'pill-main',
           'data-focus': true,
-          title: `Wróć do: ${s.name}`,
+          title: t('Back to: {name}', { name: s.name }),
           onclick: () => wmv.svc.show(m.id),
         },
         state.logos[s.id] ? h('img', { src: state.logos[s.id], alt: '' }) : h('span', { class: 'pill-dot' }),
@@ -753,13 +753,13 @@ function renderNowPlaying(list) {
           h('b', {}, s.name),
           h('span', {}, m.title ? ` · ${m.title}` : ''),
           m.artist ? h('small', {}, ` · ${m.artist}`) : null),
-        h('span', { class: 'pill-state' }, m.playing ? 'gra' : 'pauza')),
+        h('span', { class: 'pill-state' }, m.playing ? t('playing') : t('paused'))),
         h('button', {
           class: 'pill-ctl',
-          title: m.playing ? 'Pauza' : 'Wznów',
+          title: m.playing ? t('Pause') : t('Resume'),
           onclick: () => wmv.svc.media(m.id, 'toggle'),
         }, m.playing ? '⏸' : '▶'),
-        h('button', { class: 'pill-ctl', title: 'Zamknij serwis', onclick: () => wmv.svc.close(m.id) }, '✕'),
+        h('button', { class: 'pill-ctl', title: t('Close service'), onclick: () => wmv.svc.close(m.id) }, '✕'),
       );
     }),
   );
@@ -767,7 +767,7 @@ function renderNowPlaying(list) {
 
 function applyMode(mode) {
   document.body.classList.toggle('tv', mode === 'tv');
-  $('#mode-toggle').textContent = mode === 'tv' ? '🖥 Tryb desktop' : '📺 Tryb TV';
+  $('#mode-toggle').textContent = mode === 'tv' ? t('🖥 Desktop mode') : t('📺 TV mode');
   renderViews(state.views);
   if (mode === 'tv') setTimeout(() => window.SpatialNav.focusFirst(), 50);
 }
@@ -777,6 +777,10 @@ function applyMode(mode) {
 async function init() {
   [state.services, state.settings] = await Promise.all([wmv.services(), wmv.settings.get()]);
   state.widevine = (await wmv.info()).widevine;
+  // Język: „system” = polski, gdy system jest po polsku, inaczej angielski.
+  const lang = I18n.setLang(I18n.resolve(state.settings.uiLanguage, navigator.language));
+  document.documentElement.lang = lang;
+  I18n.applyDom(document);
 
   for (const b of $$('.tab')) b.addEventListener('click', () => showScreen(b.dataset.screen));
   $('#quick-search').addEventListener('submit', (e) => {
@@ -805,12 +809,12 @@ async function init() {
     saveSettings({ continueWatching: { ...(state.settings.continueWatching || {}), history: e.target.checked } }));
   $('#cont-per-service').addEventListener('change', (e) => saveSettings({ continuePerService: Number(e.target.value) }));
   $('#cont-refresh').addEventListener('click', async () => {
-    $('#cont-status').textContent = 'Pobieranie z kont…';
+    $('#cont-status').textContent = t('Fetching from accounts…');
     renderContSettings(await wmv.cont.refresh());
   });
   $('#cont-clear').addEventListener('click', async () => {
     renderCont(await wmv.cont.clearHistory());
-    toast('Historia oglądania wyczyszczona.');
+    toast(t('Watch history cleared.'));
   });
   initContRow();
   $('#ext-store').addEventListener('click', () => wmv.ext.store());
@@ -818,20 +822,20 @@ async function init() {
   $('#ext-install').addEventListener('click', async () => {
     const btn = $('#ext-install');
     btn.disabled = true;
-    btn.textContent = 'Instaluję…';
+    btn.textContent = t('Installing…');
     const r = await wmv.ext.install($('#ext-id').value.trim());
     btn.disabled = false;
-    btn.textContent = 'Zainstaluj';
+    btn.textContent = t('Install');
     renderExtensions(r.list);
-    if (r.error) toast(r.error, 6000);
+    if (r.error) toast(t(r.error), 6000);
     else {
       $('#ext-id').value = '';
-      toast('Dodatek zainstalowany – ikona jest na pasku serwisu.');
+      toast(t('Extension installed – its icon is on the service bar.'));
     }
   });
   window.addEventListener('focus', () => state.screen === 'settings' && renderExtensions());
   $('#adblock-refresh').addEventListener('click', async () => {
-    $('#adblock-status').textContent = 'Filtry: pobieranie list…';
+    $('#adblock-status').textContent = t('Filters: {label}', { label: t('downloading lists…') });
     renderAdblock(await wmv.adblock.refresh());
   });
   $('#logo-source').addEventListener('change', async (e) => {
@@ -842,19 +846,23 @@ async function init() {
   $('#logo-save').addEventListener('click', async () => {
     await saveSettings({ logoCustom: $('#logo-custom').value.trim() });
     await loadLogos();
-    toast(`Logotypy: ${Object.keys(state.logos).length} z ${state.services.length}.`);
+    toast(t('Logos: {n} of {total}.', { n: Object.keys(state.logos).length, total: state.services.length }));
   });
   $('#logo-refresh').addEventListener('click', async () => {
     state.logos = await wmv.logos.refresh();
     renderStart();
-    toast(`Logotypy: ${Object.keys(state.logos).length} z ${state.services.length}.`);
+    toast(t('Logos: {n} of {total}.', { n: Object.keys(state.logos).length, total: state.services.length }));
   });
   $('#region').addEventListener('change', (e) => saveSettings({ region: e.target.value }));
   $('#language').addEventListener('change', (e) => saveSettings({ language: e.target.value }));
+  $('#ui-language').addEventListener('change', async (e) => {
+    await saveSettings({ uiLanguage: e.target.value });
+    location.reload(); // najprościej: cały interfejs od nowa w nowym języku
+  });
   $('#sync-on').addEventListener('change', async (e) => {
     const r = await wmv.sync.set(e.target.checked);
     if (r.error) {
-      toast(`Nie udało się uruchomić synchronizacji: ${r.error}`);
+      toast(t('Couldn’t start sync: {e}', { e: r.error }));
       e.target.checked = false;
     }
     renderSync(r.status);
@@ -912,7 +920,7 @@ async function init() {
     }
   });
   wmv.on.sync((m) => {
-    if (m.paired) toast(`Sparowano: ${m.paired}`);
+    if (m.paired) toast(t('Paired: {name}', { name: m.paired }));
     if (state.screen === 'settings') renderSync(m.status);
   });
 

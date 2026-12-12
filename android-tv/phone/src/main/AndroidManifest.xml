@@ -39,7 +39,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- „Udostępnij” tytuł z aplikacji serwisu albo z przeglądarki: od razu „Gdzie obejrzę?”. -->
-            <intent-filter android:label="Gdzie obejrzę? (WatchMeVod)">
+            <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />

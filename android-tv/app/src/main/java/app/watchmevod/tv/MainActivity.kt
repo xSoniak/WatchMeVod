@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watchmevod.core.AppState
+import app.watchmevod.core.I18n
 import app.watchmevod.core.LocalNetworkGate
 import app.watchmevod.core.Screen
 import app.watchmevod.tv.ui.MessageBar
@@ -27,6 +30,7 @@ class MainActivity : ComponentActivity() {
     private val lan = LocalNetworkGate(this) { app }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        I18n.init(this) // język interfejsu (Ustawienia → Język aplikacji), przed pierwszym tekstem
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) lan.checkOnStart()
         setContent {

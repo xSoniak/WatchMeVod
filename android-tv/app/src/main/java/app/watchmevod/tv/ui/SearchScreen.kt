@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import android.content.Intent
 import android.speech.RecognizerIntent
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,7 +82,7 @@ fun SearchScreen(
         Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, state.settings?.language ?: "pl-PL")
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Powiedz tytuł filmu lub serialu")
+            .putExtra(RecognizerIntent.EXTRA_PROMPT, tr("Say a movie or show title"))
     }
     val canVoice = remember { voiceIntent.resolveActivity(context.packageManager) != null }
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -100,10 +102,10 @@ fun SearchScreen(
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!s.searched) {
                     Spacer(Modifier.height(48.dp))
-                    Text("Gdzie obejrzę?", style = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, brush = Wmv.grad))
+                    Text(tr("Where can I watch it?"), style = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.ExtraBold, brush = Wmv.grad))
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Wpisz albo powiedz tytuł – pokażę, w których serwisach jest w abonamencie, do wypożyczenia lub kupienia.",
+                        tr("Type or say a title – I’ll show which services have it in a subscription, to rent or to buy."),
                         Modifier.widthIn(max = 620.dp), fontSize = 16.sp, color = Wmv.muted, textAlign = TextAlign.Center,
                     )
                     Spacer(Modifier.height(28.dp))
@@ -115,7 +117,7 @@ fun SearchScreen(
                         modifier = Modifier.weight(1f).focusRequester(field).tvTextField(),
                         singleLine = true,
                         textStyle = TextStyle(fontSize = 18.sp, color = Wmv.text),
-                        placeholder = { androidx.compose.material3.Text("Tytuł filmu lub serialu", fontSize = 18.sp, color = Wmv.muted) },
+                        placeholder = { androidx.compose.material3.Text(tr("Movie or show title"), fontSize = 18.sp, color = Wmv.muted) },
                         leadingIcon = { androidx.compose.material3.Icon(Icons.Filled.Search, null, tint = Wmv.muted) },
                         shape = RoundedCornerShape(50),
                         colors = OutlinedTextFieldDefaults.colors(
@@ -127,24 +129,24 @@ fun SearchScreen(
                         keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSearch(s.query) }),
                     )
                     Spacer(Modifier.width(14.dp))
-                    Pill("Szukaj", { keyboard?.hide(); onSearch(s.query) }, active = true)
+                    Pill(tr("Search"), { keyboard?.hide(); onSearch(s.query) }, active = true)
                     if (canVoice) {
                         Spacer(Modifier.width(10.dp))
-                        Pill("Powiedz", { voice.launch(voiceIntent) }, leading = { Icon(Icons.Filled.Mic, null, Modifier.size(18.dp)) })
+                        Pill(tr("Speak"), { voice.launch(voiceIntent) }, leading = { Icon(Icons.Filled.Mic, null, Modifier.size(18.dp)) })
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Pill(
-                        if (s.onlyMine) "✓  Tylko moje platformy" else "Tylko moje platformy",
+                        if (s.onlyMine) "✓  " + tr("Only my platforms") else tr("Only my platforms"),
                         { onOnlyMine(!s.onlyMine) }, active = s.onlyMine,
                     )
                     Spacer(Modifier.width(18.dp))
                     val status = when {
-                        s.loading -> "Szukam „${s.query}”…"
+                        s.loading -> tr("Searching for “{q}”…", "q" to s.query)
                         s.error != null -> s.error.orEmpty()
-                        s.searched -> "„${s.query}”: ${results.size} " + plural(results.size) +
-                            (s.results.size - results.size).let { if (it > 0) " (ukryte: $it – nie ma ich w Twoich abonamentach)" else "" }
+                        s.searched -> "“${s.query}”: " + trn(results.size, "{n} result", "{n} results") +
+                            (s.results.size - results.size).let { if (it > 0) tr(" (hidden: {n} – not in a subscription on your platforms)", "n" to it) else "" }
                         else -> ""
                     }
                     Text(status, fontSize = 15.sp, color = Wmv.muted)
@@ -153,7 +155,7 @@ fun SearchScreen(
         }
         itemsIndexed(results, key = { _, t -> t.id }) { i, t -> ResultCard(t, state, onOpen, if (i == 0) firstChip else null) }
         if (s.searched && results.isNotEmpty()) item {
-            Text("Dane o filmach i dostępności: JustWatch. WatchMeVod nie jest powiązany z JustWatch ani z serwisami VOD.",
+            Text(tr("Movie and availability data: JustWatch. WatchMeVod is not affiliated with JustWatch or with the VOD services."),
                 fontSize = 13.sp, color = Wmv.muted)
         }
     }
@@ -164,11 +166,6 @@ fun SearchScreen(
     }
 }
 
-private fun plural(n: Int) = when {
-    n == 1 -> "wynik"
-    n % 10 in 2..4 && n % 100 !in 12..14 -> "wyniki"
-    else -> "wyników"
-}
 
 @Composable
 private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Unit, firstChip: FocusRequester?) {
@@ -189,12 +186,12 @@ private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Un
                 t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
                 fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
             )
-            val meta = (if (t.isShow) "Serial" else "Film") +
+            val meta = (if (t.isShow) tr("Series") else tr("Movie")) +
                 (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
             Text(meta, fontSize = 13.sp, color = Wmv.muted)
             Spacer(Modifier.height(8.dp))
             val groups = Kind.entries.filter { t.providers[it].orEmpty().isNotEmpty() }
-            if (groups.isEmpty()) Text("Brak w serwisach VOD w wybranym regionie.", fontSize = 14.sp, color = Wmv.muted)
+            if (groups.isEmpty()) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
             for (k in groups) {
                 Row(Modifier.padding(vertical = 3.dp)) {
                     // Napisy w stałej kolumnie, pastylki zawijają się tylko po prawej.
@@ -249,7 +246,7 @@ private fun ProviderChip(p: Provider, state: UiState, modifier: Modifier = Modif
             }
             if (service != null && !installed) {
                 Spacer(Modifier.width(6.dp))
-                Text("· brak aplikacji", fontSize = 11.sp, color = Wmv.text.copy(alpha = .6f))
+                Text(tr("· no app"), fontSize = 11.sp, color = Wmv.text.copy(alpha = .6f))
             }
         }
     }

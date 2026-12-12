@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watchmevod.core.AppState
+import app.watchmevod.core.I18n
 import app.watchmevod.core.LocalNetworkGate
 import app.watchmevod.core.Screen
 import app.watchmevod.phone.ui.MessageBar
@@ -47,6 +48,7 @@ class MainActivity : ComponentActivity() {
     private val lan = LocalNetworkGate(this) { app }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        I18n.init(this) // język interfejsu (Ustawienia → Język aplikacji), przed pierwszym tekstem
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

@@ -13,6 +13,10 @@
     /* brak odpowiedzi = wyłączone */
   }
   if (!enabled) return;
+  let pl = false;
+  try {
+    pl = (await require('electron').ipcRenderer.invoke('wmv/ui-lang')) === 'pl';
+  } catch { /* angielski */ }
 
   const SKIP = [
     '.ytp-skip-ad-button',
@@ -68,8 +72,9 @@
         'border-radius:10px;text-align:center;pointer-events:none;max-width:80%');
     }
     if (note.parentNode !== player) player.append(note);
-    const text = `Reklama zablokowana – YouTube przytrzymuje film na czas reklamy (${secs} s). ` +
-      'Nie odświeżaj, ruszy sam.';
+    const text = pl
+      ? `Reklama zablokowana – YouTube przytrzymuje film na czas reklamy (${secs} s). Nie odświeżaj, ruszy sam.`
+      : `Ad blocked – YouTube holds the video for the length of the ad (${secs} s). Don’t reload, it will resume on its own.`;
     // Tylko przy zmianie – każda zmiana DOM budzi MutationObserver, który znowu woła tick().
     if (note.textContent !== text) note.textContent = text;
   }

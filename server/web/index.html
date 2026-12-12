@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<html lang="pl">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,147 +8,160 @@
   <title>WatchMeVod</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
+  <script src="/pl.js" defer></script>
+  <script src="/i18n.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/watch.js" defer></script>
 </head>
 <body>
   <header class="top">
     <img src="/icon.svg" alt="" width="32" height="32">
-    <h1>WatchMeVod <span>w przeglądarce</span></h1>
+    <h1>WatchMeVod <span data-t>in your browser</span></h1>
     <div id="who" class="who" hidden>
       <span id="who-name"></span>
-      <button id="logout" class="ghost">Wyloguj</button>
+      <button id="logout" class="ghost" data-t>Sign out</button>
     </div>
   </header>
 
   <main>
-    <!-- Pierwsze uruchomienie -->
+    <!-- First run -->
     <section id="v-setup" class="card narrow" hidden>
-      <h2>Pierwsze uruchomienie</h2>
-      <p class="muted">Utwórz konto administratora. Tym kontem zalogujesz komputer, telefon i telewizor, a w panelu dodasz konta dla innych domowników.</p>
+      <h2 data-t>First run</h2>
+      <p class="muted" data-t>Create the admin account. You will use it to sign in on your computer, phone and TV, and in the panel you can add accounts for the rest of your household.</p>
       <form id="f-setup">
-        <label>Nazwa konta <input name="username" autocomplete="username" required maxlength="40"></label>
-        <label>Hasło (min. 8 znaków) <input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
-        <label>Powtórz hasło <input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
-        <button class="primary">Utwórz konto</button>
+        <label><span data-t>Account name</span> <input name="username" autocomplete="username" required maxlength="40"></label>
+        <label><span data-t>Password (min. 8 characters)</span> <input name="password" type="password" autocomplete="new-password" required minlength="8"></label>
+        <label><span data-t>Repeat password</span> <input name="password2" type="password" autocomplete="new-password" required minlength="8"></label>
+        <button class="primary" data-t>Create account</button>
         <p class="err" role="alert"></p>
       </form>
     </section>
 
-    <!-- Logowanie -->
+    <!-- Sign in -->
     <section id="v-login" class="card narrow" hidden>
-      <h2>Zaloguj się</h2>
-      <p id="login-link-hint" class="muted" hidden>Po zalogowaniu potwierdzisz połączenie telewizora.</p>
+      <h2 data-t>Sign in</h2>
+      <p id="login-link-hint" class="muted" hidden data-t>After signing in you will confirm the TV connection.</p>
       <form id="f-login">
-        <label>Nazwa konta <input name="username" autocomplete="username" required></label>
-        <label>Hasło <input name="password" type="password" autocomplete="current-password" required></label>
-        <button class="primary">Zaloguj</button>
+        <label><span data-t>Account name</span> <input name="username" autocomplete="username" required></label>
+        <label><span data-t>Password</span> <input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" data-t>Sign in</button>
         <p class="err" role="alert"></p>
       </form>
     </section>
 
-    <!-- Po zalogowaniu -->
+    <!-- Signed in -->
     <div id="v-main" hidden>
       <nav class="tabs" role="tablist">
-        <button data-tab="start" class="on">Start</button>
-        <button data-tab="search">Szukaj</button>
-        <button data-tab="settings">Ustawienia</button>
-        <button data-tab="devices">Urządzenia</button>
-        <button data-tab="account">Konto</button>
-        <button data-tab="users" id="tab-users" hidden>Konta domowników</button>
+        <button data-tab="start" class="on" data-t>Start</button>
+        <button data-tab="search" data-t>Search</button>
+        <button data-tab="settings" data-t>Settings</button>
+        <button data-tab="devices" data-t>Devices</button>
+        <button data-tab="account" data-t>Account</button>
+        <button data-tab="users" id="tab-users" hidden data-t>Household accounts</button>
       </nav>
 
       <div id="t-start">
         <section class="card">
-          <h2>Oglądaj dalej</h2>
-          <p class="muted">Wspólne z komputerem, telefonem i telewizorem. Film otwiera się w nowej karcie na stronie serwisu – do każdego serwisu logujesz się w tej przeglądarce raz.</p>
+          <h2 data-t>Continue watching</h2>
+          <p class="muted" data-t>Shared with your computer, phone and TV. A video opens in a new tab on the service’s website – you sign in to each service in this browser once.</p>
           <div id="continue" class="grid"></div>
         </section>
         <section class="card">
-          <h2>Moje platformy</h2>
+          <h2 data-t>My platforms</h2>
           <div id="platforms" class="grid logos"></div>
         </section>
       </div>
 
       <section id="t-search" class="card" hidden>
-        <h2>Gdzie obejrzeć?</h2>
+        <h2 data-t>Where to watch?</h2>
         <form id="f-search" class="row wrap">
-          <input name="q" type="search" placeholder="Tytuł filmu albo serialu" autocomplete="off" maxlength="100" required>
-          <label class="check"><input type="checkbox" name="mine" id="only-mine"> tylko moje platformy</label>
-          <button class="primary">Szukaj</button>
+          <input name="q" type="search" placeholder="Movie or show title" autocomplete="off" maxlength="100" required>
+          <label class="check"><input type="checkbox" name="mine" id="only-mine"> <span data-t>only my platforms</span></label>
+          <button class="primary" data-t>Search</button>
         </form>
         <p class="err" role="alert"></p>
         <div id="direct" class="direct" hidden></div>
         <div id="results" class="results"></div>
-        <p class="muted small">Dane o dostępności: JustWatch.</p>
+        <p class="muted small" data-t>Availability data: JustWatch.</p>
       </section>
 
       <section id="t-settings" hidden>
         <div class="card">
-          <h2>Moje platformy</h2>
-          <p class="muted">Serwisy, z których korzystasz – kafelki na Starcie i filtr wyszukiwarki. Zmiana trafia na wszystkie urządzenia.</p>
+          <h2 data-t>My platforms</h2>
+          <p class="muted" data-t>The services you use – tiles on Start and the search filter. A change goes to all your devices.</p>
           <div id="mine-pick" class="pick"></div>
         </div>
         <div class="card">
-          <h2>Region i język</h2>
+          <h2 data-t>Region and language</h2>
           <div class="row wrap">
-            <label>Region dostępności
+            <label><span data-t>Availability region</span>
               <select id="region">
-                <option value="PL">Polska</option><option value="CZ">Czechy</option><option value="SK">Słowacja</option>
-                <option value="DE">Niemcy</option><option value="AT">Austria</option><option value="GB">Wielka Brytania</option>
-                <option value="IE">Irlandia</option><option value="NL">Holandia</option><option value="FR">Francja</option>
-                <option value="ES">Hiszpania</option><option value="IT">Włochy</option><option value="SE">Szwecja</option>
-                <option value="NO">Norwegia</option><option value="DK">Dania</option><option value="US">USA</option>
-                <option value="CA">Kanada</option>
+                <option value="PL" data-t>Poland</option><option value="CZ" data-t>Czechia</option><option value="SK" data-t>Slovakia</option>
+                <option value="DE" data-t>Germany</option><option value="AT" data-t>Austria</option><option value="GB" data-t>United Kingdom</option>
+                <option value="IE" data-t>Ireland</option><option value="NL" data-t>Netherlands</option><option value="FR" data-t>France</option>
+                <option value="ES" data-t>Spain</option><option value="IT" data-t>Italy</option><option value="SE" data-t>Sweden</option>
+                <option value="NO" data-t>Norway</option><option value="DK" data-t>Denmark</option><option value="US" data-t>USA</option>
+                <option value="CA" data-t>Canada</option>
               </select>
             </label>
-            <label>Język opisów
+            <label><span data-t>Description language</span>
               <select id="language">
-                <option value="pl-PL">polski</option><option value="en-US">angielski</option><option value="de-DE">niemiecki</option>
+                <option value="pl-PL" data-t>Polish</option><option value="en-US" data-t>English</option><option value="de-DE" data-t>German</option>
               </select>
             </label>
           </div>
         </div>
         <div class="card">
-          <h2>Oglądaj dalej</h2>
-          <p class="muted">Ile pozycji pokazać z jednego serwisu (wspólne z innymi urządzeniami):</p>
+          <h2 data-t>Continue watching</h2>
+          <p class="muted" data-t>How many items to show from one service (shared with your other devices):</p>
           <div id="per-service" class="seg"></div>
+        </div>
+        <div class="card">
+          <h2 data-t>Panel language</h2>
+          <div class="row wrap">
+            <label><span data-t>Language</span>
+              <select id="ui-language">
+                <option value="system" data-t>System</option><option value="pl">Polski</option><option value="en">English</option>
+              </select>
+            </label>
+          </div>
+          <p class="muted small" data-t>“System” follows your browser’s language: Polish if it is set to Polish, otherwise English. Saved only in this browser.</p>
         </div>
       </section>
 
       <section id="t-devices" class="card" hidden>
-        <h2>Połącz telewizor</h2>
-        <p class="muted">Wpisz kod z ekranu telewizora (na TV: Ustawienia → Serwer synchronizacji → Połącz kodem). Kod QR z telewizora otwiera ten panel od razu z kodem.</p>
+        <h2 data-t>Connect a TV</h2>
+        <p class="muted" data-t>Enter the code from the TV screen (on the TV: Settings → Sync server → Connect with a code). The QR code on the TV opens this panel with the code already filled in.</p>
         <form id="f-link" class="row">
           <input name="code" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" maxlength="9" required>
-          <button class="primary">Dalej</button>
+          <button class="primary" data-t>Next</button>
         </form>
         <p class="err" id="link-err" role="alert"></p>
-        <h2>Zalogowane urządzenia</h2>
+        <h2 data-t>Signed-in devices</h2>
         <ul id="devices" class="list"></ul>
       </section>
 
       <section id="t-account" class="card narrow" hidden>
-        <h2>Zmiana hasła</h2>
+        <h2 data-t>Change password</h2>
         <form id="f-pass">
-          <label>Obecne hasło <input name="old" type="password" autocomplete="current-password" required></label>
-          <label>Nowe hasło (min. 8 znaków) <input name="new" type="password" autocomplete="new-password" required minlength="8"></label>
-          <label>Powtórz nowe hasło <input name="new2" type="password" autocomplete="new-password" required minlength="8"></label>
-          <p id="pass-warn" class="muted" hidden>Ta strona nie jest otwarta przez HTTPS, więc przeglądarka nie przepakuje klucza logowań. Po zmianie hasła zapisane logowania do serwisów trzeba będzie wysłać z komputera jeszcze raz.</p>
-          <button class="primary">Zmień hasło</button>
+          <label><span data-t>Current password</span> <input name="old" type="password" autocomplete="current-password" required></label>
+          <label><span data-t>New password (min. 8 characters)</span> <input name="new" type="password" autocomplete="new-password" required minlength="8"></label>
+          <label><span data-t>Repeat new password</span> <input name="new2" type="password" autocomplete="new-password" required minlength="8"></label>
+          <p id="pass-warn" class="muted" hidden data-t>This page is not open over HTTPS, so the browser can’t re-wrap the sign-in key. After changing the password, the saved service sign-ins will have to be sent from the computer again.</p>
+          <button class="primary" data-t>Change password</button>
           <p class="err" role="alert"></p>
         </form>
       </section>
 
       <section id="t-users" class="card" hidden>
-        <h2>Konta domowników</h2>
+        <h2 data-t>Household accounts</h2>
         <ul id="users" class="list"></ul>
-        <h2>Dodaj konto</h2>
+        <h2 data-t>Add account</h2>
         <form id="f-user" class="row wrap">
-          <input name="username" placeholder="Nazwa" required maxlength="40" autocomplete="off">
-          <input name="password" type="password" placeholder="Hasło (min. 8)" required minlength="8" autocomplete="new-password">
-          <label class="check"><input type="checkbox" name="admin"> administrator</label>
-          <button class="primary">Dodaj</button>
+          <input name="username" placeholder="Name" required maxlength="40" autocomplete="off">
+          <input name="password" type="password" placeholder="Password (min. 8)" required minlength="8" autocomplete="new-password">
+          <label class="check"><input type="checkbox" name="admin"> <span data-t>administrator</span></label>
+          <button class="primary" data-t>Add</button>
         </form>
         <p class="err" id="user-err" role="alert"></p>
       </section>
@@ -160,7 +173,7 @@
       <p id="dlg-text"></p>
       <input id="dlg-input" type="password" autocomplete="new-password" hidden>
       <div class="row end">
-        <button value="no" class="ghost">Anuluj</button>
+        <button value="no" class="ghost" data-t>Cancel</button>
         <button value="yes" class="primary" id="dlg-ok">OK</button>
       </div>
     </form>

@@ -25,7 +25,7 @@ class Apps(private val context: Context) {
     val isTv: Boolean by lazy { pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
 
     /** Gdzie jest aplikacja – do komunikatów. */
-    val deviceName: String get() = if (isTv) "telewizorze" else "telefonie"
+    val deviceName: String get() = if (isTv) app.watchmevod.core.tr("this TV") else app.watchmevod.core.tr("this phone")
 
     private fun packagesOf(s: Service): List<String> =
         if (isTv) s.android.packages else s.android.phone + s.android.packages

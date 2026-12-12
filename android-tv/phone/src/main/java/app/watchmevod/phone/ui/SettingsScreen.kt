@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.phone.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,7 +55,9 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.watchmevod.core.I18n
 import app.watchmevod.core.LANGUAGES
+import androidx.compose.ui.platform.LocalContext
 import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
@@ -80,6 +84,8 @@ fun SettingsScreen(
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val uiLanguage = remember { I18n.setting(context) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -89,10 +95,10 @@ fun SettingsScreen(
         item { Brand(Modifier.padding(top = 8.dp)) }
         item {
             CardBox {
-                SectionTitle("Moje platformy")
+                SectionTitle(tr("My platforms"))
                 Text(
-                    "Zaznacz serwisy, które masz. Trafiają na górę ekranu Start i do filtra wyszukiwarki. Przygaszone nie mają aplikacji na telefonie." +
-                        if (settings?.myPlatforms == null) " Na razie to zainstalowane aplikacje serwisów." else "",
+                    tr("Tick the services you have. They go to the top of the Start screen and into the search filter. Dimmed ones have no app on this phone.") +
+                        if (settings?.myPlatforms == null) tr(" For now these are the installed service apps.") else "",
                     fontSize = 13.sp, color = Wmv.muted,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,24 +121,23 @@ fun SettingsScreen(
         }
         item {
             CardBox {
-                SectionTitle("Region i język")
-                Text("Region decyduje, które oferty pokazuje wyszukiwarka.", fontSize = 13.sp, color = Wmv.muted)
+                SectionTitle(tr("Region and language"))
+                Text(tr("The region decides which offers the search shows."), fontSize = 13.sp, color = Wmv.muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     OutlinedButton(onClick = { dialog = "region" }) {
-                        Text("Region: " + (REGIONS.firstOrNull { it.first == settings?.region }?.second ?: settings?.region.orEmpty()))
+                        Text(tr("Region: ") + (REGIONS.firstOrNull { it.first == settings?.region }?.second ?: settings?.region.orEmpty()))
                     }
                     OutlinedButton(onClick = { dialog = "language" }) {
-                        Text("Język: " + (LANGUAGES.firstOrNull { it.first == settings?.language }?.second ?: settings?.language.orEmpty()))
+                        Text(tr("Descriptions: ") + (LANGUAGES.firstOrNull { it.first == settings?.language }?.second ?: settings?.language.orEmpty()))
                     }
                 }
             }
         }
         item {
             CardBox {
-                SectionTitle("Oglądaj dalej")
+                SectionTitle(tr("Continue watching"))
                 Text(
-                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera (bezpośrednio albo przez serwer). Ile pozycji pokazać z jednego serwisu " +
-                        "(wspólne z komputerem i telewizorem):",
+                    tr("A row on the Start screen with what you have started – the list comes from the computer (directly or through the server). How many items to show from one service (shared with the computer and TV):"),
                     fontSize = 13.sp, color = Wmv.muted,
                 )
                 val current = settings?.continuePerService ?: 3
@@ -152,14 +157,20 @@ fun SettingsScreen(
                 }
             }
         }
+        item {
+            CardBox {
+                SectionTitle(tr("App language"))
+                Text(tr("“System” follows the phone’s language: Polish if it is set to Polish, otherwise English."), fontSize = 13.sp, color = Wmv.muted)
+                OutlinedButton(onClick = { dialog = "ui" }) { Text(tr("Language: ") + I18n.label(uiLanguage)) }
+            }
+        }
         item { ServerCard(state, cloud, onSyncNow) }
         if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
         item {
             CardBox {
-                SectionTitle("O programie")
+                SectionTitle(tr("About"))
                 Text(
-                    "WatchMeVod ${BuildConfig.VERSION_NAME} – wolne oprogramowanie (GPL-3.0). Kafelki uruchamiają aplikacje serwisów " +
-                        "zainstalowane na telefonie; WatchMeVod niczego nie odtwarza sam i nie obchodzi zabezpieczeń. Dane o filmach: JustWatch.",
+                    tr("WatchMeVod {version} – free software (GPL-3.0). Tiles launch the service apps installed on the phone; WatchMeVod doesn’t play anything itself and doesn’t bypass any protection. Movie data: JustWatch.", "version" to BuildConfig.VERSION_NAME),
                     fontSize = 13.sp, color = Wmv.muted,
                 )
             }
@@ -167,8 +178,15 @@ fun SettingsScreen(
     }
 
     when (dialog) {
-        "region" -> ChoiceDialog("Region", REGIONS, settings?.region ?: "PL", { onRegion(it); dialog = null }) { dialog = null }
-        "language" -> ChoiceDialog("Język opisów", LANGUAGES, settings?.language ?: "pl-PL", { onLanguage(it); dialog = null }) { dialog = null }
+        "region" -> ChoiceDialog(tr("Region"), REGIONS, settings?.region ?: "PL", { onRegion(it); dialog = null }) { dialog = null }
+        "language" -> ChoiceDialog(tr("Description language"), LANGUAGES, settings?.language ?: "pl-PL", { onLanguage(it); dialog = null }) { dialog = null }
+        "ui" -> ChoiceDialog(tr("App language"), I18n.CHOICES.map { it to I18n.label(it) }, uiLanguage, {
+            dialog = null
+            if (it != uiLanguage) {
+                I18n.save(context, it)
+                (context as? android.app.Activity)?.recreate()
+            }
+        }) { dialog = null }
     }
 }
 
@@ -183,29 +201,27 @@ private fun PairCard(state: UiState, onPair: (String, String) -> Unit, onSyncNow
         focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
     )
     CardBox {
-        SectionTitle("Komputer bez serwera")
+        SectionTitle(tr("Computer without a server"))
         if (link != null) {
             Text(
-                "Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region, język " +
-                    "i limit „Oglądaj dalej” są wspólne; stąd też przychodzi lista „Oglądaj dalej”.",
+                tr("Connected to the computer {name} ({addr}). My platforms, region, language and the “Continue watching” limit are shared; the “Continue watching” list comes from here too.", "name" to link.pcName, "addr" to "${link.host}:${link.port}"),
                 fontSize = 13.sp, color = Wmv.text,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Button(onClick = onSyncNow, enabled = !state.syncBusy, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) {
-                    Text(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz")
+                    Text(if (state.syncBusy) tr("Syncing…") else tr("Sync now"))
                 }
-                OutlinedButton(onClick = onUnpair) { Text("Rozłącz") }
+                OutlinedButton(onClick = onUnpair) { Text(tr("Disconnect")) }
             }
         } else {
             Text(
-                "Na komputerze otwórz WatchMeVod → Ustawienia → Synchronizacja z TV, włącz ją i odczytaj adres oraz 6-cyfrowy kod. " +
-                    "Telefon musi być w tej samej sieci Wi-Fi.",
+                tr("On the computer open WatchMeVod → Settings → Sync, turn on sync on the local network and read the address and the 6-digit code. The phone must be on the same Wi-Fi network."),
                 fontSize = 13.sp, color = Wmv.muted,
             )
             OutlinedTextField(
                 value = address, onValueChange = { address = it.trim() },
                 modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Adres komputera, np. 192.168.1.20") },
+                label = { Text(tr("Computer address, e.g. 192.168.1.20")) },
                 shape = RoundedCornerShape(14.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
             )
@@ -213,7 +229,7 @@ private fun PairCard(state: UiState, onPair: (String, String) -> Unit, onSyncNow
                 OutlinedTextField(
                     value = code, onValueChange = { v -> code = v.filter(Char::isDigit).take(6) },
                     modifier = Modifier.weight(1f), singleLine = true,
-                    label = { Text("Kod (6 cyfr)") },
+                    label = { Text(tr("Code (6 digits)")) },
                     shape = RoundedCornerShape(14.dp), colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); onPair(address, code) }),
@@ -222,7 +238,7 @@ private fun PairCard(state: UiState, onPair: (String, String) -> Unit, onSyncNow
                 Button(
                     onClick = { keyboard?.hide(); onPair(address, code) }, enabled = !state.syncBusy,
                     colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet),
-                ) { Text("Połącz") }
+                ) { Text(tr("Connect")) }
             }
         }
         state.syncMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
@@ -248,7 +264,7 @@ private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, sele
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Zamknij") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(tr("Close")) } },
     )
 }
 
@@ -271,25 +287,25 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
     )
     val violet = ButtonDefaults.buttonColors(containerColor = Wmv.violet)
     CardBox {
-        SectionTitle("Serwer synchronizacji")
+        SectionTitle(tr("Sync server"))
         val c = state.cloud
         if (c != null) {
-            val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else "jeszcze nie"
+            val last = if (c.lastSync > 0) DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(c.lastSync)) else tr("not yet")
             Text(
-                "Połączono z ${c.serverName} jako ${c.userName}. Moje platformy, region, język i „Oglądaj dalej” są wspólne " +
-                    "z komputerem i telewizorem. Ostatnia synchronizacja: $last" + (c.usingUrl?.let { " · $it" } ?: "") + ".",
+                tr("Connected to {server} as {name}. My platforms, region, language and “Continue watching” are shared with the computer and TV. Last sync: {last}", "server" to c.serverName, "name" to c.userName, "last" to last) +
+                    (c.usingUrl?.let { " · $it" } ?: "") + ".",
                 fontSize = 13.sp, color = Wmv.text,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(onClick = onSyncNow, enabled = !state.syncBusy, colors = violet) { Text(if (state.syncBusy) "Synchronizuję…" else "Synchronizuj teraz") }
-                OutlinedButton(onClick = cloud.logout) { Text("Wyloguj") }
+                Button(onClick = onSyncNow, enabled = !state.syncBusy, colors = violet) { Text(if (state.syncBusy) tr("Syncing…") else tr("Sync now")) }
+                OutlinedButton(onClick = cloud.logout) { Text(tr("Sign out")) }
             }
-            Text("Połącz telewizor: wpisz kod z ekranu telewizora.", fontSize = 13.sp, color = Wmv.muted)
+            Text(tr("Connect a TV: enter the code from the TV screen."), fontSize = 13.sp, color = Wmv.muted)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     // Bez zmiany wielkości liter w trakcie pisania (klawiatura gubiłaby znaki) – serwer i tak ją pomija.
                     value = code, onValueChange = { v -> code = v.filter { it.isLetterOrDigit() || it == '-' }.take(9) },
-                    modifier = Modifier.weight(1f), singleLine = true, label = { Text("Kod, np. ABCD-EFGH") },
+                    modifier = Modifier.weight(1f), singleLine = true, label = { Text(tr("Code, e.g. ABCD-EFGH")) },
                     shape = RoundedCornerShape(14.dp), colors = fieldColors,
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Done,
@@ -298,46 +314,45 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                     keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); cloud.approve(code); code = "" }),
                 )
                 Spacer(Modifier.width(10.dp))
-                Button(onClick = { keyboard?.hide(); cloud.approve(code); code = "" }, enabled = code.length >= 8, colors = violet) { Text("Połącz") }
+                Button(onClick = { keyboard?.hide(); cloud.approve(code); code = "" }, enabled = code.length >= 8, colors = violet) { Text(tr("Connect")) }
             }
             if (editUrls) {
                 AddressFields(local, { local = it }, external, { external = it }, fieldColors)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { cloud.setUrls(address); editUrls = false }, enabled = !badAddress && address.isNotEmpty(), colors = violet) { Text("Zapisz adresy") }
-                    TextButton(onClick = { editUrls = false }) { Text("Anuluj") }
+                    Button(onClick = { cloud.setUrls(address); editUrls = false }, enabled = !badAddress && address.isNotEmpty(), colors = violet) { Text(tr("Save addresses")) }
+                    TextButton(onClick = { editUrls = false }) { Text(tr("Cancel")) }
                 }
             } else {
                 val (l, e) = CloudRecords.splitFields(c.urls)
                 TextButton(onClick = { local = l; external = e; editUrls = true }) {
                     Text(
-                        "Adres lokalny: ${l.ifEmpty { "–" }} · zewnętrzny: ${e.ifEmpty { "–" }} (zmień)",
+                        tr("Local address: {local} · external: {ext} (change)", "local" to l.ifEmpty { "–" }, "ext" to e.ifEmpty { "–" }),
                         fontSize = 12.sp, color = Wmv.muted,
                     )
                 }
             }
         } else {
             Text(
-                "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
-                    "Adres lokalny działa w domu, zewnętrzny (np. domena) – poza domem. Wystarczy jeden z nich.",
+                tr("A WatchMeVod Sync server (e.g. in Docker on a NAS) joins your computer, phone and TV into one account. The local address works at home, the external one (e.g. a domain) away from home. One of them is enough."),
                 fontSize = 13.sp, color = Wmv.muted,
             )
             AddressFields(local, { local = it }, external, { external = it }, fieldColors)
             OutlinedTextField(
                 value = user, onValueChange = { user = it.trim() },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nazwa konta") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Account name")) },
                 shape = RoundedCornerShape(14.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
             )
             OutlinedTextField(
                 value = pass, onValueChange = { pass = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Hasło") },
+                modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Password")) },
                 visualTransformation = PasswordVisualTransformation(),
                 shape = RoundedCornerShape(14.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (!badAddress) { keyboard?.hide(); cloud.login(address, user, pass) } }),
             )
             Button(onClick = { keyboard?.hide(); cloud.login(address, user, pass) }, enabled = !state.syncBusy && !badAddress, colors = violet) {
-                Text(if (state.syncBusy) "Łączę…" else "Zaloguj")
+                Text(if (state.syncBusy) tr("Connecting…") else tr("Sign in"))
             }
         }
         state.cloudMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
@@ -356,20 +371,20 @@ private fun AddressFields(
     OutlinedTextField(
         value = local, onValueChange = { onLocal(it.trim()) },
         modifier = Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text("Adres lokalny") },
-        placeholder = { Text("192.168.1.20  (port domyślnie 47800)") },
+        label = { Text(tr("Local address")) },
+        placeholder = { Text(tr("192.168.1.20  (default port 47800)")) },
         isError = badLocal,
-        supportingText = if (badLocal) ({ Text("Niepoprawny adres. Przykład: 192.168.1.20 albo 192.168.1.20:48000") }) else null,
+        supportingText = if (badLocal) ({ Text(tr("Invalid address. Example: 192.168.1.20 or 192.168.1.20:48000")) }) else null,
         shape = RoundedCornerShape(14.dp), colors = colors,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
     )
     OutlinedTextField(
         value = external, onValueChange = { onExternal(it.trim()) },
         modifier = Modifier.fillMaxWidth(), singleLine = true,
-        label = { Text("Adres zewnętrzny") },
-        placeholder = { Text("wmv.twojadomena.pl  (opcjonalnie)") },
+        label = { Text(tr("External address")) },
+        placeholder = { Text(tr("wmv.yourdomain.com  (optional)")) },
         isError = badExternal,
-        supportingText = if (badExternal) ({ Text("Niepoprawny adres. Przykład: wmv.domena.pl albo https://wmv.domena.pl:8443") }) else null,
+        supportingText = if (badExternal) ({ Text(tr("Invalid address. Example: wmv.example.com or https://wmv.example.com:8443")) }) else null,
         shape = RoundedCornerShape(14.dp), colors = colors,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
     )

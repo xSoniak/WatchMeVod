@@ -53,6 +53,7 @@ class AdBlock {
       return this.engine.onIsMutationObserverEnabled(event);
     });
     ipcMain.handle('wmv/adblock-enabled', (event) => !!this.isEnabledFor(event.sender));
+    ipcMain.handle('wmv/ui-lang', () => require('../i18n/i18n').lang());
   }
 
   // Odpowiednik ElectronBlocker.onInjectCosmeticFilters, ale scriptlety idą jednym pakietem
@@ -105,7 +106,7 @@ class AdBlock {
       } catch (e) {
         if (!this.engine && stat) {
           this.engine = ElectronBlocker.deserialize(new Uint8Array(fs.readFileSync(this.cacheFile)));
-          this.state = { status: 'ready', updatedAt: stat.mtimeMs, error: `nie udało się odświeżyć list: ${e.message}` };
+          this.state = { status: 'ready', updatedAt: stat.mtimeMs, error: `${require('../i18n/i18n').t('couldn’t refresh the lists')}: ${e.message}` };
         } else {
           this.state = { ...this.state, status: this.engine ? 'ready' : 'error', error: e.message };
         }

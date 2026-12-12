@@ -2,8 +2,10 @@
 package app.watchmevod.core.data
 
 /** Rodzaj oferty – kolejność jak w wersji na komputer. */
-enum class Kind(val label: String) {
-    FLATRATE("Abonament"), FREE("Za darmo"), ADS("Z reklamami"), RENT("Wypożyczenie"), BUY("Kupno"), CINEMA("W kinie");
+enum class Kind(private val en: String) {
+    FLATRATE("Subscription"), FREE("Free"), ADS("With ads"), RENT("Rent"), BUY("Buy"), CINEMA("In cinemas");
+
+    val label: String get() = app.watchmevod.core.tr(en)
 
     companion object {
         fun of(monetizationType: String?): Kind? = when (monetizationType) {

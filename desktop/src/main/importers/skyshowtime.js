@@ -7,9 +7,9 @@ module.exports = {
   url: 'https://www.skyshowtime.com/watch/home',
   wait: 6000,
   script: `
-    if (/sign-?in|login/i.test(location.pathname)) return { error: 'niezalogowany' };
+    if (/sign-?in|login/i.test(location.pathname)) return { error: 'not signed in' };
     const rail = document.querySelector('[data-testid$="/kontynuuj-ogladanie"], [data-testid*="continue-watching"]');
-    if (!rail) return document.querySelector('[data-testid^="/watch/"]') ? [] : { error: 'brak strony głównej (profil?)' };
+    if (!rail) return document.querySelector('[data-testid^="/watch/"]') ? [] : { error: 'no home page (profile?)' };
     rail.scrollIntoView();
     await new Promise((r) => setTimeout(r, 2500));
     const propsOf = (el) => {

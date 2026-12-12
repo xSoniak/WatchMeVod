@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.phone.ui
 
+import app.watchmevod.core.tr
+import app.watchmevod.core.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -50,10 +52,10 @@ import coil3.compose.AsyncImage
 import java.util.Calendar
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..10 -> "Dzień dobry"
-    in 11..17 -> "Miłego dnia"
-    in 18..22 -> "Dobry wieczór"
-    else -> "Dobranoc"
+    in 5..10 -> tr("Good morning")
+    in 11..17 -> tr("Have a nice day")
+    in 18..22 -> tr("Good evening")
+    else -> tr("Good night")
 }
 
 @Composable
@@ -78,7 +80,7 @@ fun StartScreen(
         full {
             Column {
                 Text(greeting().uppercase(), fontSize = 12.sp, letterSpacing = 2.sp, color = Wmv.muted, fontWeight = FontWeight.Bold)
-                GradientTitle("Co dziś oglądamy?")
+                GradientTitle(tr("What are we watching today?"))
                 Gap(12)
                 Row(
                     Modifier
@@ -91,22 +93,22 @@ fun StartScreen(
                 ) {
                     Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Wmv.muted)
                     Spacer(Modifier.width(10.dp))
-                    Text("Gdzie obejrzę? Wpisz tytuł", fontSize = 15.sp, color = Wmv.muted)
+                    Text(tr("Where can I watch it? Type a title"), fontSize = 15.sp, color = Wmv.muted)
                 }
                 state.settings?.sync?.let {
                     Gap(10)
-                    Text("Połączono z komputerem ${it.pcName}", fontSize = 13.sp, color = Wmv.muted)
+                    Text(tr("Connected to the computer {name}", "name" to it.pcName), fontSize = 13.sp, color = Wmv.muted)
                 }
                 state.cloud?.let {
                     Gap(10)
-                    Text("Synchronizacja: ${it.serverName} · ${it.userName}", fontSize = 13.sp, color = Wmv.muted)
+                    Text(tr("Sync: {server} · {name}", "server" to it.serverName, "name" to it.userName), fontSize = 13.sp, color = Wmv.muted)
                 }
             }
         }
         val cont = state.contVisible
         if (cont.isNotEmpty()) full {
             Column {
-                SectionTitle("Oglądaj dalej")
+                SectionTitle(tr("Continue watching"))
                 Gap(6)
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(cont, key = { it.key }) { ContinueCard(it, state) { onContinue(it) } }
@@ -115,20 +117,19 @@ fun StartScreen(
         } else if (state.settings?.sync == null && state.settings != null) full {
             // Lista „Oglądaj dalej” przychodzi z komputera – podpowiedź, skąd ją wziąć.
             CardBox(Modifier.clickable(onClick = onSettings)) {
-                Text("Oglądaj dalej", fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
+                Text(tr("Continue watching"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
                 Text(
-                    "Połącz telefon z WatchMeVod na komputerze (Ustawienia → Połączenie z komputerem), a tu pojawi się to, " +
-                        "co zaczęte we wszystkich serwisach.",
+                    tr("Connect the phone to a sync server or to WatchMeVod on your computer (Settings), and what you have started in all services shows up here."),
                     fontSize = 13.sp, color = Wmv.muted,
                 )
             }
         }
         if (mine.isNotEmpty()) {
-            full { SectionTitle("Moje platformy") }
+            full { SectionTitle(tr("My platforms")) }
             items(mine, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
         }
         if (others.isNotEmpty()) {
-            full { SectionTitle(if (mine.isEmpty()) "Serwisy" else "Pozostałe") }
+            full { SectionTitle(if (mine.isEmpty()) tr("Services") else tr("Other")) }
             items(others, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
         }
     }
@@ -156,7 +157,7 @@ private fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit) {
             service.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        if (!installed) Text("nie zainstalowano", fontSize = 10.sp, color = Wmv.muted, maxLines = 1)
+        if (!installed) Text(tr("not installed"), fontSize = 10.sp, color = Wmv.muted, maxLines = 1)
     }
 }
 

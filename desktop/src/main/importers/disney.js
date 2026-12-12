@@ -28,7 +28,7 @@ function parse(captured) {
       if (ct.style?.name === 'continue_watching' && ct.items?.length) set = ct;
     }
   }
-  if (!set) return sawPage ? [] : { error: 'niezalogowany albo wybór profilu' };
+  if (!set) return sawPage ? [] : { error: 'not signed in or choosing a profile' };
   return (set.items || []).map((it) => {
     const v = it.visuals || {};
     const play = (it.actions || []).find((a) => a.resourceId);

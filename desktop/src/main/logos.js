@@ -42,7 +42,7 @@ class Logos {
     const res = await this.fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > MAX_BYTES) throw new Error('za duży plik');
+    if (buf.length > MAX_BYTES) throw new Error('file too large');
     return buf;
   }
 
