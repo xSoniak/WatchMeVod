@@ -1,178 +1,197 @@
 # WatchMeVod
 
-Wszystkie serwisy VOD w jednym programie i odpowiedź na pytanie **„gdzie obejrzę ten film?”**
-bez przeklikiwania kolejnych platform.
+**English** · [Polski](README.pl.md)
 
-*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop, Android TV / Google TV, Android phones and a web panel. The interface is in English and Polish (Settings → Language: System / Polski / English).*
+All your streaming services in one app, and an answer to **"where can I watch this film?"**
+without clicking through every platform. For Linux desktops, Android TV / Google TV, Android phones,
+and any browser through the sync server.
 
-- **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
-  serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
-  [castLabs Electron](https://github.com/castlabs/electron-releases).
-- **Tryb TV:** pełny ekran, duże kafelki, sterowanie strzałkami, pilotem albo padem. Wybór z listy
-  (np. region) otwiera okno, z którego zawsze da się wyjść klawiszem Esc / przyciskiem B.
-- **Pilot w serwisach (tryb TV):** strony serwisów same nie obsługują strzałek, więc WatchMeVod nakłada
-  na nie ramkę zaznaczenia: strzałki przenoszą ją między kafelkami i przyciskami, Enter klika,
-  Backspace cofa. W odtwarzaczu strzałki przewijają film, a Enter pauzuje. Nakładka tylko rysuje ramkę
-  i klika – nie dotyka odtwarzania chronionego DRM. Można ją wyłączyć w Ustawieniach.
-- **Logo i ikona w panelu:** uruchomiony z AppImage WatchMeVod sam zapisuje `watchmevod.desktop` i ikonę
-  w `~/.local/share` – na Waylandzie panel bierze ikonę okna właśnie stamtąd.
-- **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
-  bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
-  Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
-- **Logotypy serwisów** pobierane na Twój komputer (z JustWatch albo z własnego folderu lub adresu). Kod ich nie zawiera.
-- **Blokowanie reklam na YouTube** wbudowane i domyślnie włączone: filtry uBlock Origin / EasyList
-  (silnik Ghostery) plus pomijacz, który wycisza i przewija reklamę, jeśli jakaś się przebije. Można je
-  włączyć też dla innych serwisów.
-- **Plex i Jellyfin na własnym serwerze** z dwoma adresami: w domu i poza domem. Przy otwarciu
-  WatchMeVod sprawdza, czy serwer w domu odpowiada, i jeśli nie – łączy się z adresem publicznym.
-- **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
-  Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
-- **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.
-- **Pastylka „Teraz odtwarzane”** na ekranie głównym: co i w którym serwisie gra, z pauzą i powrotem
-  jednym kliknięciem. Opcja w Ustawieniach zatrzymuje film przy wyjściu z serwisu (domyślnie włączona).
-- **Oglądaj dalej** na ekranie startowym: jeden rząd z tym, co zaczęte, ze wszystkich serwisów naraz –
-  z okładką, odcinkiem i paskiem postępu. Kliknięcie wraca do filmu w serwisie. Lista powstaje z dwóch
-  źródeł: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” Twoich kont (YouTube, Netflix,
-  HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie.
-  **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
-  Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
-  Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
-  komputerze i trafia tylko na sparowany telewizor albo telefon (albo na Twój serwer synchronizacji). Pozycję usuniesz krzyżykiem.
-- **Język interfejsu:** angielski i polski na wszystkich platformach. W Ustawieniach wybierasz „Systemowy” (domyślnie:
-  polski, gdy system jest po polsku, w przeciwnym razie angielski), „Polski” albo „English”. Wybór zostaje na danym
-  urządzeniu (nie synchronizuje się). Teksty w kodzie są po angielsku, polski słownik: `desktop/src/i18n/pl.js`,
-  `server/web/pl.js`, `android-tv/core/.../Pl.kt` – testy pilnują, by żadnego tekstu nie brakowało.
-- **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
-- **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
-  ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
-  poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię
-  i działa bez serwera. Szczegóły: [server/README.md](server/README.md), [protokół 2](shared/sync-protocol-v2.md),
-  obrazkowa [mapa synchronizacji](docs/sync-map.html) (otwórz w przeglądarce).
-- **WatchMeVod w przeglądarce** (z serwera synchronizacji): „Oglądaj dalej”, moje platformy, wyszukiwarka
-  „gdzie obejrzeć” i ustawienia na dowolnym komputerze lub tablecie – filmy otwierają się na stronach serwisów.
-- **Synchronizacja PC ↔ Android TV / telefon bez serwera** w sieci domowej ([protokół 1](shared/sync-protocol.md)).
-- **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
-  (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem
-  i rząd „Oglądaj dalej” pobierany z komputera.
-  Szczegóły: [docs/ANDROID-TV.md](docs/ANDROID-TV.md).
-- **Telefon z Androidem:** to samo w wersji na dotyk – Start z „Oglądaj dalej”, wyszukiwarka, parowanie
-  z komputerem, a do tego „Udostępnij → WatchMeVod” z dowolnej aplikacji, które od razu szuka tytułu.
-  Szczegóły: [docs/ANDROID-PHONE.md](docs/ANDROID-PHONE.md).
+- **Linux (desktop):** a full app with a cinema-style home screen: big service tiles, a background
+  that takes the colour of the selected service, and the search box in the middle. You sign in once and the
+  session stays. DRM playback (Widevine) comes from [castLabs Electron](https://github.com/castlabs/electron-releases).
+- **TV mode:** full screen, big tiles, navigation with arrow keys, a remote or a gamepad. Every list picker
+  (e.g. region) opens a dialog you can always leave with Esc or the B button.
+- **Remote control inside services (TV mode):** service websites do not handle arrow keys, so WatchMeVod
+  draws a focus frame over them. Arrows move it between tiles and buttons, Enter clicks, Backspace goes back.
+  In the player, arrows seek and Enter pauses. The overlay only draws and clicks; it never touches
+  DRM-protected playback. You can turn it off in Settings.
+- **Panel icon:** when started from the AppImage, WatchMeVod writes `watchmevod.desktop` and its icon to
+  `~/.local/share`, which is where Wayland panels take the window icon from.
+- **Where to watch:** a search box that uses public [JustWatch](https://www.justwatch.com/) data, with no
+  key and no account. It shows subscription, rent, buy and cinema offers in your region, with quality
+  (SD/HD/4K). Clicking a service opens **that film's page** in the service right away.
+- **Service logos** are downloaded to your computer (from JustWatch, or from your own folder or URL).
+  The code does not include them.
+- **YouTube ad blocking** is built in and on by default: uBlock Origin / EasyList filters (Ghostery engine)
+  plus a skipper that mutes and fast-forwards an ad that slips through. It can be enabled for other services too.
+- **Plex and Jellyfin on your own server** with two addresses, at home and away. When opening it, WatchMeVod
+  checks whether the home address answers and falls back to the public one if it does not.
+- **Chrome extensions** (e.g. Bitwarden, uBlock Origin Lite) from the Chrome Web Store or a pasted link.
+  They work in every service and their icons sit in the service toolbar.
+- **One film at a time:** when something starts playing in one service, the others pause.
+- **"Now playing" pill** on the home screen: what is playing and where, with pause and a one-click way back.
+  A setting pauses the film when you leave the service (on by default).
+- **Continue watching** on the home screen: one row with everything you have started, across all services,
+  with artwork, episode and progress bar. Clicking it takes you back to the film in the service. The list is
+  built from two sources: what you watch inside WatchMeVod, and the "continue watching" lists of your accounts
+  (YouTube, Netflix, HBO Max, Disney+, SkyShowtime), so it includes what you watch on your TV or phone.
+  **Each service can be turned off separately** in Settings → General → Continue watching; for Netflix you pick
+  the profile. At most 3 items per service are shown (adjustable from 1 to 5, shared by the computer and TV).
+  Fetching runs in a hidden, muted tab signed in to your account (every 30 minutes). The list stays on your
+  computer and goes only to a paired TV or phone (or to your own sync server). Remove an item with its ×.
+- **Interface language:** English and Polish on every platform. In Settings choose "System" (the default:
+  Polish when the system is in Polish, English otherwise), "Polski" or "English". The choice is per device
+  (not synced). Strings in the code are English; the Polish dictionaries are `desktop/src/i18n/pl.js`,
+  `server/web/pl.js` and `android-tv/core/.../Pl.kt`, and tests make sure no string is missing.
+- **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
+- **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
+  continue watching and service logins (encrypted on the computer). Local address at home, a domain away
+  from home. A TV links with a code or a QR code. Every device keeps a full copy and works without the server.
+  Details: [server/README.md](server/README.md), [protocol 2](shared/sync-protocol-v2.md),
+  and a visual [sync map](docs/sync-map.html) (open it in a browser). These documents are in Polish.
+- **WatchMeVod in the browser** (served by the sync server): continue watching, your platforms, the
+  "where to watch" search and settings on any computer or tablet. Films open on the services' own websites.
+- **PC ↔ Android TV / phone sync without a server** on your home network ([protocol 1](shared/sync-protocol.md)).
+- **Android TV / Google TV:** a launcher for the services' native apps with the same "where to watch" search
+  (an offer opens the film in the service's app), voice search, pairing with the computer by code,
+  and the continue-watching row from the computer. Details (Polish): [docs/ANDROID-TV.md](docs/ANDROID-TV.md).
+- **Android phone:** the same for touch: home with continue watching, search, pairing with the computer, plus
+  "Share → WatchMeVod" from any app, which searches for the title straight away.
+  Details (Polish): [docs/ANDROID-PHONE.md](docs/ANDROID-PHONE.md).
 
-## Obsługiwane serwisy
+## Supported services
 
 Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, Netia Go, TVP VOD,
-Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv albo własny serwer) oraz **Jellyfin** (własny serwer).
-Adresy serwerów wpisujesz w Ustawienia → Konta serwisów; repozytorium nie zawiera żadnego adresu.
-Logo Jellyfina program bierze z Twojego serwera. Lista jest w [`shared/services.json`](shared/services.json); dodanie
-serwisu to jeden wpis w tym pliku.
+Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv or your own server) and **Jellyfin** (your own server).
+You enter server addresses in Settings → Service accounts; the repository contains no addresses.
+The Jellyfin logo is taken from your server. The list lives in [`shared/services.json`](shared/services.json);
+adding a service is one entry in that file.
 
-## Ograniczenia, o których warto wiedzieć
+## Known limitations
 
-- Na Linuxie dostępny jest wyłącznie Widevine **L3** (programowy). Serwisy ograniczają przez to jakość,
-  na przykład Netflix do 720p–1080p. Tak samo jest w Chrome i Firefoksie na Linuxie i program tego nie obejdzie.
-- Google blokuje logowanie w programach, które podają się za Chrome („Ta przeglądarka może nie być
-  bezpieczna”). Dlatego na stronach logowania Google WatchMeVod przedstawia się jako to, czym jest
-  (Electron) – wtedy Google wpuszcza. Gdyby Google to zmienił, użyj logowania e-mailem, jeśli serwis je ma.
-- „Oglądaj dalej” z kont czyta listy tak, jak pokazuje je strona serwisu – serwisy nie mają do tego
-  oficjalnego interfejsu, więc po zmianie ich strony dany serwis może chwilowo nie działać (Ustawienia pokażą
-  błąd przy nim, pozostałe działają dalej). Prime Video, Polsat Box Go i CDA jeszcze nie są obsługiwane.
-- WatchMeVod nie obchodzi zabezpieczeń ani nie pobiera filmów. Otwiera oficjalne strony serwisów,
-  w których logujesz się własnym kontem.
+- Linux only gets Widevine **L3** (software). Services limit quality because of it, e.g. Netflix to
+  720p–1080p. Chrome and Firefox on Linux are in the same position and the app cannot get around it.
+- Google blocks sign-in in apps that pretend to be Chrome ("This browser or app may not be secure").
+  So on Google sign-in pages WatchMeVod identifies itself as what it is (Electron), and Google lets it in.
+  If Google changes this, use e-mail sign-in where the service offers it.
+- Continue watching reads the lists the way the service's website shows them. Services have no official
+  API for this, so a change on their side can break one service for a while (Settings shows the error next
+  to it; the others keep working). Prime Video, Polsat Box Go and CDA are not supported yet.
+- WatchMeVod does not bypass any protection and does not download films. It opens the official service
+  websites, where you sign in with your own account.
 
-## Uruchomienie ze źródeł
+## Running from source
 
-Wymagany Node.js 22+.
+Node.js 22+ is required.
 
 ```bash
 cd desktop
-npm install          # pobiera castLabs Electron z Widevine
-npm test             # testy logiki (bez okna)
-npm start            # uruchomienie
-npm run dist         # AppImage w desktop/dist/
+npm install          # downloads castLabs Electron with Widevine
+npm test             # logic tests (no window)
+npm start            # run
+npm run dist         # AppImage in desktop/dist/
 ```
 
-Przy pierwszym uruchomieniu castLabs Electron pobiera moduł Widevine (kilka sekund). Stan widać w Ustawieniach → O programie.
+On first start castLabs Electron downloads the Widevine module (a few seconds). Its status is shown in
+Settings → About.
 
-### Źródło danych
+Sync server: `cd server && npm test && npm start` (no dependencies), or see [server/README.md](server/README.md)
+for Docker and TrueNAS.
 
-Wyszukiwarka korzysta z tego samego publicznego interfejsu, którego używa strona justwatch.com. Nie jest to
-oficjalne API: JustWatch może je zmienić, a wtedy wyszukiwarka pokaże komunikat o zmianie formatu danych.
-Wszystkie zapytania są w jednym pliku ([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)),
-więc naprawa sprowadza się do jednego miejsca. Program wysyła zapytanie tylko wtedy, gdy czegoś szukasz,
-i trzyma wyniki w pamięci przez 6 godzin.
+Android (JDK 21, Android SDK):
 
-### Logotypy
+```bash
+cd android-tv
+./gradlew :core:testDebugUnitTest :app:assembleRelease :phone:assembleRelease
+```
 
-Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być objęte licencją GPL, dlatego
-**repozytorium ich nie zawiera**. Program pobiera je na komputer użytkownika
-(`~/.config/WatchMeVod/logos/`). W Ustawieniach można wybrać źródło:
+Without a `keystore.properties` file (or the `WMV_KEYSTORE_*` environment variables) release APKs are signed
+with the debug key.
 
-- **JustWatch:** domyślne, automatyczne,
-- **własne:** folder z plikami `<id>.svg|png|webp|jpg` (np. `netflix.png`) albo adres z `{id}`,
-  na przykład `https://example.org/loga/{id}.png`,
-- **bez logotypów:** same nazwy na kolorowych kafelkach.
+### Data source
 
-### Blokowanie reklam i dodatki
+Search uses the same public interface as the justwatch.com website. It is not an official API: JustWatch may
+change it, and the search will then report a data-format change. All requests live in one file
+([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)), so a fix touches one place. A request is
+sent only when you search, and results are kept in memory for 6 hours.
 
-- Blokada działa tylko w serwisach zaznaczonych w Ustawieniach (domyślnie YouTube). Listy filtrów
-  pobierają się przy pierwszym użyciu i odświeżają co 24 h, więc poprawki przychodzą bez aktualizacji programu.
-- YouTube karze blokowanie reklam po stronie serwera: film potrafi stać na czarnym ekranie mniej więcej
-  tyle, ile trwałaby reklama (zwykle 5–20 s). WatchMeVod pisze wtedy o tym w odtwarzaczu – odświeżenie
-  strony zaczyna czekanie od nowa, więc nie warto. Bez blokady w tym czasie leci reklama.
-- Wszystkie serwisy dzielą jedną sesję przeglądarki. Logowania i tak są rozdzielone, bo każdy serwis ma
-  inną domenę, a dodatek instaluje się raz. „Wyczyść” w Ustawieniach usuwa dane jednego serwisu.
-- Ustawienia → Rozszerzenia: lista dodatków z przyciskami „Otwórz” (okno dodatku, np. logowanie do
-  Bitwardena), „Ustawienia” i „Usuń”. W serwisie funkcje dodatków są też w menu pod prawym przyciskiem myszy.
-- Dodatki muszą być w formacie Manifest V3. Electron nie obsługuje wszystkich API Chrome, więc część
-  funkcji dodatków może nie działać (Bitwarden: logowanie i sejf działają). Gdy blokada reklam jest
-  gdzieś włączona, dodatki nie dostają `chrome.webRequest` (ograniczenie Electrona).
+### Logos
 
-## Skróty
+Service logos are trademarks of their owners and cannot be covered by the GPL, so **the repository does not
+contain them**. The app downloads them to the user's computer (`~/.config/WatchMeVod/logos/`). Settings let
+you pick the source:
 
-| Klawisz | Działanie |
+- **JustWatch:** the default, automatic,
+- **custom:** a folder with `<id>.svg|png|webp|jpg` files (e.g. `netflix.png`) or a URL with `{id}`,
+  for example `https://example.org/logos/{id}.png`,
+- **no logos:** names on coloured tiles.
+
+### Ad blocking and extensions
+
+- Blocking works only in the services ticked in Settings (YouTube by default). Filter lists are downloaded
+  on first use and refreshed every 24 h, so fixes arrive without an app update.
+- YouTube punishes ad blocking on the server side: a video can sit on a black screen for about as long as the
+  ad would have lasted (usually 5–20 s). WatchMeVod says so in the player. Reloading restarts the wait,
+  so it does not help. Without blocking, the ad plays during that time.
+- All services share one browser session. Logins stay separate anyway, because every service has its own
+  domain, and an extension is installed once. "Clear" in Settings removes one service's data.
+- Settings → Extensions lists extensions with "Open" (the extension's window, e.g. Bitwarden sign-in),
+  "Settings" and "Remove". Inside a service, extension features are also in the right-click menu.
+- Extensions must be Manifest V3. Electron does not support every Chrome API, so some extension features
+  may not work (Bitwarden sign-in and vault do). While ad blocking is on anywhere, extensions do not get
+  `chrome.webRequest` (an Electron limitation).
+
+## Shortcuts
+
+| Key | Action |
 |---|---|
-| `/` | wyszukiwarka |
-| `F10`, `Ctrl+Backspace`, `2× Esc` | powrót z serwisu do WatchMeVod |
-| `Esc` / `Backspace` | wstecz (ekran Start) |
-| strzałki, `Enter` (tryb TV) | nawigacja i wybór; pad: krzyżak/gałka, A, B |
+| `/` | search |
+| `F10`, `Ctrl+Backspace`, `2× Esc` | back from a service to WatchMeVod |
+| `Esc` / `Backspace` | back (home screen) |
+| arrows, `Enter` (TV mode) | navigate and select; gamepad: D-pad/stick, A, B |
 
-## Struktura
+## Layout
 
 ```
-desktop/   aplikacja na Linuxa (Electron, bez frameworka UI)
-  src/main/      proces główny: widoki serwisów, JustWatch, logotypy, ustawienia, serwer synchronizacji
-  src/renderer/  interfejs (HTML/CSS/JS), nawigacja przestrzenna dla trybu TV
-  test/          testy node:test
-server/    serwer synchronizacji WatchMeVod Sync (Node.js bez zależności, Docker, panel www)
-android-tv/ aplikacje na Androida (Kotlin, Compose)
-  core/   wspólne: dane (JustWatch, synchronizacja, aplikacje serwisów), stan ekranów, testy JUnit
+desktop/   the Linux app (Electron, no UI framework)
+  src/main/      main process: service views, JustWatch, logos, settings, sync server
+  src/renderer/  interface (HTML/CSS/JS), spatial navigation for TV mode
+  src/i18n/      translations (shared with the web panel)
+  test/          node:test tests
+server/    WatchMeVod Sync server (Node.js, no dependencies, Docker, web panel)
+android-tv/ Android apps (Kotlin, Compose)
+  core/   shared: data (JustWatch, sync, service apps), screen state, translations, JUnit tests
   app/    Android TV / Google TV (Compose for TV)
-  phone/  telefon (Material 3)
-shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji
-docs/      plany i dokumentacja
+  phone/  phone (Material 3)
+shared/    shared by all platforms: service list, sync protocol
+docs/      plans and documentation
 ```
 
-## Licencja
+## Contributing and security
 
-[GPL-3.0-or-later](LICENSE). Dane o filmach i dostępności pochodzą z JustWatch. Nazwy i logotypy serwisów
-są znakami towarowymi ich właścicieli i służą wyłącznie do wskazania serwisu. WatchMeVod nie jest powiązany
-z JustWatch ani z żadnym serwisem VOD.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Please report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md).
 
-## Komponenty zewnętrzne
+## License
 
-| Biblioteka | Licencja | Do czego |
+[GPL-3.0-or-later](LICENSE). Film and availability data comes from JustWatch. Service names and logos are
+trademarks of their owners and are used only to identify the service. WatchMeVod is not affiliated with
+JustWatch or with any streaming service.
+
+## Third-party components
+
+| Library | License | Used for |
 |---|---|---|
-| castLabs Electron | MIT (+ Widevine CDM firmy Google) | silnik przeglądarki z DRM |
-| @ghostery/adblocker-electron | MPL-2.0 | blokowanie reklam |
-| electron-chrome-extensions, electron-chrome-web-store | MIT | dodatki Chrome |
-| AndroidX, Jetpack Compose, Compose for TV, Material 3 | Apache-2.0 | interfejs na Androidzie |
-| OkHttp, kotlinx.serialization, Coil | Apache-2.0 | sieć, JSON, obrazki (Android) |
-| ZXing core | Apache-2.0 | kod QR do łączenia telewizora z serwerem |
+| castLabs Electron | MIT (+ Google's Widevine CDM) | browser engine with DRM |
+| @ghostery/adblocker-electron | MPL-2.0 | ad blocking |
+| electron-chrome-extensions, electron-chrome-web-store | MIT | Chrome extensions |
+| AndroidX, Jetpack Compose, Compose for TV, Material 3 | Apache-2.0 | Android interface |
+| OkHttp, kotlinx.serialization, Coil | Apache-2.0 | networking, JSON, images (Android) |
+| ZXing core | Apache-2.0 | QR code for linking a TV to the server |
 
-Listy filtrów (EasyList, uBlock Origin) są pobierane w trakcie działania programu, nie są częścią repozytorium.
+Filter lists (EasyList, uBlock Origin) are downloaded at runtime and are not part of the repository.
 
-## Wersje
+## Versions
 
-Numeracja **RR.G.P**: RR = rok (2026 → 26), G = wersja główna (nowe funkcje), P = poprawka.
-Liczniki G i P nie zerują się na początku roku, zmienia się tylko RR. Pierwsza wersja: **26.1.0**.
+Numbering is **RR.G.P**: RR = year (2026 → 26), G = major version (new features), P = patch.
+G and P are not reset at the start of a year; only RR changes. The first version was **26.1.0**.
