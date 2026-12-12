@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Mapa synchronizacji (protokół 2) dla osób z zewnątrz: otwórz plik w przeglądarce. -->
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mapa synchronizacji WatchMeVod</title>
+<meta name="claude:search" content="Ilustrowana mapa, jak WatchMeVod synchronizuje komputer, telefon i telewizor przez domowy serwer w Dockerze. Przełącznik pokazuje trzy sytuacje: w domu, poza domem i przy wyłączonym serwerze. Niżej: co trafia na serwer, jak łączy się telewizor kodem i co się dzieje przy dwóch zmianach naraz. Schemat architektury, diagram przepływu danych.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0c1220);--ink:light-dark(#111827,#eef2fb);--mute:light-dark(#566079,#9aa6c0);
+--home:light-dark(#e8f1ff,#13203a);--away:light-dark(#f3f0fa,#1a1830);--line:light-dark(#c9d3e6,#2c3a58);
+--card:light-dark(#f5f7fb,#151d31);--sync:#1c86ff;--play:#c837ab;--off:light-dark(#9aa3b5,#56607a);
+--dev:light-dark(#253248,#d9e2f5);--devfill:light-dark(#ffffff,#1d2842)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(24px,3vw,32px);line-height:1.1;margin:0 0 14px;font-weight:800}
+h3{font-size:18px;margin:0 0 6px}
+p{margin:0 0 12px;max-width:68ch}
+.lead{font-size:18px;color:var(--mute);max-width:62ch}
+.lead b{color:var(--ink)}
+/* przełącznik */
+.modes{display:flex;flex-wrap:wrap;gap:8px;margin:22px 0 10px}
+.modes button{font:700 16px Manrope,system-ui,sans-serif;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.modes button[aria-pressed=true]{background:var(--sync);border-color:var(--sync);color:#fff}
+.modes button:focus-visible{outline:3px solid var(--play);outline-offset:2px}
+#say{min-height:3.2em;font-size:17px;margin:4px 0 0}
+figure{margin:18px 0 0}
+.map{overflow-x:auto}
+svg.m{display:block;width:100%;min-width:640px;height:auto}
+figcaption{color:var(--mute);font-size:14px;margin-top:8px}
+/* stany mapy */
+.flow{fill:none;stroke-width:3.5;stroke-linecap:round}
+.s{stroke:var(--sync);stroke-dasharray:9 8}
+.p{stroke:var(--play)}
+.dim{opacity:.18;transition:opacity .3s}
+.on{opacity:1}
+@media (prefers-reduced-motion:no-preference){.s.on{animation:run 1.1s linear infinite}}
+@keyframes run{to{stroke-dashoffset:-34}}
+#m[data-mode=dom] .awayonly{opacity:.18}
+#m[data-mode=poza] .homephone{opacity:.18}
+#m[data-mode=poza] .homesync-phone{opacity:.1}
+#m[data-mode=off] .s{stroke:var(--off);animation:none;opacity:.5}
+#m[data-mode=off] .srv{opacity:.35}
+#m .x,#m .copy{opacity:0;transition:opacity .3s}
+#m[data-mode=off] .x,#m[data-mode=off] .copy{opacity:1}
+#m[data-mode=dom] .tunnel,#m[data-mode=dom] .awayflow{opacity:.12}
+/* legenda pod mapą */
+.key{display:flex;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:14px;color:var(--mute)}
+.key span{display:flex;align-items:center;gap:8px}
+.key i{display:inline-block;width:34px;height:0;border-top:4px dashed var(--sync)}
+.key i.pl{border-top:4px solid var(--play)}
+/* sekcje */
+.alt{background:var(--card)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.col{background:var(--bg);border-radius:14px;padding:20px}
+.alt .col{background:var(--bg)}
+ul.t{list-style:none;margin:0;padding:0}
+ul.t li{padding:10px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:12px}
+ul.t li:first-child{border-top:0}
+.dot{width:12px;height:12px;border-radius:50%;margin-top:7px;background:var(--sync)}
+.dot.no{background:var(--off)}
+.dot.lock{background:var(--play)}
+small{color:var(--mute);font-size:14px;display:block}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px;counter-reset:k;padding:0;margin:0;list-style:none}
+.steps li{background:var(--bg);border-radius:14px;padding:18px 18px 18px 62px;position:relative;counter-increment:k}
+.steps li::before{content:counter(k);position:absolute;left:16px;top:16px;width:34px;height:34px;border-radius:50%;background:var(--sync);color:#fff;font-weight:800;display:grid;place-items:center}
+.code{font:800 26px Manrope,sans-serif;letter-spacing:.12em;color:var(--sync)}
+/* oś czasu konfliktu */
+.tl{display:grid;gap:10px;margin-top:10px}
+.row{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center}
+.bar{position:relative;height:44px;border-radius:10px;background:var(--card)}
+.ev{position:absolute;top:6px;height:32px;border-radius:8px;padding:0 10px;display:flex;align-items:center;font-size:14px;font-weight:700;white-space:nowrap;color:#fff}
+.ev.a{background:var(--off)}.ev.b{background:var(--sync)}.ev.w{background:var(--play)}
+.note{color:var(--mute);font-size:14px}
+footer{color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+
+<header class="band">
+<div class="wrap">
+<h1>Jak WatchMeVod synchronizuje komputer, telefon i telewizor</h1>
+<p class="lead">Jedno konto i jeden <b>domowy serwer</b> (mały program w Dockerze na NAS-ie) przechowują ustawienia i listę „Oglądaj dalej”. <b>Każde urządzenie ma u siebie pełną kopię</b>, a filmy płyną zawsze prosto z serwisu do urządzenia, nigdy przez serwer.</p>
+
+<div class="modes" role="group" aria-label="Sytuacja">
+<button id="b-dom" data-m="dom" aria-pressed="true">W domu</button>
+<button id="b-poza" data-m="poza" aria-pressed="false">Poza domem</button>
+<button id="b-off" data-m="off" aria-pressed="false">Serwer wyłączony</button>
+</div>
+<p id="say" aria-live="polite">Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę i od razu po każdej zmianie ustawień.</p>
+
+<figure>
+<div class="map">
+<svg id="m" class="m" data-mode="dom" viewBox="0 0 1000 600" role="img" aria-label="Komputer, telewizor i telefon w domu łączą się z domowym serwerem po adresie lokalnym; telefon poza domem łączy się przez domenę i tunel; filmy płyną z serwisów prosto do urządzeń.">
+<defs>
+<marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--sync)"/></marker>
+<marker id="ap" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--play)"/></marker>
+<linearGradient id="nas" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4a68"/><stop offset="1" stop-color="#1f2a40"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c837ab"/><stop offset="1" stop-color="#ff2a7a"/></linearGradient>
+</defs>
+
+<!-- strefy -->
+<rect x="16" y="128" width="600" height="456" rx="22" fill="var(--home)"/>
+<text x="596" y="160" text-anchor="end" font-size="17" font-weight="800" fill="var(--ink)">Dom (sieć Wi-Fi)</text>
+<rect x="640" y="128" width="344" height="456" rx="22" fill="var(--away)"/>
+<text x="664" y="160" font-size="17" font-weight="800" fill="var(--ink)">Poza domem (internet)</text>
+
+<!-- serwisy VOD -->
+<g>
+<rect x="250" y="14" width="500" height="74" rx="37" fill="url(#sky)"/>
+<text x="500" y="46" text-anchor="middle" font-size="18" font-weight="800" fill="#fff">Serwisy VOD</text>
+<text x="500" y="70" text-anchor="middle" font-size="13.5" font-weight="700" fill="#fff" opacity=".9">Netflix · Max · Disney+ · YouTube · …</text>
+</g>
+
+<!-- linie odtwarzania (zawsze działają) -->
+<path class="flow p" d="M252 56 C 60 56, 40 234, 64 234" marker-end="url(#ap)"/>
+<path class="flow p" d="M252 60 C 50 70, 34 374, 56 374" marker-end="url(#ap)"/>
+<path class="flow p homephone" d="M254 66 C 40 90, 26 505, 86 505" marker-end="url(#ap)"/>
+<path class="flow p awayonly" d="M700 88 C 760 200, 840 360, 852 450" marker-end="url(#ap)"/>
+<text x="262" y="114" font-size="13" font-weight="700" fill="var(--play)">film prosto z serwisu</text>
+
+<!-- urządzenia w domu -->
+<g transform="translate(70 196)">
+<rect x="0" y="0" width="120" height="76" rx="8" fill="var(--devfill)" stroke="var(--dev)" stroke-width="3"/>
+<rect x="10" y="10" width="100" height="56" rx="3" fill="#1c86ff" opacity=".18"/>
+<path d="M48 76h24l6 16H42z" fill="var(--dev)"/><rect x="30" y="92" width="60" height="5" rx="2" fill="var(--dev)"/>
+<text x="140" y="34" font-size="15" font-weight="800" fill="var(--ink)">Komputer</text>
+<text x="140" y="54" font-size="12.5" fill="var(--mute)">program na PC</text>
+<g class="copy"><rect x="140" y="64" width="102" height="22" rx="11" fill="var(--off)"/><text x="191" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">kopia lokalna</text></g>
+</g>
+
+<g transform="translate(62 334)">
+<rect x="0" y="0" width="136" height="80" rx="6" fill="var(--devfill)" stroke="var(--dev)" stroke-width="3"/>
+<rect x="8" y="8" width="120" height="64" rx="2" fill="#c837ab" opacity=".16"/>
+<rect x="44" y="82" width="48" height="6" rx="3" fill="var(--dev)"/>
+<text x="148" y="34" font-size="15" font-weight="800" fill="var(--ink)">Telewizor</text>
+<text x="148" y="54" font-size="12.5" fill="var(--mute)">Google TV</text>
+<g class="copy"><rect x="148" y="64" width="102" height="22" rx="11" fill="var(--off)"/><text x="199" y="79" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">kopia lokalna</text></g>
+</g>
+
+<g class="homephone" transform="translate(92 458)">
+<rect x="0" y="0" width="50" height="94" rx="10" fill="var(--devfill)" stroke="var(--dev)" stroke-width="3"/>
+<rect x="7" y="10" width="36" height="70" rx="3" fill="#1c86ff" opacity=".18"/><circle cx="25" cy="86" r="3" fill="var(--dev)"/>
+<text x="64" y="40" font-size="15" font-weight="800" fill="var(--ink)">Telefon</text>
+<text x="64" y="60" font-size="12.5" fill="var(--mute)">Android</text>
+<g class="copy"><rect x="64" y="68" width="102" height="22" rx="11" fill="var(--off)"/><text x="115" y="83" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">kopia lokalna</text></g>
+</g>
+
+<!-- serwer NAS -->
+<g class="srv" transform="translate(420 300)">
+<ellipse cx="78" cy="152" rx="82" ry="10" fill="#000" opacity=".12"/>
+<rect x="0" y="0" width="156" height="146" rx="12" fill="url(#nas)"/>
+<rect x="0" y="0" width="156" height="10" rx="5" fill="#fff" opacity=".18"/>
+<g fill="#0f1626"><rect x="16" y="22" width="124" height="22" rx="4"/><rect x="16" y="52" width="124" height="22" rx="4"/><rect x="16" y="82" width="124" height="22" rx="4"/></g>
+<g fill="#1c86ff"><circle cx="128" cy="33" r="4"/><circle cx="128" cy="63" r="4"/><circle cx="128" cy="93" r="4"/></g>
+<text x="78" y="128" text-anchor="middle" font-size="13" font-weight="800" fill="#fff">WatchMeVod Sync</text>
+</g>
+<text x="498" y="474" text-anchor="middle" font-size="15" font-weight="800" fill="var(--ink)">Domowy serwer (NAS, Docker)</text>
+<text x="498" y="494" text-anchor="middle" font-size="12.5" fill="var(--mute)">konto, ustawienia, „Oglądaj dalej”</text>
+<g class="x" stroke="#e5484d" stroke-width="8" stroke-linecap="round"><path d="M440 312l116 122M556 312L440 434"/></g>
+
+<!-- synchronizacja lokalna -->
+<path class="flow s on" d="M318 236 C 390 236, 440 260, 452 296" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<path class="flow s on" d="M318 372 L 414 372" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<path class="flow s on homesync-phone" d="M268 505 C 360 505, 396 440, 414 424" marker-end="url(#ar)" marker-start="url(#ar)"/>
+<text x="216" y="306" font-size="13" font-weight="700" fill="var(--sync)">adres lokalny</text>
+<text x="216" y="322" font-size="12.5" fill="var(--mute)">np. 192.168.1.20:47800</text>
+
+<!-- poza domem -->
+<g class="tunnel" transform="translate(690 214)">
+<path d="M30 60a28 28 0 0 1 10-54 38 38 0 0 1 70 6 26 26 0 0 1 14 48z" fill="var(--devfill)" stroke="var(--dev)" stroke-width="3"/>
+<text x="70" y="44" text-anchor="middle" font-size="13" font-weight="800" fill="var(--ink)">HTTPS</text>
+<text x="70" y="86" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">domena + tunel</text>
+<text x="70" y="104" text-anchor="middle" font-size="12.5" fill="var(--mute)">np. Cloudflare Tunnel</text>
+</g>
+<path class="flow s on tunnel" d="M688 254 C 630 262, 600 300, 584 330" marker-end="url(#ar)" marker-start="url(#ar)"/>
+
+<g class="awayonly" transform="translate(830 456)">
+<rect x="0" y="0" width="50" height="94" rx="10" fill="var(--devfill)" stroke="var(--dev)" stroke-width="3"/>
+<rect x="7" y="10" width="36" height="70" rx="3" fill="#1c86ff" opacity=".18"/><circle cx="25" cy="86" r="3" fill="var(--dev)"/>
+<text x="25" y="116" text-anchor="middle" font-size="14" font-weight="800" fill="var(--ink)">Telefon w drodze</text>
+<g class="copy"><rect x="-26" y="-34" width="102" height="22" rx="11" fill="var(--off)"/><text x="25" y="-19" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">kopia lokalna</text></g>
+</g>
+<path class="flow s on awayonly awayflow" d="M854 448 C 850 400, 800 360, 770 330" marker-end="url(#ar)" marker-start="url(#ar)"/>
+</svg>
+</div>
+<figcaption>Przerywana niebieska linia: wymiana ustawień i listy „Oglądaj dalej” z serwerem. Pełna różowa: film płynący z serwisu.</figcaption>
+<div class="key"><span><i></i>synchronizacja</span><span><i class="pl"></i>odtwarzanie</span></div>
+</figure>
+</div>
+</header>
+
+<section class="band alt">
+<div class="wrap">
+<h2>Na serwer trafiają tylko drobne dane, nigdy filmy</h2>
+<div class="grid">
+<div class="col">
+<h3>Co jest wspólne</h3>
+<ul class="t">
+<li><span class="dot"></span><div>Moje platformy, region i język ofert<small>zmiana na telewizorze pojawia się na telefonie i komputerze</small></div></li>
+<li><span class="dot"></span><div>Lista „Oglądaj dalej”<small>komputer zbiera ją z tego, co oglądasz, i z kont serwisów</small></div></li>
+<li><span class="dot"></span><div>Limit pozycji z jednego serwisu, ukryte pozycje<small>„Usuń z listy” znika na wszystkich urządzeniach</small></div></li>
+<li><span class="dot"></span><div>Blokada reklam, adresy Jellyfin i Plex<small>między komputerami</small></div></li>
+</ul>
+</div>
+<div class="col">
+<h3>Logowania do serwisów, zamknięte w sejfie</h3>
+<ul class="t">
+<li><span class="dot lock"></span><div>Szyfrowane na komputerze kluczem z hasła konta<small>serwer przechowuje tylko szyfrogram, którego nie umie odczytać</small></div></li>
+<li><span class="dot lock"></span><div>Trafiają tylko na komputer, który nie jest zalogowany<small>działająca sesja nigdy nie jest nadpisywana</small></div></li>
+<li><span class="dot lock"></span><div>Telefon i telewizor logują się osobno<small>otwierają filmy w aplikacjach serwisów, a nie w przeglądarce</small></div></li>
+</ul>
+</div>
+<div class="col">
+<h3>Czego serwer nie dostaje</h3>
+<ul class="t">
+<li><span class="dot no"></span><div>Obrazu i dźwięku<small>odtwarzanie zawsze idzie prosto z serwisu</small></div></li>
+<li><span class="dot no"></span><div>Haseł do Netflixa, Max i innych<small>tylko zaszyfrowana sesja, jak wyżej</small></div></li>
+<li><span class="dot no"></span><div>Hasła konta w czytelnej postaci<small>serwer zapisuje tylko jego skrót (scrypt)</small></div></li>
+</ul>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<h2>Telewizor łączy się kodem, bez wpisywania hasła pilotem</h2>
+<ol class="steps">
+<li><h3>Adres serwera</h3>Na telewizorze: Ustawienia → Serwer synchronizacji, wpisujesz adres i wybierasz „Połącz kodem”.</li>
+<li><h3>Kod i QR</h3>Telewizor pokazuje kod ważny 10 minut, np. <span class="code">BEV4-TH4K</span>, oraz kod QR.</li>
+<li><h3>Zatwierdzenie</h3>Na zalogowanym telefonie lub komputerze wpisujesz kod albo skanujesz QR, który otwiera panel serwera.</li>
+<li><h3>Gotowe</h3>Telewizor dostaje własny klucz dostępu i od razu pobiera ustawienia oraz listę „Oglądaj dalej”.</li>
+</ol>
+<p class="note" style="margin-top:12px">Komputer i telefon logują się nazwą konta i hasłem. Każde urządzenie można wylogować w panelu serwera.</p>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<div class="grid">
+<div>
+<h2>Gdy dwie zmiany zderzą się, wygrywa późniejsza</h2>
+<p>Każde ustawienie ma własny znacznik czasu. Jeśli telewizor i telefon zmienią to samo, zostaje nowsza wartość. Różne ustawienia zmienione naraz nie przeszkadzają sobie.</p>
+<div class="tl" aria-label="Przykład: telewizor ustawia limit 2 o 20:01, telefon ustawia limit 4 o 20:03, wszędzie zostaje 4">
+<div class="row"><b>Telewizor</b><div class="bar"><span class="ev a" style="left:8%">limit 2 · 20:01</span></div></div>
+<div class="row"><b>Telefon</b><div class="bar"><span class="ev b" style="left:42%">limit 4 · 20:03</span></div></div>
+<div class="row"><b>Wszędzie</b><div class="bar"><span class="ev w" style="left:62%">zostaje 4</span></div></div>
+</div>
+</div>
+<div>
+<h2>Bez serwera nic nie przestaje działać</h2>
+<p>Każde urządzenie trzyma pełną kopię u siebie. Gdy serwer jest wyłączony albo nie ma internetu, aplikacje pokazują zapisaną listę i działają normalnie, a zmiany wymieniają się po ponownym połączeniu.</p>
+<p>Nowe urządzenie z domyślnymi ustawieniami niczego nie nadpisze: przy pierwszym połączeniu przyjmuje to, co już jest na serwerze.</p>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="band"><div class="wrap">WatchMeVod 26.11.0 · serwer WatchMeVod Sync (Docker, port 47800) · adresy na mapie są przykładowe</div></footer>
+
+<script>
+{
+const say = {
+  dom: 'Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę i od razu po każdej zmianie ustawień.',
+  poza: 'Telefon poza domem najpierw próbuje adresu lokalnego (ok. 2 sekundy). Gdy ten nie odpowiada, łączy się przez domenę z szyfrowaniem HTTPS i tunel do tego samego serwera. Po powrocie do domu sam wraca na adres lokalny.',
+  off: 'Serwer wyłączony albo brak sieci: każde urządzenie działa na swojej kopii, a filmy grają normalnie, bo idą prosto z serwisów. Zmiany zrobione w tym czasie wymienią się po ponownym połączeniu.'
+};
+const m = document.getElementById('m');
+const out = document.getElementById('say');
+const btns = [...document.querySelectorAll('.modes button')];
+const set = (k) => {
+  m.dataset.mode = k;
+  out.textContent = say[k];
+  btns.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.m === k)));
+};
+btns.forEach((b) => b.addEventListener('click', () => set(b.dataset.m)));
+}
+</script>
+</body>
+</html>

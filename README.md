@@ -42,7 +42,8 @@ bez przeklikiwania kolejnych platform.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
   poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię
-  i działa bez serwera. Szczegóły: [server/README.md](server/README.md), [protokół 2](shared/sync-protocol-v2.md).
+  i działa bez serwera. Szczegóły: [server/README.md](server/README.md), [protokół 2](shared/sync-protocol-v2.md),
+  obrazkowa [mapa synchronizacji](docs/sync-map.html) (otwórz w przeglądarce).
 - **Synchronizacja PC ↔ Android TV / telefon bez serwera** w sieci domowej ([protokół 1](shared/sync-protocol.md)).
 - **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
   (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem

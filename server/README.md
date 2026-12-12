@@ -15,6 +15,7 @@ Każde urządzenie ma u siebie pełną kopię danych. Gdy serwer jest wyłączon
 - Dane: pliki JSON w `/data`, czyli `db.json` (konta, urządzenia) i `users/<id>.json` (rekordy).
 - Port: **47800/TCP**. Ten port nie koliduje z popularnymi aplikacjami ani z panelem TrueNAS (80/443). Nie jest to też zakres portów aplikacji z katalogu TrueNAS.
 - Protokół: [`shared/sync-protocol-v2.md`](../shared/sync-protocol-v2.md).
+- Mapa dla osób z zewnątrz: [`docs/sync-map.html`](../docs/sync-map.html) (rysunek z przełącznikiem: w domu, poza domem, serwer wyłączony).
 
 ## Konfiguracja (zmienne środowiskowe)
 
