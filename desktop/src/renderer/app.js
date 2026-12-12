@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// WatchMeVod – interfejs (bez frameworka, żeby łatwo było go czytać i rozwijać).
+'use strict';
+
+const $ = (s, root = document) => root.querySelector(s);
+const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+
+const state = {
+  services: [],
+  settings: null,
+  views: { activeId: null, open: [] },
+  screen: 'start',
+  lastResults: [],
+  lastQuery: '',
+};
+
+function h(tag, attrs = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k === 'style') for (const [prop, val] of Object.entries(v)) el.style.setProperty(prop, val);
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of children.flat()) if (c != null && c !== false) el.append(c.nodeType ? c : String(c));
+  return el;
+}
+
+let toastTimer;
+function toast(msg, ms = 3500) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), ms);
+}
+
+// 1 wynik, 2–4 wyniki, 5+ wyników (12–14 też „wyników”)
+function plural(n, one, few, many) {
+  const w = n === 1 ? one : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+  return `${n} ${w}`;
+}
+
+const svc = (id) => state.services.find((s) => s.id === id);
+const isMine = (id) => state.settings.myPlatforms.includes(id);
+
+// ---------- ekrany ----------
+
+function showScreen(name) {
+  state.screen = name;
+  for (const s of $$('.screen')) s.hidden = s.id !== `screen-${name}`;
+  for (const b of $$('.tab')) b.classList.toggle('active', b.dataset.screen === name);
+  if (name === 'settings') renderSettings();
+  if (document.body.classList.contains('tv')) setTimeout(() => window.SpatialNav.focusFirst(), 0);
+}
+
+function tile(s) {
+  const open = state.views.open.includes(s.id);
+  return h(
+    'button',
+    {
+      class: 'tile' + (open ? ' open' : ''),
+      style: { '--c': s.color },
+      'data-focus': true,
+      title: open ? `${s.name} (otwarty)` : s.name,
+      onclick: () => openService(s.id),
+    },
+    h('span', { class: 'tile-name' }, s.name),
+    s.drm ? null : h('span', { class: 'tile-badge' }, 'bez DRM'),
+    open ? h('span', { class: 'tile-dot' }) : null,
+  );
+}
+
+function renderStart() {
+  const mine = state.services.filter((s) => isMine(s.id));
+  const others = state.services.filter((s) => !isMine(s.id));
+  $('#tiles-mine').replaceChildren(
+    ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, 'Nie wybrano jeszcze platform – zrób to w Ustawieniach, wtedy trafią tutaj.')]),
+  );
+  $('#tiles-others').replaceChildren(...others.map(tile));
+  $('#others-h').hidden = !others.length;
+
+  const notice = [];
+  if (!state.settings.tmdbKey) {
+    notice.push(
+      h('div', { class: 'notice' },
+        'Wyszukiwarka „gdzie obejrzę” potrzebuje darmowego klucza TMDB. ',
+        h('button', { class: 'link', onclick: () => showScreen('settings') }, 'Dodaj klucz w Ustawieniach'),
+      ),
+    );
+  }
+  if (state.widevine?.status === 'error') {
+    notice.push(h('div', { class: 'notice warn' }, `Widevine (DRM) niedostępny: ${state.widevine.message}. Netflix, Disney+ i inne nie odtworzą filmów.`));
+  }
+  $('#notice').replaceChildren(...notice);
+}
+
+async function openService(id, query) {
+  const res = await wmv.svc.open(id, query);
+  if (res.copied) toast(`${svc(id).name}: tytuł „${query}” skopiowany – wklej go w wyszukiwarkę serwisu (Ctrl+V).`, 6000);
+}
+
+// ---------- wyszukiwarka ----------
+
+const KIND_LABEL = { flatrate: 'Abonament', free: 'Za darmo', ads: 'Z reklamami', rent: 'Wypożyczenie', buy: 'Kupno' };
+
+function providerChip(p, item, kind) {
+  const s = p.serviceId && svc(p.serviceId);
+  if (!s) return h('span', { class: 'chip other', title: `${p.name} (${KIND_LABEL[kind]})` }, p.name);
+  return h(
+    'button',
+    {
+      class: 'chip' + (isMine(s.id) ? ' mine' : ''),
+      style: { '--c': s.color },
+      title: `Otwórz ${s.name} i wyszukaj „${item.title}”`,
+      onclick: () => openService(s.id, item.title),
+    },
+    s.name,
+  );
+}
+
+function resultCard(item) {
+  const groups = Object.keys(KIND_LABEL)
+    .filter((k) => item.providers[k].length)
+    .map((k) => h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, KIND_LABEL[k]), ...item.providers[k].map((p) => providerChip(p, item, k))));
+  return h(
+    'article',
+    { class: 'result' },
+    item.poster ? h('img', { class: 'poster', src: item.poster, alt: '', loading: 'lazy' }) : h('div', { class: 'poster none' }, '🎬'),
+    h(
+      'div',
+      { class: 'rbody' },
+      h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null),
+      h('div', { class: 'meta' }, item.type === 'tv' ? 'Serial' : 'Film', item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
+      groups.length ? groups : h('div', { class: 'muted' }, 'Brak w serwisach VOD w wybranym regionie.'),
+      h('p', { class: 'overview' }, item.overview || ''),
+    ),
+  );
+}
+
+function availableOnMine(item) {
+  return ['flatrate', 'free', 'ads'].some((k) => item.providers[k].some((p) => p.serviceId && isMine(p.serviceId)));
+}
+
+function renderResults() {
+  const onlyMine = $('#only-mine').checked;
+  let items = state.lastResults;
+  if (onlyMine) items = items.filter(availableOnMine);
+  $('#results').replaceChildren(...items.map(resultCard));
+  if (state.lastQuery) {
+    const hidden = state.lastResults.length - items.length;
+    $('#search-status').textContent =
+      `„${state.lastQuery}”: ${plural(items.length, 'wynik', 'wyniki', 'wyników')}` +
+      (hidden ? ` (ukryte: ${hidden} – nie ma ich w abonamencie na Twoich platformach)` : '');
+  }
+}
+
+async function runSearch(q) {
+  q = q.trim();
+  if (!q) return;
+  showScreen('search');
+  state.lastQuery = q;
+  $('#search-status').textContent = `Szukam „${q}”…`;
+  $('#results').replaceChildren();
+  const res = await wmv.search(q);
+  if (res.error) {
+    state.lastResults = [];
+    $('#search-status').textContent = res.error;
+    if (res.code === 'NO_KEY' || res.code === 'BAD_KEY') toast(res.error);
+    return;
+  }
+  state.lastResults = res.items;
+  renderResults();
+}
+
+// ---------- ustawienia ----------
+
+async function saveSettings(patch) {
+  state.settings = await wmv.settings.update(patch);
+  renderStart();
+}
+
+function renderSettings() {
+  const s = state.settings;
+  $('#tmdb-key').value = s.tmdbKey;
+  $('#region').value = s.region;
+  $('#language').value = s.language;
+  $('#platform-checks').replaceChildren(
+    ...state.services.map((x) =>
+      h('label', { class: 'check', style: { '--c': x.color } },
+        h('input', {
+          type: 'checkbox',
+          checked: isMine(x.id),
+          onchange: (e) => {
+            const set = new Set(state.settings.myPlatforms);
+            e.target.checked ? set.add(x.id) : set.delete(x.id);
+            // kolejność jak w services.json
+            saveSettings({ myPlatforms: state.services.map((y) => y.id).filter((id) => set.has(id)) });
+          },
+        }),
+        x.name),
+    ),
+  );
+  $('#svc-data').replaceChildren(
+    ...state.services.map((x) =>
+      h('div', { class: 'check' }, x.name,
+        h('button', {
+          class: 'ghost small',
+          onclick: async () => {
+            await wmv.svc.clear(x.id);
+            toast(`${x.name}: dane wyczyszczone.`);
+          },
+        }, 'Wyczyść')),
+    ),
+  );
+  $('#sync-share-key').checked = s.sync.shareTmdbKey;
+  $('#sync-on').checked = s.sync.enabled;
+  renderSync();
+  wmv.info().then((i) => {
+    const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
+    $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · licencja GPL-3.0`;
+  });
+}
+
+async function renderSync(status) {
+  status = status || (await wmv.sync.status());
+  const box = $('#sync-info');
+  if (!status.running) {
+    box.replaceChildren(h('p', { class: 'muted' }, 'Wyłączona.'));
+    return;
+  }
+  const addr = status.addresses.map((a) => `${a}:${status.port}`).join(', ') || `port ${status.port}`;
+  box.replaceChildren(
+    h('p', {}, 'Adres komputera: ', h('b', {}, addr)),
+    status.pairingCode
+      ? h('p', {}, 'Kod parowania: ', h('b', { class: 'code' }, status.pairingCode), h('span', { class: 'muted' }, ' (ważny 10 min)'))
+      : h('p', { class: 'muted' }, 'Brak aktywnego kodu.'),
+    h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.pair()) }, 'Nowy kod parowania'),
+    h('h4', {}, 'Sparowane urządzenia'),
+    status.devices.length
+      ? h('ul', {}, ...status.devices.map((d) =>
+          h('li', {}, `${d.name} – ${new Date(d.pairedAt).toLocaleString('pl-PL')} `,
+            h('button', { class: 'ghost small', onclick: async () => renderSync(await wmv.sync.remove(d.id)) }, 'Usuń'))))
+      : h('p', { class: 'muted' }, 'Brak.'),
+  );
+}
+
+// ---------- pasek serwisu ----------
+
+function renderViews(v) {
+  state.views = v;
+  const active = v.activeId && svc(v.activeId);
+  const tv = document.body.classList.contains('tv');
+  $('#svcbar').hidden = !active || tv;
+  document.body.classList.toggle('svc-open', !!active);
+  if (active) {
+    $('#svc-name').textContent = active.name;
+    $('#svc-name').style.setProperty('--c', active.color);
+    $('#svc-title').textContent = v.loading ? 'Wczytywanie…' : v.title || '';
+    $('[data-nav-act=back]').disabled = !v.canGoBack;
+    $('[data-nav-act=forward]').disabled = !v.canGoForward;
+    $('#svc-tabs').replaceChildren(
+      ...v.open.filter((id) => id !== v.activeId).map((id) =>
+        h('button', { class: 'svcbtn mini', style: { '--c': svc(id).color }, title: `Przełącz na ${svc(id).name}`, onclick: () => wmv.svc.show(id) }, svc(id).name)),
+    );
+  }
+  if (state.screen === 'start') renderStart();
+}
+
+function applyMode(mode) {
+  document.body.classList.toggle('tv', mode === 'tv');
+  $('#mode-toggle').textContent = mode === 'tv' ? '🖥 Tryb desktop' : '📺 Tryb TV';
+  renderViews(state.views);
+  if (mode === 'tv') setTimeout(() => window.SpatialNav.focusFirst(), 50);
+}
+
+// ---------- start ----------
+
+async function init() {
+  [state.services, state.settings] = await Promise.all([wmv.services(), wmv.settings.get()]);
+  state.widevine = (await wmv.info()).widevine;
+
+  for (const b of $$('.tab')) b.addEventListener('click', () => showScreen(b.dataset.screen));
+  $('#quick-search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runSearch($('#q').value);
+  });
+  $('#only-mine').addEventListener('change', renderResults);
+  $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
+
+  $('#tmdb-show').addEventListener('click', () => {
+    const i = $('#tmdb-key');
+    i.type = i.type === 'password' ? 'text' : 'password';
+  });
+  $('#tmdb-save').addEventListener('click', async () => {
+    await saveSettings({ tmdbKey: $('#tmdb-key').value.trim() });
+    toast('Klucz TMDB zapisany.');
+  });
+  $('#region').addEventListener('change', (e) => saveSettings({ region: e.target.value }));
+  $('#language').addEventListener('change', (e) => saveSettings({ language: e.target.value }));
+  $('#sync-on').addEventListener('change', async (e) => {
+    const r = await wmv.sync.set(e.target.checked);
+    if (r.error) {
+      toast(`Nie udało się uruchomić synchronizacji: ${r.error}`);
+      e.target.checked = false;
+    }
+    renderSync(r.status);
+  });
+  $('#sync-share-key').addEventListener('change', (e) => saveSettings({ sync: { shareTmdbKey: e.target.checked } }));
+
+  $('#svc-home').addEventListener('click', () => wmv.svc.hide());
+  $('#svc-close').addEventListener('click', () => wmv.svc.close());
+  for (const b of $$('[data-nav-act]')) b.addEventListener('click', () => wmv.svc.nav(b.dataset.navAct));
+
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-ext]');
+    if (a) {
+      e.preventDefault();
+      wmv.openExternal(a.href);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    const typing = e.target.tagName === 'INPUT' && e.target.type !== 'checkbox';
+    if (e.key === 'Escape' || (e.key === 'Backspace' && !typing) || e.key === 'BrowserBack') {
+      if (typing && e.key === 'Escape') e.target.blur();
+      else if (state.screen !== 'start') showScreen('start');
+    }
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      $('#q').focus();
+    }
+  });
+
+  wmv.on.views(renderViews);
+  wmv.on.settings((s) => {
+    state.settings = s;
+    renderStart();
+    if (state.screen === 'settings') renderSettings();
+  });
+  wmv.on.widevine((w) => {
+    state.widevine = w;
+    renderStart();
+  });
+  wmv.on.sync((m) => {
+    if (m.paired) toast(`Sparowano: ${m.paired}`);
+    if (state.screen === 'settings') renderSync(m.status);
+  });
+
+  applyMode(state.settings.uiMode);
+  showScreen('start');
+  wmv.svc.state();
+}
+
+init();

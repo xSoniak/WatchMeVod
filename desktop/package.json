@@ -1,0 +1,45 @@
+{
+  "name": "watchmevod",
+  "productName": "WatchMeVod",
+  "version": "0.1.0",
+  "description": "Wszystkie serwisy VOD w jednym oknie i wyszukiwarka „gdzie obejrzę ten film”.",
+  "license": "GPL-3.0-or-later",
+  "author": "WatchMeVod contributors",
+  "homepage": "https://github.com/watchmevod/watchmevod",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "electron-builder --linux AppImage"
+  },
+  "devDependencies": {
+    "electron": "https://github.com/castlabs/electron-releases#v45.5.0+wvcus",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "io.github.watchmevod",
+    "productName": "WatchMeVod",
+    "electronVersion": "45.5.0",
+    "electronDist": "node_modules/electron/dist",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../shared",
+        "to": "shared"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "AudioVideo",
+      "icon": "build/icon.png",
+      "artifactName": "WatchMeVod-${version}-x86_64.AppImage",
+      "syncDesktopName": true
+    }
+  },
+  "desktopName": "watchmevod.desktop"
+}

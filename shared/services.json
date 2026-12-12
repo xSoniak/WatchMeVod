@@ -1,0 +1,136 @@
+{
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. searchUrl: {q} = tytuł zakodowany w URL; null = otwórz stronę główną i skopiuj tytuł do schowka. tmdbMatch: wyrażenia regularne (bez rozróżniania wielkości liter) dopasowujące nazwy dostawców z TMDB. verified: czy adres wyszukiwania był sprawdzony ręcznie.",
+  "version": 1,
+  "services": [
+    {
+      "id": "netflix",
+      "name": "Netflix",
+      "color": "#E50914",
+      "drm": true,
+      "home": "https://www.netflix.com/browse",
+      "searchUrl": "https://www.netflix.com/search?q={q}",
+      "tmdbMatch": ["^netflix"],
+      "verified": false
+    },
+    {
+      "id": "max",
+      "name": "HBO Max",
+      "color": "#002BE7",
+      "drm": true,
+      "home": "https://play.hbomax.com/",
+      "searchUrl": "https://play.hbomax.com/search?q={q}",
+      "tmdbMatch": ["^(hbo )?max\\b", "^hbo max"],
+      "verified": false
+    },
+    {
+      "id": "disney",
+      "name": "Disney+",
+      "color": "#113CCF",
+      "drm": true,
+      "home": "https://www.disneyplus.com/",
+      "searchUrl": "https://www.disneyplus.com/search?q={q}",
+      "tmdbMatch": ["^disney ?(\\+|plus)"],
+      "verified": false
+    },
+    {
+      "id": "prime",
+      "name": "Prime Video",
+      "color": "#00A8E1",
+      "drm": true,
+      "home": "https://www.primevideo.com/",
+      "searchUrl": "https://www.primevideo.com/search?phrase={q}",
+      "tmdbMatch": ["^amazon prime video", "^prime video"],
+      "verified": false
+    },
+    {
+      "id": "appletv",
+      "name": "Apple TV+",
+      "color": "#1D1D1F",
+      "drm": true,
+      "home": "https://tv.apple.com/pl",
+      "searchUrl": "https://tv.apple.com/pl/search?term={q}",
+      "tmdbMatch": ["^apple tv ?(\\+|plus)$", "^apple tv$"],
+      "verified": false
+    },
+    {
+      "id": "skyshowtime",
+      "name": "SkyShowtime",
+      "color": "#5A2D82",
+      "drm": true,
+      "home": "https://www.skyshowtime.com/pl",
+      "searchUrl": null,
+      "tmdbMatch": ["^skyshowtime"],
+      "verified": false
+    },
+    {
+      "id": "player",
+      "name": "Player",
+      "color": "#E4002B",
+      "drm": true,
+      "home": "https://player.pl/",
+      "searchUrl": null,
+      "tmdbMatch": ["^player$", "^player\\.pl"],
+      "verified": false
+    },
+    {
+      "id": "polsatboxgo",
+      "name": "Polsat Box Go",
+      "color": "#0B3D91",
+      "drm": true,
+      "home": "https://polsatboxgo.pl/",
+      "searchUrl": null,
+      "tmdbMatch": ["^polsat box go"],
+      "verified": false
+    },
+    {
+      "id": "tvpvod",
+      "name": "TVP VOD",
+      "color": "#1E4B9B",
+      "drm": true,
+      "home": "https://vod.tvp.pl/",
+      "searchUrl": null,
+      "tmdbMatch": ["^tvp ?vod", "^tvp$"],
+      "verified": false
+    },
+    {
+      "id": "canalplus",
+      "name": "Canal+",
+      "color": "#111111",
+      "drm": true,
+      "home": "https://www.canalplus.com/pl/",
+      "searchUrl": null,
+      "tmdbMatch": ["^canal ?\\+", "^canal plus"],
+      "verified": false
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "color": "#FF0000",
+      "drm": false,
+      "home": "https://www.youtube.com/",
+      "searchUrl": "https://www.youtube.com/results?search_query={q}",
+      "tmdbMatch": ["^youtube$", "^youtube premium"],
+      "verified": true
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "color": "#9146FF",
+      "drm": false,
+      "home": "https://www.twitch.tv/",
+      "searchUrl": "https://www.twitch.tv/search?term={q}",
+      "tmdbMatch": [],
+      "verified": true
+    },
+    {
+      "id": "cda",
+      "name": "CDA",
+      "color": "#E25F1E",
+      "drm": false,
+      "home": "https://www.cda.pl/",
+      "searchUrl": "https://www.cda.pl/video/show/{q}",
+      "tmdbMatch": ["^cda"],
+      "verified": false
+    }
+  ]
+}

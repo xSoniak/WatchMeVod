@@ -1,0 +1,113 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Nawigacja strzałkami / padem między elementami (tryb TV).
+'use strict';
+
+(function () {
+  const SELECTOR = 'button:not([disabled]), a[href], input:not([type=hidden]), select, [data-focus]';
+
+  function visible(el) {
+    if (el.closest('[hidden]')) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  }
+
+  function candidates() {
+    return [...document.querySelectorAll(SELECTOR)].filter(visible);
+  }
+
+  function center(r) {
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }
+
+  function move(dir) {
+    const all = candidates();
+    const cur = document.activeElement && all.includes(document.activeElement) ? document.activeElement : null;
+    if (!cur) {
+      (document.querySelector('.screen:not([hidden]) [data-focus], .screen:not([hidden]) button') || all[0])?.focus();
+      return;
+    }
+    const a = cur.getBoundingClientRect();
+    const ca = center(a);
+    let best = null;
+    let bestScore = Infinity;
+    for (const el of all) {
+      if (el === cur) continue;
+      const b = el.getBoundingClientRect();
+      const cb = center(b);
+      const dx = cb.x - ca.x;
+      const dy = cb.y - ca.y;
+      let primary;
+      let ortho;
+      if (dir === 'left') { primary = a.left - b.right; ortho = Math.abs(dy); if (dx >= 0) continue; }
+      if (dir === 'right') { primary = b.left - a.right; ortho = Math.abs(dy); if (dx <= 0) continue; }
+      if (dir === 'up') { primary = a.top - b.bottom; ortho = Math.abs(dx); if (dy >= 0) continue; }
+      if (dir === 'down') { primary = b.top - a.bottom; ortho = Math.abs(dx); if (dy <= 0) continue; }
+      const score = Math.max(primary, 0) + ortho * 2;
+      if (score < bestScore) { bestScore = score; best = el; }
+    }
+    if (best) {
+      best.focus();
+      best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  }
+
+  const KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+
+  function onKey(e) {
+    if (!document.body.classList.contains('tv')) return;
+    const dir = KEYS[e.key];
+    if (!dir) return;
+    const t = e.target;
+    // W polu tekstowym strzałki w lewo/prawo przesuwają kursor, dopóki nie dojdą do krawędzi.
+    if (t && t.tagName === 'INPUT' && (dir === 'left' || dir === 'right') && t.type !== 'checkbox') {
+      const atStart = t.selectionStart === 0 && t.selectionEnd === 0;
+      const atEnd = t.selectionStart === t.value.length;
+      if ((dir === 'left' && !atStart) || (dir === 'right' && !atEnd)) return;
+    }
+    if (t && t.tagName === 'SELECT' && (dir === 'up' || dir === 'down')) return;
+    e.preventDefault();
+    move(dir);
+  }
+  document.addEventListener('keydown', onKey);
+
+  // Pad (Gamepad API): krzyżak/gałka = strzałki, A = Enter, B = Wstecz.
+  const pressed = new Map();
+  let lastAxis = 0;
+  function key(k) {
+    const el = document.activeElement || document.body;
+    el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+    if (k === 'Enter' && el !== document.body) el.click();
+  }
+  function poll() {
+    for (const gp of navigator.getGamepads?.() || []) {
+      if (!gp) continue;
+      const map = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape' };
+      for (const [i, k] of Object.entries(map)) {
+        const down = !!gp.buttons[i]?.pressed;
+        const id = gp.index + ':' + i;
+        if (down && !pressed.get(id)) {
+          if (k === 'Enter') key('Enter');
+          else if (k.startsWith('Arrow')) move(KEYS[k]);
+          else key(k);
+        }
+        pressed.set(id, down);
+      }
+      const [x, y] = gp.axes;
+      const now = performance.now();
+      if (now - lastAxis > 220) {
+        if (Math.abs(x) > 0.6) { move(x > 0 ? 'right' : 'left'); lastAxis = now; }
+        else if (Math.abs(y) > 0.6) { move(y > 0 ? 'down' : 'up'); lastAxis = now; }
+      }
+    }
+    requestAnimationFrame(poll);
+  }
+  window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
+
+  function focusFirst() {
+    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result button, .screen:not([hidden]) input');
+    if (el) el.focus();
+    else move('down');
+  }
+
+  window.SpatialNav = { move, focusFirst };
+})();

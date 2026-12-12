@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data: https://image.tmdb.org; style-src 'self'; script-src 'self'">
+  <title>WatchMeVod</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Pasek otwartego serwisu (tryb desktop). Pod nim main ustawia widok serwisu. -->
+  <div id="svcbar" hidden>
+    <button id="svc-home" class="svcbtn strong" title="Wróć do WatchMeVod (F10 / Ctrl+Backspace / 2× Esc)">◂ WatchMeVod</button>
+    <button class="svcbtn" data-nav-act="back" title="Wstecz">‹</button>
+    <button class="svcbtn" data-nav-act="forward" title="Dalej">›</button>
+    <button class="svcbtn" data-nav-act="reload" title="Odśwież">⟳</button>
+    <button class="svcbtn" data-nav-act="home" title="Strona główna serwisu">⌂</button>
+    <span id="svc-name"></span>
+    <span id="svc-title"></span>
+    <div id="svc-tabs"></div>
+    <button id="svc-close" class="svcbtn" title="Zamknij serwis">✕</button>
+  </div>
+
+  <header id="topbar">
+    <div class="brand"><span class="logo">▶</span> WatchMeVod</div>
+    <nav>
+      <button class="tab" data-screen="start">Start</button>
+      <button class="tab" data-screen="search">Szukaj</button>
+      <button class="tab" data-screen="settings">Ustawienia</button>
+    </nav>
+    <form id="quick-search" autocomplete="off">
+      <input id="q" type="search" placeholder="Gdzie obejrzę… (tytuł filmu lub serialu)">
+    </form>
+    <button id="mode-toggle" class="ghost" title="Przełącz tryb TV / desktop">📺 Tryb TV</button>
+  </header>
+
+  <main>
+    <section id="screen-start" class="screen">
+      <div id="notice"></div>
+      <h2>Moje platformy</h2>
+      <div id="tiles-mine" class="tiles"></div>
+      <h2 id="others-h">Pozostałe</h2>
+      <div id="tiles-others" class="tiles dim"></div>
+    </section>
+
+    <section id="screen-search" class="screen" hidden>
+      <div class="search-head">
+        <label class="switch"><input type="checkbox" id="only-mine"> Tylko moje platformy</label>
+        <span id="search-status"></span>
+      </div>
+      <div id="results"></div>
+      <p class="attrib">
+        Dane o filmach: <a href="https://www.themoviedb.org/" data-ext>TMDB</a>. Dostępność na platformach:
+        <a href="https://www.justwatch.com/" data-ext>JustWatch</a> (przez TMDB).
+        Ten produkt korzysta z API TMDB, ale nie jest przez TMDB wspierany ani certyfikowany.
+      </p>
+    </section>
+
+    <section id="screen-settings" class="screen" hidden>
+      <div class="card">
+        <h3>Klucz TMDB</h3>
+        <p class="muted">Potrzebny do wyszukiwarki „gdzie obejrzę”. Darmowy: załóż konto na
+          <a href="https://www.themoviedb.org/settings/api" data-ext>themoviedb.org/settings/api</a>
+          i wklej „Klucz API” albo „Token dostępu do API”.</p>
+        <div class="row">
+          <input id="tmdb-key" type="password" placeholder="klucz v3 albo token v4 (eyJ…)" spellcheck="false">
+          <button id="tmdb-show" class="ghost">Pokaż</button>
+          <button id="tmdb-save">Zapisz</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Moje platformy</h3>
+        <p class="muted">Zaznacz serwisy, które masz. Trafiają na górę ekranu Start i do filtra wyszukiwarki.</p>
+        <div id="platform-checks" class="checks"></div>
+      </div>
+
+      <div class="card">
+        <h3>Region i język</h3>
+        <div class="row">
+          <label>Region dostępności
+            <select id="region">
+              <option value="PL">Polska</option><option value="DE">Niemcy</option>
+              <option value="GB">Wielka Brytania</option><option value="US">USA</option>
+            </select>
+          </label>
+          <label>Język opisów
+            <select id="language">
+              <option value="pl-PL">polski</option><option value="en-US">angielski</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Synchronizacja z Android TV</h3>
+        <p class="muted">Komputer udostępnia ustawienia w sieci domowej. Na telewizorze wpisz adres i kod parowania.</p>
+        <div class="row">
+          <label class="switch"><input type="checkbox" id="sync-on"> Włącz synchronizację w sieci lokalnej</label>
+          <label class="switch"><input type="checkbox" id="sync-share-key"> Wyślij też klucz TMDB</label>
+        </div>
+        <div id="sync-info"></div>
+      </div>
+
+      <div class="card">
+        <h3>Dane logowania serwisów</h3>
+        <p class="muted">Każdy serwis ma osobną sesję. „Wyczyść” wylogowuje i usuwa jego ciasteczka.</p>
+        <div id="svc-data" class="checks"></div>
+      </div>
+
+      <div class="card">
+        <h3>O programie</h3>
+        <p id="about" class="muted"></p>
+        <p class="muted">Skróty: <b>F10</b>, <b>Ctrl+Backspace</b> albo <b>2× Esc</b> – powrót z serwisu.
+          W trybie TV: strzałki / pad – ruch, <b>Enter</b> / A – wybór, <b>Esc</b> / B – wstecz.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" hidden></div>
+  <script src="spatial-nav.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

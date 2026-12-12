@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// WatchMeVod – proces główny.
+'use strict';
+
+const path = require('node:path');
+const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu } = require('electron');
+const { loadServices, publicService, buildSearchUrl } = require('./services');
+const { Settings } = require('./settings');
+const { Tmdb } = require('./tmdb');
+const { ServiceViews } = require('./views');
+const { SyncServer } = require('./sync-server');
+
+app.setName('WatchMeVod');
+// Wayland/X11 wybierane automatycznie; skróty multimedialne działają też w tle.
+app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+
+if (!app.requestSingleInstanceLock()) app.quit();
+
+let win;
+let views;
+let settings;
+let sync;
+let services;
+let tmdb;
+let widevine = { status: 'pending' };
+
+function send(channel, payload) {
+  if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
+}
+
+function serviceById(id) {
+  const s = services.find((x) => x.id === id);
+  if (!s) throw new Error(`Nieznany serwis: ${id}`);
+  return s;
+}
+
+function applyMode(mode) {
+  if (!win) return;
+  win.setFullScreen(mode === 'tv');
+  win.setMenuBarVisibility(false);
+  views?.layout();
+}
+
+async function initWidevine() {
+  // castLabs Electron pobiera moduł Widevine przy pierwszym uruchomieniu (Component Updater).
+  try {
+    if (!components) throw new Error('To nie jest build castLabs – brak Widevine.');
+    await components.whenReady();
+    const st = components.status();
+    widevine = { status: 'ready', components: st };
+  } catch (e) {
+    widevine = { status: 'error', message: e.message || String(e) };
+  }
+  send('widevine', widevine);
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1400,
+    height: 860,
+    minWidth: 900,
+    minHeight: 560,
+    backgroundColor: '#0d0f14',
+    title: 'WatchMeVod',
+    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
+    autoHideMenuBar: true,
+    webPreferences: {
+      preload: path.join(__dirname, '..', 'preload', 'preload.js'),
+      contextIsolation: true,
+      sandbox: true,
+      nodeIntegration: false,
+    },
+  });
+  Menu.setApplicationMenu(null);
+  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:/i.test(url)) shell.openExternal(url);
+    return { action: 'deny' };
+  });
+  views = new ServiceViews({
+    win,
+    getMode: () => settings.get().uiMode,
+    onState: (st) => send('views', st),
+  });
+  win.once('ready-to-show', () => applyMode(settings.get().uiMode));
+  win.on('leave-full-screen', () => {
+    // F11/Esc w trybie TV kończy pełny ekran – traktujemy to jako przejście do trybu desktop.
+    if (settings.get().uiMode === 'tv' && !views.views.get(views.activeId)?.htmlFullscreen) {
+      settings.update({ uiMode: 'desktop' });
+    }
+  });
+}
+
+function registerIpc() {
+  ipcMain.handle('app:info', () => ({
+    version: app.getVersion(),
+    electron: process.versions.electron,
+    chrome: process.versions.chrome,
+    widevine,
+  }));
+  ipcMain.handle('services:list', () => services.map(publicService));
+  ipcMain.handle('settings:get', () => settings.get());
+  ipcMain.handle('settings:update', (_e, patch) => {
+    const allowed = ['tmdbKey', 'myPlatforms', 'region', 'language', 'uiMode'];
+    const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
+    if (patch?.sync && typeof patch.sync.shareTmdbKey === 'boolean') clean.sync = { shareTmdbKey: patch.sync.shareTmdbKey };
+    const out = settings.update(clean);
+    if ('uiMode' in clean) applyMode(clean.uiMode);
+    return out;
+  });
+
+  ipcMain.handle('tmdb:search', (_e, q) => tmdb.search(q).then(
+    (items) => ({ items }),
+    (err) => ({ error: err.message, code: err.code || 'ERR' }),
+  ));
+
+  ipcMain.handle('svc:open', (_e, { id, query }) => {
+    const s = serviceById(id);
+    let url = null;
+    let copied = false;
+    if (query) {
+      url = buildSearchUrl(s, query);
+      if (!url) {
+        clipboard.writeText(query);
+        copied = true;
+      }
+    }
+    views.open(s, url);
+    return { copied };
+  });
+  ipcMain.handle('svc:show', (_e, id) => views.show(id));
+  ipcMain.handle('svc:hide', () => views.hide());
+  ipcMain.handle('svc:close', (_e, id) => views.close(id));
+  ipcMain.handle('svc:nav', (_e, action) => views.nav(action));
+  ipcMain.handle('svc:clear', (_e, id) => views.clearData(id));
+  ipcMain.handle('svc:state', () => views.emitState());
+
+  ipcMain.handle('sync:status', () => sync.status());
+  ipcMain.handle('sync:set', async (_e, enabled) => {
+    settings.update({ sync: { enabled: !!enabled } });
+    try {
+      if (enabled) {
+        await sync.start();
+        sync.newPairingCode();
+      } else await sync.stop();
+      return { status: sync.status() };
+    } catch (e) {
+      settings.update({ sync: { enabled: false } });
+      return { status: sync.status(), error: e.message };
+    }
+  });
+  ipcMain.handle('sync:pair', () => sync.newPairingCode());
+  ipcMain.handle('sync:remove', (_e, id) => {
+    sync.removeDevice(id);
+    return sync.status();
+  });
+  ipcMain.handle('open:external', (_e, url) => {
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+  });
+}
+
+app.on('second-instance', () => {
+  if (win) {
+    if (win.isMinimized()) win.restore();
+    win.focus();
+  }
+});
+
+app.whenReady().then(async () => {
+  services = loadServices();
+  settings = new Settings(app.getPath('userData'));
+  tmdb = new Tmdb({ getSettings: () => settings.get(), services });
+  sync = new SyncServer({
+    settings,
+    appVersion: app.getVersion(),
+    onPaired: (d) => send('sync', { paired: d.name, status: sync.status() }),
+  });
+  settings.onChange((s) => send('settings', s));
+  registerIpc();
+  createWindow();
+  initWidevine();
+  if (settings.get().sync.enabled) sync.start().catch(() => settings.update({ sync: { enabled: false } }));
+});
+
+app.on('window-all-closed', () => app.quit());

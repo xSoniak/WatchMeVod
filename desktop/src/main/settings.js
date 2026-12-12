@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Ustawienia w pliku JSON w katalogu danych aplikacji.
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const DEFAULTS = Object.freeze({
+  region: 'PL',
+  language: 'pl-PL',
+  tmdbKey: '',
+  myPlatforms: [],
+  uiMode: 'desktop', // 'desktop' | 'tv'
+  updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
+  sync: { enabled: false, port: 47800, shareTmdbKey: false, devices: [] },
+});
+
+// Pola, które przechodzą przez synchronizację PC <-> TV.
+const SYNCED = ['myPlatforms', 'region', 'language'];
+
+class Settings {
+  constructor(dir) {
+    this.file = path.join(dir, 'settings.json');
+    this.data = structuredClone(DEFAULTS);
+    try {
+      const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      this.data = { ...this.data, ...saved, sync: { ...this.data.sync, ...(saved.sync || {}) } };
+    } catch {
+      /* pierwsze uruchomienie */
+    }
+    this.listeners = new Set();
+  }
+
+  get() {
+    return structuredClone(this.data);
+  }
+
+  update(patch, { fromSync = false } = {}) {
+    const touchesSynced = SYNCED.some((k) => k in patch);
+    const prevSync = this.data.sync;
+    this.data = { ...this.data, ...patch };
+    if (patch.sync) this.data.sync = { ...prevSync, ...patch.sync };
+    if (touchesSynced && !fromSync) this.data.updatedAt = Date.now();
+    this.save();
+    for (const fn of this.listeners) fn(this.get());
+    return this.get();
+  }
+
+  onChange(fn) {
+    this.listeners.add(fn);
+  }
+
+  save() {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
+    const tmp = this.file + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(this.data, null, 2), { mode: 0o600 });
+    fs.renameSync(tmp, this.file);
+  }
+}
+
+module.exports = { Settings, DEFAULTS, SYNCED };
