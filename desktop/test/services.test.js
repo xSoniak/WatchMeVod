@@ -202,3 +202,23 @@ test('scriptlety blokady reklam: jeden pakiet, każdy we własnym zakresie', () 
     delete globalThis.__out;
   }
 });
+
+test('ikona w panelu: plik .desktop i ikona zapisane raz, nowe miejsce AppImage aktualizuje wpis', () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { integrate, desktopFile } = require('../src/main/desktop-entry');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-xdg-'));
+  try {
+    const env = { XDG_DATA_HOME: home };
+    const assetsDir = path.join(__dirname, '..', 'src', 'assets');
+    assert.equal(integrate({ appImage: '/opt/a b/WatchMeVod.AppImage', assetsDir, env }).length, 3);
+    assert.equal(integrate({ appImage: '/opt/a b/WatchMeVod.AppImage', assetsDir, env }).length, 0);
+    const moved = integrate({ appImage: '/opt/WatchMeVod-2.AppImage', assetsDir, env });
+    assert.deepEqual(moved.map((f) => path.basename(f)), ['watchmevod.desktop']);
+    assert.match(desktopFile('/opt/a b/x.AppImage'), /^Exec="\/opt\/a b\/x\.AppImage" %U$/m);
+    assert.match(desktopFile('/x'), /^StartupWMClass=watchmevod$/m);
+    assert.deepEqual(integrate({ appImage: '', assetsDir, env }), []);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});

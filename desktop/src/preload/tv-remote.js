@@ -125,7 +125,7 @@
       ring = document.createElement('div');
       ring.setAttribute('aria-hidden', 'true');
       ring.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;border:3px solid #fff;'
-        + 'border-radius:10px;box-shadow:0 0 0 3px rgba(0,0,0,.55),0 0 24px rgba(255,255,255,.45);'
+        + 'border-radius:10px;box-shadow:0 0 0 3px rgba(10,15,27,.6),0 0 22px rgba(0,245,255,.55),0 0 44px rgba(124,77,255,.45);'
         + 'transition:left .12s,top .12s,width .12s,height .12s,opacity .12s;';
       document.documentElement.appendChild(ring);
     }

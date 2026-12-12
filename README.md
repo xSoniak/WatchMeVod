@@ -14,6 +14,8 @@ bez przeklikiwania kolejnych platform.
   na nie ramkę zaznaczenia: strzałki przenoszą ją między kafelkami i przyciskami, Enter klika,
   Backspace cofa. W odtwarzaczu strzałki przewijają film, a Enter pauzuje. Nakładka tylko rysuje ramkę
   i klika – nie dotyka odtwarzania chronionego DRM. Można ją wyłączyć w Ustawieniach.
+- **Logo i ikona w panelu:** uruchomiony z AppImage WatchMeVod sam zapisuje `watchmevod.desktop` i ikonę
+  w `~/.local/share` – na Waylandzie panel bierze ikonę okna właśnie stamtąd.
 - **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
   bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
   Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.

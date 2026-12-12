@@ -26,7 +26,7 @@
   <div id="ambient" aria-hidden="true"></div>
 
   <header id="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>WatchMeVod</div>
+    <div class="brand"><img class="brand-mark" src="../assets/logo.svg" alt="" aria-hidden="true">WatchMe<span class="brand-grad">Vod</span></div>
     <nav class="navpill">
       <button class="tab" data-screen="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Start</button>
       <button class="tab" data-screen="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>Szukaj</button>
@@ -60,10 +60,20 @@
       <div id="tiles-others" class="tiles dim"></div>
     </section>
 
-    <section id="screen-search" class="screen" hidden>
-      <div class="search-head">
-        <label class="switch"><input type="checkbox" id="only-mine"> Tylko moje platformy</label>
-        <span id="search-status"></span>
+    <section id="screen-search" class="screen empty" hidden>
+      <div class="search-top">
+        <h1 class="search-title">Gdzie obejrzę?</h1>
+        <p class="search-sub">Wpisz tytuł filmu albo serialu – pokażę, w których serwisach jest w abonamencie,
+          do wypożyczenia lub kupienia.</p>
+        <form id="search-form" class="searchbox big" autocomplete="off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
+          <input id="search-q" type="search" placeholder="Tytuł filmu lub serialu">
+          <button type="submit" class="search-go">Szukaj</button>
+        </form>
+        <div class="search-head">
+          <label class="switch"><input type="checkbox" id="only-mine"> Tylko moje platformy</label>
+          <span id="search-status"></span>
+        </div>
       </div>
       <div id="results"></div>
       <p class="attrib">

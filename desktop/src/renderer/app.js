@@ -54,6 +54,9 @@ function showScreen(name) {
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${name}`;
   for (const b of $$('.tab')) b.classList.toggle('active', b.dataset.screen === name);
   document.body.classList.toggle('on-start', name === 'start');
+  // Na ekranie Szukaj jest własny, duży pasek – mały w nagłówku byłby zdublowany.
+  document.body.classList.toggle('on-search', name === 'search');
+  if (name === 'search' && !state.lastQuery && !document.body.classList.contains('tv')) setTimeout(() => $('#search-q').focus(), 0);
   if (name === 'settings') {
     renderSettings();
     showSettingsTab(state.settingsTab);
@@ -63,7 +66,7 @@ function showScreen(name) {
 
 // Tło przejmuje kolor wskazanego serwisu (myszą albo pilotem).
 function ambient(color) {
-  document.body.style.setProperty('--amb', color || '#5b3cc4');
+  document.body.style.setProperty('--amb', color || '#7c4dff');
 }
 
 function tile(s) {
@@ -206,8 +209,10 @@ function renderResults() {
 async function runSearch(q) {
   q = q.trim();
   if (!q) return;
-  showScreen('search');
   state.lastQuery = q;
+  showScreen('search');
+  $('#screen-search').classList.remove('empty');
+  for (const id of ['#q', '#hero-q', '#search-q']) $(id).value = q;
   $('#search-status').textContent = `Szukam „${q}”…`;
   $('#results').replaceChildren();
   const res = await wmv.search(q);
@@ -530,6 +535,10 @@ async function init() {
     e.preventDefault();
     runSearch($('#q').value);
   });
+  $('#search-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    runSearch($('#search-q').value);
+  });
   $('#hero-search').addEventListener('submit', (e) => {
     e.preventDefault();
     $('#q').value = $('#hero-q').value;
@@ -617,7 +626,7 @@ async function init() {
     }
     if (e.key === '/' && !typing) {
       e.preventDefault();
-      (state.screen === 'start' ? $('#hero-q') : $('#q')).focus();
+      ({ start: $('#hero-q'), search: $('#search-q') }[state.screen] || $('#q')).focus();
     }
   });
 

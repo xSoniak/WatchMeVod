@@ -12,6 +12,7 @@ const { AdBlock } = require('./adblock');
 const { ServiceViews, chromeUserAgent } = require('./views');
 const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
 const { SyncServer } = require('./sync-server');
+const desktopEntry = require('./desktop-entry');
 
 app.setName('WatchMeVod');
 // Wayland/X11 wybierane automatycznie; skróty multimedialne działają też w tle.
@@ -92,7 +93,7 @@ function createWindow() {
     minHeight: 560,
     backgroundColor: '#0d0f14',
     title: 'WatchMeVod',
-    icon: path.join(__dirname, '..', '..', 'build', 'icon.png'),
+    icon: path.join(__dirname, '..', 'assets', 'logo.png'),
     autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
@@ -326,6 +327,11 @@ app.on('second-instance', () => {
 });
 
 app.whenReady().then(async () => {
+  try {
+    desktopEntry.integrate({ assetsDir: path.join(__dirname, '..', 'assets') });
+  } catch (e) {
+    console.error('Ikona w panelu:', e.message);
+  }
   services = loadServices();
   settings = new Settings(app.getPath('userData'));
   justwatch = new JustWatch({ getSettings: () => settings.get(), services });
