@@ -18,7 +18,8 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-'));
   const settings = new Settings(dir);
   settings.update({ myPlatforms: ['netflix'], sync: { port: 0 } });
-  const srv = new SyncServer({ settings, appVersion: '0.0.0' });
+  const cont = [{ key: 'netflix:netflix.com/watch/1', serviceId: 'netflix', title: 'Film', subtitle: null, image: null, url: 'https://www.netflix.com/watch/1', resumeUrl: null, progress: 0.5, updatedAt: 5, position: 1, extra: 'x' }];
+  const srv = new SyncServer({ settings, appVersion: '0.0.0', getContinue: () => cont });
   await srv.start();
   t.after(async () => { await srv.stop(); fs.rmSync(dir, { recursive: true }); });
   const base = `http://127.0.0.1:${srv.server.address().port}`;
@@ -44,6 +45,10 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   assert.deepEqual(settings.get().myPlatforms, ['max', 'disney']);
 
   assert.equal((await j(await fetch(base + '/v1/state', { headers: auth }))).body.region, 'PL');
+
+  assert.equal((await fetch(base + '/v1/continue')).status, 401);
+  const c = await j(await fetch(base + '/v1/continue', { headers: auth }));
+  assert.deepEqual(c.body.items, [{ key: 'netflix:netflix.com/watch/1', serviceId: 'netflix', title: 'Film', subtitle: null, image: null, url: 'https://www.netflix.com/watch/1', progress: 0.5, updatedAt: 5 }]);
 
   srv.removeDevice(settings.get().sync.devices[0].id);
   assert.equal((await fetch(base + '/v1/state', { headers: auth })).status, 401);

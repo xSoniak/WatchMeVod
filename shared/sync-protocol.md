@@ -53,6 +53,28 @@ Stan:
 - Konflikty rozwiązuje zasada „ostatni zapis wygrywa”: `PUT` zostaje przyjęty tylko wtedy, gdy `updatedAt` klienta jest nowsze od stanu serwera. Odpowiedź zawsze zawiera aktualny stan serwera, który klient zapisuje u siebie.
 - `401`: token nieważny (urządzenie usunięte na komputerze), więc klient wraca do parowania.
 
+## Oglądaj dalej (od 26.9.0)
+
+```
+GET /v1/continue         Authorization: Bearer <token>
+```
+
+Odpowiedź: `{ "items": [ ... ] }`, najwyżej 20 pozycji, od najnowszych. Każda pozycja:
+
+| pole | opis |
+|---|---|
+| `key` | stały identyfikator pozycji |
+| `serviceId` | id serwisu z `shared/services.json` |
+| `title`, `subtitle` | tytuł i np. „S2 O5” (`subtitle` może być `null`) |
+| `image` | adres okładki `https://` albo `null` |
+| `url` | adres `https://` w serwisie, od którego wznowić (na telewizorze otwierany w aplikacji serwisu) |
+| `progress` | 0–1 albo `null`, gdy serwis nie podaje postępu |
+| `updatedAt` | ms od epoki, tylko do sortowania |
+
+Lista powstaje na komputerze: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” kont serwisów,
+które użytkownik zostawił włączone w Ustawieniach. Wyłączony serwis nie pojawia się w odpowiedzi.
+Starszy serwer zwraca 404 – klient wtedy nie pokazuje rzędu.
+
 ## Bezpieczeństwo
 
 Ruch idzie przez HTTP w sieci lokalnej, bez TLS. Synchronizujemy wyłącznie ustawienia (listę platform,

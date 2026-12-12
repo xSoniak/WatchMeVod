@@ -51,7 +51,11 @@ import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.watchmevod.tv.Screen
 import app.watchmevod.tv.UiState
+import app.watchmevod.tv.data.ContinueItem
 import app.watchmevod.tv.data.Service
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
 import coil3.compose.AsyncImage
 import java.util.Calendar
 
@@ -71,11 +75,13 @@ fun StartScreen(
     onSearch: () -> Unit,
     onNav: (Screen) -> Unit,
     onOpen: (Service) -> Unit,
+    onContinue: (ContinueItem) -> Unit,
 ) {
     val mine = state.services.filter { it.id in state.mine }
     val others = state.services.filter { it.id !in state.mine }
         .sortedBy { if (it.id in state.installed) 0 else 1 }
     val firstTile = remember { FocusRequester() }
+    val firstCont = remember { FocusRequester() }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -123,6 +129,16 @@ fun StartScreen(
                 }
             }
         }
+        if (state.cont.isNotEmpty()) item {
+            Column {
+                SectionTitle("Oglądaj dalej", Modifier.padding(horizontal = Edge))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 12.dp, horizontal = Edge)) {
+                    itemsIndexed(state.cont, key = { _, it -> it.key }) { i, it ->
+                        ContinueCard(it, state, onClick = { onContinue(it) }, modifier = if (i == 0) Modifier.focusRequester(firstCont) else Modifier)
+                    }
+                }
+            }
+        }
         if (mine.isNotEmpty()) item {
             Column {
                 SectionTitle("Moje platformy", Modifier.padding(horizontal = Edge))
@@ -136,7 +152,10 @@ fun StartScreen(
             }
         }
     }
-    LaunchedEffect(state.services.isNotEmpty() && state.settings != null) { runCatching { firstTile.requestFocus() } }
+    // Na start: pierwsza pozycja „Oglądaj dalej”, a bez niej pierwszy kafelek serwisu.
+    LaunchedEffect(state.services.isNotEmpty() && state.settings != null, state.cont.isNotEmpty()) {
+        runCatching { if (state.cont.isNotEmpty()) firstCont.requestFocus() else firstTile.requestFocus() }
+    }
 }
 
 @Composable
@@ -193,5 +212,51 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
         Spacer(Modifier.height(8.dp))
         Text(service.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text)
         if (app == null) Text("Nie zainstalowano", fontSize = 12.sp, color = Wmv.muted)
+    }
+}
+
+/** Karta „Oglądaj dalej”: okładka, logo serwisu, tytuł, odcinek i pasek postępu. */
+@Composable
+private fun ContinueCard(item: ContinueItem, state: UiState, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val service = state.services.firstOrNull { it.id == item.serviceId }
+    val brand = service?.let { Color(it.argb) } ?: Wmv.cyan
+    Surface(
+        onClick = onClick,
+        modifier = modifier.width(256.dp).height(144.dp),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(18.dp)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Wmv.navy2, focusedContainerColor = Wmv.navy2),
+        border = ClickableSurfaceDefaults.border(
+            border = Border(BorderStroke(1.dp, Color.White.copy(alpha = .08f))),
+            focusedBorder = Border(BorderStroke(3.dp, Color.White)),
+        ),
+        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+    ) {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(brand.copy(alpha = .5f), Wmv.navy)))) {
+            if (item.image != null) {
+                AsyncImage(item.image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            }
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color(0xEB050810))))
+            state.logos[item.serviceId]?.let { logo ->
+                AsyncImage(logo, service?.name, Modifier.padding(9.dp).size(28.dp).clip(RoundedCornerShape(8.dp)))
+            }
+            Column(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                Text(
+                    item.title ?: service?.name.orEmpty(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(item.subtitle, service?.name).joinToString(" · "), fontSize = 12.sp, color = Wmv.muted,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            item.progress?.takeIf { it > 0 }?.let { p ->
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(4.dp).background(Color.White.copy(alpha = .15f))) {
+                    Box(
+                        Modifier.fillMaxHeight().fillMaxWidth(p.coerceIn(.03, 1.0).toFloat())
+                            .background(Brush.horizontalGradient(listOf(Wmv.cyan, Wmv.violet, Wmv.pink))),
+                    )
+                }
+            }
+        }
     }
 }

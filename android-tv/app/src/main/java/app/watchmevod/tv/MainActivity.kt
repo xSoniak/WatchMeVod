@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
                             onSearch = { app.show(Screen.SEARCH) },
                             onNav = app::show,
                             onOpen = app::openService,
+                            onContinue = app::openContinue,
                         )
                         Screen.SEARCH -> SearchScreen(
                             state,

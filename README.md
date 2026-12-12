@@ -30,10 +30,18 @@ bez przeklikiwania kolejnych platform.
 - **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.
 - **Pastylka „Teraz odtwarzane”** na ekranie głównym: co i w którym serwisie gra, z pauzą i powrotem
   jednym kliknięciem. Opcja w Ustawieniach zatrzymuje film przy wyjściu z serwisu (domyślnie włączona).
+- **Oglądaj dalej** na ekranie startowym: jeden rząd z tym, co zaczęte, ze wszystkich serwisów naraz –
+  z okładką, odcinkiem i paskiem postępu. Kliknięcie wraca do filmu w serwisie. Lista powstaje z dwóch
+  źródeł: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” Twoich kont (YouTube, Netflix,
+  HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie.
+  **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
+  Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
+  komputerze i trafia tylko na sparowany telewizor. Pozycję usuniesz krzyżykiem.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
 - **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
-  (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem.
+  (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem
+  i rząd „Oglądaj dalej” pobierany z komputera.
   Szczegóły: [docs/ANDROID-TV.md](docs/ANDROID-TV.md).
 
 ## Obsługiwane serwisy
@@ -51,6 +59,9 @@ serwisu to jeden wpis w tym pliku.
 - Google blokuje logowanie w programach, które podają się za Chrome („Ta przeglądarka może nie być
   bezpieczna”). Dlatego na stronach logowania Google WatchMeVod przedstawia się jako to, czym jest
   (Electron) – wtedy Google wpuszcza. Gdyby Google to zmienił, użyj logowania e-mailem, jeśli serwis je ma.
+- „Oglądaj dalej” z kont czyta listy tak, jak pokazuje je strona serwisu – serwisy nie mają do tego
+  oficjalnego interfejsu, więc po zmianie ich strony dany serwis może chwilowo nie działać (Ustawienia pokażą
+  błąd przy nim, pozostałe działają dalej). Prime Video, Polsat Box Go i CDA jeszcze nie są obsługiwane.
 - WatchMeVod nie obchodzi zabezpieczeń ani nie pobiera filmów. Otwiera oficjalne strony serwisów,
   w których logujesz się własnym kontem.
 

@@ -15,6 +15,8 @@ const DEFAULTS = Object.freeze({
   adblock: { youtube: true }, // serviceId -> blokowanie reklam
   pauseOnLeave: true, // zatrzymaj film po powrocie z serwisu na ekran główny
   remoteOverlay: true, // tryb TV: nakładka pilota na stronach serwisów (strzałki + Enter)
+  // „Oglądaj dalej”: własna historia + import z kont; accounts[id] === false wyłącza import z danego serwisu
+  continueWatching: { history: true, accounts: {} },
   serviceUrls: {}, // serviceId -> adres własnego serwera (Jellyfin)
   updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
   sync: { enabled: false, port: 47800, devices: [] },

@@ -14,6 +14,8 @@ const state = {
   lastQuery: '',
   logos: {},
   settingsTab: 'ogolne',
+  cont: [], // „Oglądaj dalej”
+  covers: {}, // adres okładki -> data: (albo null)
 };
 
 function h(tag, attrs = {}, ...children) {
@@ -109,6 +111,7 @@ function renderStart() {
   if (focusedId) $(`.tile[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
   $('#others-h').hidden = !others.length;
   $('#hello').textContent = greeting();
+  renderCont();
   const wv = state.widevine?.status;
   $('#hero-facts').replaceChildren(...[
     h('span', { class: 'fact' }, h('b', {}, String(mine.length)), ` z ${state.services.length} platform w Twoim zestawie`),
@@ -121,6 +124,96 @@ function renderStart() {
     notice.push(h('div', { class: 'notice warn' }, `Widevine (DRM) niedostępny: ${state.widevine.message}. Netflix, Disney+ i inne nie odtworzą filmów.`));
   }
   $('#notice').replaceChildren(...notice);
+}
+
+// ---------- oglądaj dalej ----------
+
+function contCard(it) {
+  const s = svc(it.serviceId);
+  if (!s) return null;
+  const cover = state.covers[it.image];
+  if (it.image && !(it.image in state.covers)) {
+    state.covers[it.image] = null; // pobieranie w toku – jedno żądanie na okładkę
+    wmv.cont.cover(it.image).then((d) => {
+      state.covers[it.image] = d;
+      if (d && state.screen === 'start') renderCont();
+    });
+  }
+  const pct = it.progress != null ? Math.round(it.progress * 100) : null;
+  return h('div', { class: 'cont', 'data-key': it.key, style: { '--c': s.color } },
+    h('button', {
+      class: 'cont-main',
+      'data-focus': true,
+      title: `${it.title || s.name} – ${s.name}`,
+      onclick: () => openService(it.serviceId, null, it.resumeUrl || it.url),
+      onmouseenter: () => ambient(s.color),
+      onfocus: () => ambient(s.color),
+    },
+    cover ? h('img', { class: 'cont-img', src: cover, alt: '' }) : null,
+    h('span', { class: 'cont-shade' }),
+    state.logos[s.id] ? h('img', { class: 'cont-badge', src: state.logos[s.id], alt: s.name }) : null,
+    h('span', { class: 'cont-text' },
+      h('span', { class: 'cont-title' }, it.title || s.name),
+      h('span', { class: 'cont-sub' }, [it.subtitle, s.name].filter(Boolean).join(' · '))),
+    pct != null ? h('span', { class: 'cont-bar' }, h('i', { style: { width: `${Math.max(3, pct)}%` } })) : null),
+    h('button', {
+      class: 'cont-x',
+      title: 'Usuń z „Oglądaj dalej”',
+      'aria-label': 'Usuń z listy',
+      onclick: async () => renderCont(await wmv.cont.remove(it.key)),
+    }, '✕'),
+  );
+}
+
+function renderCont(list) {
+  if (list) state.cont = list;
+  const focusedKey = document.activeElement?.closest?.('.cont')?.dataset.key;
+  const cards = state.cont.map(contCard).filter(Boolean);
+  $('#cont-row').replaceChildren(...cards);
+  $('#cont-row').hidden = $('#cont-h').hidden = !cards.length;
+  if (focusedKey) $(`.cont[data-key="${CSS.escape(focusedKey)}"] .cont-main`)?.focus({ preventScroll: true });
+}
+
+// Rząd bez paska przewijania: kółko myszy przewija w bok, wygaszenie przy krawędzi znika na końcu.
+function initContRow() {
+  const row = $('#cont-row');
+  const edge = () => row.classList.toggle('at-end', row.scrollLeft + row.clientWidth >= row.scrollWidth - 4);
+  row.addEventListener('wheel', (e) => {
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX) || row.scrollWidth <= row.clientWidth) return;
+    e.preventDefault();
+    row.scrollBy({ left: e.deltaY * 1.5, behavior: 'smooth' });
+  }, { passive: false });
+  row.addEventListener('scroll', edge, { passive: true });
+  new ResizeObserver(edge).observe(row);
+  new MutationObserver(edge).observe(row, { childList: true });
+}
+
+async function renderContSettings(st) {
+  const c = { history: true, accounts: {}, profiles: {}, ...(state.settings.continueWatching || {}) };
+  $('#cont-history').checked = c.history !== false;
+  st = st || (await wmv.cont.status());
+  const save = (accounts) => saveSettings({ continueWatching: { ...c, accounts } });
+  $('#cont-accounts').replaceChildren(
+    ...st.importers.map((imp) => {
+      const s = svc(imp.id);
+      const on = c.accounts?.[imp.id] !== false;
+      const note = !on ? 'wyłączone' : imp.error ? imp.error : imp.count != null ? plural(imp.count, 'pozycja', 'pozycje', 'pozycji') : '';
+      // Serwisy z profilami (Netflix): lista należy do profilu – wybierz swój.
+      const profile = imp.profiles?.length && on
+        ? h('select', {
+            title: 'Profil, z którego brać listę',
+            onchange: (e) => saveSettings({ continueWatching: { ...c, profiles: { ...c.profiles, [imp.id]: e.target.value || undefined } } }),
+          },
+          h('option', { value: '' }, 'Profil…'),
+          ...imp.profiles.map((p) => h('option', { value: p, selected: p === imp.profile }, p)))
+        : null;
+      return h('label', { class: 'check', style: { '--c': s.color }, title: imp.error || '' },
+        h('input', { type: 'checkbox', checked: on, onchange: (e) => save({ ...(c.accounts || {}), [imp.id]: e.target.checked }) }),
+        s.name, profile, note ? h('small', { class: 'muted' }, note) : null);
+    }),
+  );
+  enhanceSelects();
+  $('#cont-status').textContent = st.running ? 'Pobieranie z kont…' : '';
 }
 
 async function openService(id, query, url) {
@@ -345,6 +438,7 @@ function renderSettings() {
   );
   $('#sync-on').checked = s.sync.enabled;
   renderSync();
+  renderContSettings();
   wmv.info().then((i) => {
     const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
     $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · licencja GPL-3.0`;
@@ -553,6 +647,17 @@ async function init() {
   for (const b of $$('#settings-tabs button')) b.addEventListener('click', () => showSettingsTab(b.dataset.tab));
   $('#pause-on-leave').addEventListener('change', (e) => saveSettings({ pauseOnLeave: e.target.checked }));
   $('#remote-overlay').addEventListener('change', (e) => saveSettings({ remoteOverlay: e.target.checked }));
+  $('#cont-history').addEventListener('change', (e) =>
+    saveSettings({ continueWatching: { ...(state.settings.continueWatching || {}), history: e.target.checked } }));
+  $('#cont-refresh').addEventListener('click', async () => {
+    $('#cont-status').textContent = 'Pobieranie z kont…';
+    renderContSettings(await wmv.cont.refresh());
+  });
+  $('#cont-clear').addEventListener('click', async () => {
+    renderCont(await wmv.cont.clearHistory());
+    toast('Historia oglądania wyczyszczona.');
+  });
+  initContRow();
   $('#ext-store').addEventListener('click', () => wmv.ext.store());
   $('#ext-reload').addEventListener('click', () => renderExtensions());
   $('#ext-install').addEventListener('click', async () => {
@@ -636,6 +741,10 @@ async function init() {
     renderStart();
     if (state.screen === 'settings') renderSettings();
   });
+  wmv.on.continue((list) => {
+    renderCont(list);
+    if (state.screen === 'settings') renderContSettings();
+  });
   wmv.on.widevine((w) => {
     state.widevine = w;
     renderStart();
@@ -649,6 +758,7 @@ async function init() {
   showScreen('start');
   wmv.svc.state();
   loadLogos();
+  renderCont(await wmv.cont.list());
 }
 
 async function loadLogos() {

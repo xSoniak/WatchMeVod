@@ -104,4 +104,20 @@ class DataTest {
         assertTrue(Apps.labelMatches(svc("netiago"), "Netia Go"))
         assertFalse(Apps.labelMatches(svc("netflix"), "Kalkulator"))
     }
+
+    @Test fun parsesContinueList() {
+        val c = SyncClient(okhttp3.OkHttpClient())
+        val items = c.parseContinue(
+            """{"items":[
+              {"key":"a","serviceId":"netflix","title":"Film","subtitle":null,"image":"https://x/i.jpg","url":"https://www.netflix.com/watch/1","progress":0.4,"updatedAt":5,"extra":1},
+              {"key":"b","serviceId":"max","title":"Zły","url":"intent://x"},
+              {"key":"c","serviceId":"disney","url":"https://www.disneyplus.com/play/x","image":"http://x/i.jpg"}
+            ]}""",
+        )
+        assertEquals(listOf("a", "c"), items.map { it.key })
+        assertEquals(0.4, items[0].progress!!, 1e-9)
+        assertNull(items[1].image)
+        assertNull(items[1].progress)
+        assertEquals(items, c.parseContinue(c.encodeContinue(items)))
+    }
 }

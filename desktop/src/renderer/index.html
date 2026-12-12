@@ -54,6 +54,8 @@
         <div id="hero-facts" class="facts"></div>
       </div>
       <div id="notice"></div>
+      <h2 id="cont-h" class="row-title" hidden>Oglądaj dalej</h2>
+      <div id="cont-row" class="cont-row" hidden></div>
       <h2 class="row-title">Moje platformy</h2>
       <div id="tiles-mine" class="tiles"></div>
       <h2 id="others-h" class="row-title">Pozostałe</h2>
@@ -101,6 +103,21 @@
         <p class="muted small-note">Strony serwisów nie obsługują strzałek – same tylko się przewijają. Nakładka zaznacza
           ramką przyciski i kafelki: strzałki przesuwają ramkę, Enter klika, Backspace cofa. W odtwarzaczu strzałki
           i Enter trafiają do filmu (przewijanie, pauza). Nakładka nie ingeruje w odtwarzanie chronione DRM.</p>
+      </div>
+      <div class="card" data-tab="ogolne">
+        <h3>Oglądaj dalej</h3>
+        <p class="muted">Rząd na ekranie Start (i na telewizorze po połączeniu) z tym, co zaczęte. Lista zostaje
+          na tym komputerze; nic nie jest wysyłane poza serwisy, z których pochodzi.</p>
+        <label class="switch"><input type="checkbox" id="cont-history"> Zapamiętuj, co oglądam w WatchMeVod</label>
+        <h4>Z kont serwisów</h4>
+        <p class="muted small-note">WatchMeVod pobiera listę „oglądaj dalej” z konta, na którym jesteś zalogowany –
+          także to, co oglądasz na telewizorze. Wyłącz serwis, z którego jej nie chcesz.</p>
+        <div id="cont-accounts" class="checks checks-list"></div>
+        <div class="row-btns">
+          <button id="cont-refresh" class="ghost small">Odśwież z kont teraz</button>
+          <button id="cont-clear" class="ghost small">Wyczyść historię</button>
+        </div>
+        <p id="cont-status" class="muted small-note"></p>
       </div>
       <div class="card" data-tab="ogolne">
         <h3>Moje platformy</h3>

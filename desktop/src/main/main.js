@@ -12,6 +12,8 @@ const { AdBlock } = require('./adblock');
 const { ServiceViews, chromeUserAgent } = require('./views');
 const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
 const { SyncServer } = require('./sync-server');
+const { ContinueStore, Covers, continueSettings } = require('./continue');
+const { AccountImport } = require('./continue-import');
 const desktopEntry = require('./desktop-entry');
 
 app.setName('WatchMeVod');
@@ -31,6 +33,9 @@ let justwatch;
 let logos;
 let adblock;
 let extensions;
+let cont;
+let contImport;
+let covers;
 let widevine = { status: 'pending' };
 
 function send(channel, payload) {
@@ -116,6 +121,9 @@ function createWindow() {
     onState: (st) => send('views', st),
     pauseOnLeave: () => settings.get().pauseOnLeave,
     remoteOverlay: () => settings.get().uiMode === 'tv' && settings.get().remoteOverlay,
+    onProgress: (sample) => {
+      if (continueSettings(settings.get()).history) cont.record(sample);
+    },
     hooks: {
       prepare: async (ses) => {
         adblock.install(ses);
@@ -180,10 +188,16 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
+    const prev = settings.get();
     const out = settings.update(clean);
+    if ('continueWatching' in clean) contImport.settingsChanged(prev, out);
     if ('uiMode' in clean) applyMode(clean.uiMode);
+    if ('continueWatching' in clean) {
+      for (const [id, on] of Object.entries(clean.continueWatching?.accounts || {})) if (on === false) cont.clearAccount(id);
+      send('continue', cont.list(out));
+    }
     return out;
   });
 
@@ -295,6 +309,19 @@ function registerIpc() {
   ipcMain.handle('svc:state', () => views.emitState());
   ipcMain.handle('svc:media', (_e, { id, action }) => views.mediaControl(id, action));
 
+  ipcMain.handle('continue:list', () => cont.list(settings.get()));
+  ipcMain.handle('continue:cover', (_e, url) => covers.get(String(url || '')));
+  ipcMain.handle('continue:remove', (_e, key) => {
+    cont.remove(String(key));
+    return cont.list(settings.get());
+  });
+  ipcMain.handle('continue:status', () => contImport.status());
+  ipcMain.handle('continue:refresh', () => contImport.runAll({ force: true }));
+  ipcMain.handle('continue:clear-history', () => {
+    cont.clearHistory();
+    return cont.list(settings.get());
+  });
+
   ipcMain.handle('sync:status', () => sync.status());
   ipcMain.handle('sync:set', async (_e, enabled) => {
     settings.update({ sync: { enabled: !!enabled } });
@@ -349,18 +376,30 @@ app.whenReady().then(async () => {
     services,
     serverOf: async (s) => (s.server ? (await serviceFor(s.id)).serverBase || null : null),
   });
+  cont = new ContinueStore({ dir: app.getPath('userData') });
+  covers = new Covers({ dir: path.join(app.getPath('userData'), 'covers') });
+  cont.onChange(() => send('continue', cont.list(settings.get())));
+  contImport = new AccountImport({
+    getSession: () => views.prepareSession(),
+    store: cont,
+    getSettings: () => settings.get(),
+    onStatus: () => send('continue', cont.list(settings.get())),
+  });
   sync = new SyncServer({
     settings,
     appVersion: app.getVersion(),
+    getContinue: () => cont.list(settings.get()),
     onPaired: (d) => send('sync', { paired: d.name, status: sync.status() }),
   });
   settings.onChange((s) => {
     send('settings', s);
+    send('continue', cont.list(s));
     views?.updateRemote();
   });
   registerIpc();
   createWindow();
   initWidevine();
+  contImport.start();
   if (Object.values(settings.get().adblock).some(Boolean)) adblock.load().catch(() => {});
   if (settings.get().sync.enabled) sync.start().catch(() => settings.update({ sync: { enabled: false } }));
 });

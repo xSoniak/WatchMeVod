@@ -50,11 +50,20 @@ contextBridge.exposeInMainWorld('wmv', {
     remove: (id) => invoke('ext:remove', id),
     open: (id, kind) => invoke('ext:open', { id, kind }),
   },
+  cont: {
+    list: () => invoke('continue:list'),
+    cover: (url) => invoke('continue:cover', url),
+    remove: (key) => invoke('continue:remove', key),
+    clearHistory: () => invoke('continue:clear-history'),
+    refresh: () => invoke('continue:refresh'),
+    status: () => invoke('continue:status'),
+  },
   openExternal: (url) => invoke('open:external', url),
   on: {
     views: on('views'),
     settings: on('settings'),
     widevine: on('widevine'),
     sync: on('sync'),
+    continue: on('continue'),
   },
 });

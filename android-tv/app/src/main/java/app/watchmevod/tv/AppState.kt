@@ -7,6 +7,7 @@ import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.watchmevod.tv.data.Apps
+import app.watchmevod.tv.data.ContinueItem
 import app.watchmevod.tv.data.InstalledApp
 import app.watchmevod.tv.data.JustWatch
 import app.watchmevod.tv.data.JustWatchException
@@ -51,6 +52,8 @@ data class UiState(
     val syncBusy: Boolean = false,
     val syncMessage: String? = null,
     val message: String? = null,
+    /** „Oglądaj dalej” z komputera (puste bez połączenia). */
+    val cont: List<ContinueItem> = emptyList(),
 ) {
     /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów. */
     val mine: Set<String> get() = settings?.myPlatforms ?: installed.keys
@@ -71,10 +74,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     private var messageJob: Job? = null
     private var searchJob: Job? = null
+    /** Ostatnia lista „oglądaj dalej” – widoczna od razu po starcie, zanim odpowie komputer. */
+    private val contFile = java.io.File(app.filesDir, "continue.json")
 
     init {
         val services = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
         _state.update { it.copy(services = services) }
+        runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s) } } }
         refreshApps()
         viewModelScope.launch {
@@ -131,6 +137,27 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun notInstalled(service: Service) {
         if (apps.openStore(service)) toast("${service.name}: nie ma tej aplikacji na telewizorze – otwieram Sklep Google Play.")
         else toast("${service.name}: nie ma tej aplikacji na telewizorze. Zainstaluj ją ze Sklepu Google Play.")
+    }
+
+    // ---------- oglądaj dalej ----------
+
+    /** Pozycja z „Oglądaj dalej”: odcinek/film w aplikacji serwisu, a gdy link nie zadziała – sama aplikacja. */
+    fun openContinue(item: ContinueItem) {
+        val s = _state.value
+        val service = s.services.firstOrNull { it.id == item.serviceId } ?: return
+        val app = s.installed[service.id] ?: return notInstalled(service)
+        if (!apps.open(app, item.url)) toast("${service.name}: nie udało się otworzyć aplikacji.")
+    }
+
+    private suspend fun loadContinue(link: SyncLink) {
+        val items = runCatching { sync.getContinue(link) }.getOrNull() ?: return
+        _state.update { it.copy(cont = items) }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contFile.writeText(sync.encodeContinue(items)) } }
+    }
+
+    private fun clearContinue() {
+        _state.update { it.copy(cont = emptyList()) }
+        contFile.delete()
     }
 
     // ---------- wyszukiwarka ----------
@@ -221,6 +248,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 prefs.setSync(SyncLink(host, port, token, pcName))
                 prefs.applyRemote(remote)
                 _state.update { it.copy(syncBusy = false, syncMessage = "Połączono z komputerem $pcName. Ustawienia pobrane.") }
+                loadContinue(SyncLink(host, port, token, pcName))
                 loadLogos()
             } catch (e: SyncException) {
                 _state.update { it.copy(syncBusy = false, syncMessage = e.message) }
@@ -230,6 +258,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun unpair() = viewModelScope.launch {
         prefs.setSync(null)
+        clearContinue()
         _state.update { it.copy(syncMessage = "Rozłączono. Ustawienia zostały na telewizorze.") }
     }
 
@@ -249,8 +278,12 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 }
             }
             if (!quiet) _state.update { it.copy(syncBusy = false, syncMessage = "Ustawienia zgodne z komputerem ${link.pcName}.") }
+            loadContinue(link)
         } catch (e: SyncException) {
-            if (e.unauthorized) prefs.setSync(null)
+            if (e.unauthorized) {
+                prefs.setSync(null)
+                clearContinue()
+            }
             _state.update { it.copy(syncBusy = false, syncMessage = if (quiet && !e.unauthorized) it.syncMessage else e.message) }
         }
     }

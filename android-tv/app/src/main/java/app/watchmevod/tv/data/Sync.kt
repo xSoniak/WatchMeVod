@@ -21,6 +21,22 @@ data class SyncState(
     val language: String = "pl-PL",
 )
 
+/** Pozycja „oglądaj dalej” z komputera (GET /v1/continue). */
+@Serializable
+data class ContinueItem(
+    val key: String,
+    val serviceId: String,
+    val title: String? = null,
+    val subtitle: String? = null,
+    val image: String? = null,
+    val url: String,
+    val progress: Double? = null,
+    val updatedAt: Long = 0,
+)
+
+@Serializable
+data class ContinueList(val items: List<ContinueItem> = emptyList())
+
 @Serializable
 data class PcInfo(val app: String = "", val version: String = "", val host: String = "", val protocol: Int = 0)
 
@@ -33,7 +49,7 @@ private data class PairResponse(val token: String, val state: SyncState)
 @Serializable
 private data class ErrorResponse(val error: String = "")
 
-class SyncException(message: String, val unauthorized: Boolean = false) : Exception(message)
+class SyncException(message: String, val unauthorized: Boolean = false, val notFound: Boolean = false) : Exception(message)
 
 class SyncClient(private val http: OkHttpClient) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
@@ -57,6 +73,21 @@ class SyncClient(private val http: OkHttpClient) {
             json.decodeFromString(it)
         }
 
+    /** Lista „oglądaj dalej”. Starszy komputer (404) – pusta lista. Tylko adresy https. */
+    suspend fun getContinue(link: SyncLink): List<ContinueItem> = try {
+        call(link.host, link.port, "/v1/continue", null, null, link.token) { parseContinue(it) }
+    } catch (e: SyncException) {
+        if (e.notFound) emptyList() else throw e
+    }
+
+    fun parseContinue(text: String): List<ContinueItem> =
+        json.decodeFromString(ContinueList.serializer(), text).items
+            .filter { it.url.startsWith("https://") }
+            .map { if (it.image?.startsWith("https://") == false) it.copy(image = null) else it }
+            .take(30)
+
+    fun encodeContinue(items: List<ContinueItem>): String = json.encodeToString(ContinueList.serializer(), ContinueList(items))
+
     private suspend fun <T> call(
         host: String, port: Int, path: String, method: String?, body: String?, token: String? = null, parse: (String) -> T,
     ): T = withContext(Dispatchers.IO) {
@@ -71,6 +102,7 @@ class SyncClient(private val http: OkHttpClient) {
                     res.isSuccessful -> parse(text)
                     res.code == 401 -> throw SyncException("Komputer nie rozpoznaje już tego telewizora – połącz ponownie.", unauthorized = true)
                     res.code == 403 -> throw SyncException(errorText(text))
+                    res.code == 404 -> throw SyncException("Komputer ma starszą wersję WatchMeVod.", notFound = true)
                     else -> throw SyncException("Komputer odpowiedział błędem ${res.code}.")
                 }
             }

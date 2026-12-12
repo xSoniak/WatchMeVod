@@ -44,8 +44,10 @@ function baseDomain(url) {
 }
 
 class ServiceViews {
-  constructor({ win, getMode, onState, hooks = {}, pauseOnLeave = () => true, remoteOverlay = () => false }) {
+  constructor({ win, getMode, onState, hooks = {}, pauseOnLeave = () => true, remoteOverlay = () => false, onProgress = () => {} }) {
     this.win = win;
+    this.onProgress = onProgress; // (próbka postępu) => void – „Oglądaj dalej”
+    this.progressTimer = null;
     this.remoteOverlay = remoteOverlay; // czy nakładka pilota ma działać (tryb TV + ustawienie)
     this.pauseOnLeave = pauseOnLeave;
     // hooks: prepare(session) raz, beforeOpen(id), created(wc), shown(wc), closed(wc) – blokada reklam i dodatki
@@ -191,10 +193,12 @@ class ServiceViews {
         if (other !== entry && other.media.playing) this.pauseMedia(otherId);
       }
       this.refreshMedia(entry);
+      this.startProgress();
     });
     wc.on('media-paused', () => {
       entry.media.playing = false;
       this.refreshMedia(entry);
+      this.sampleProgress(entry);
     });
     wc.on('context-menu', (_e, params) => this.hooks.contextMenu(wc, params));
     wc.on('did-start-loading', emit);
@@ -244,6 +248,43 @@ class ServiceViews {
     entry.media.title = meta?.title || pageTitle || null;
     entry.media.artist = meta?.artist || null;
     this.emitState();
+  }
+
+  // „Oglądaj dalej”: co 20 s, gdy coś gra, zapisujemy miejsce w filmie.
+  startProgress() {
+    if (this.progressTimer) return;
+    this.progressTimer = setInterval(() => {
+      const playing = [...this.views.values()].filter((e) => e.media.playing);
+      if (!playing.length) {
+        clearInterval(this.progressTimer);
+        this.progressTimer = null;
+        return;
+      }
+      for (const e of playing) this.sampleProgress(e);
+    }, 20e3);
+  }
+
+  async sampleProgress(entry) {
+    const wc = entry.view.webContents;
+    if (wc.isDestroyed()) return;
+    let samples = [];
+    try {
+      samples = await Promise.all(wc.mainFrame.framesInSubtree.map((f) => f.executeJavaScript(PROGRESS_PROBE).catch(() => null)));
+    } catch { return; }
+    if (wc.isDestroyed()) return;
+    // Główny film to ten najdłuższy (obok bywają zwiastuny i reklamy w osobnych elementach).
+    const best = samples.filter(Boolean).sort((a, b) => b.duration - a.duration)[0];
+    if (!best) return;
+    const name = entry.service.name;
+    this.onProgress({
+      serviceId: entry.service.id,
+      url: wc.getURL(),
+      title: best.title || best.ogTitle || cleanTitle(wc.getTitle(), name) || null,
+      subtitle: best.artist || null,
+      image: best.art || best.ogImage || best.poster || null,
+      position: best.position,
+      duration: best.duration,
+    });
   }
 
   // Wykonuje skrypt we wszystkich ramkach strony serwisu (odtwarzacz bywa w iframe).
@@ -364,6 +405,19 @@ class ServiceViews {
     });
   }
 }
+
+// Wykonywane w ramkach strony serwisu: miejsce w najdłuższym filmie + opis z Media Session / og:.
+const PROGRESS_PROBE = `(() => {
+  const vs = [...document.querySelectorAll('video')].filter((v) => isFinite(v.duration) && v.duration > 0);
+  if (!vs.length) return null;
+  const v = vs.sort((a, b) => b.duration - a.duration)[0];
+  const m = navigator.mediaSession && navigator.mediaSession.metadata;
+  const size = (a) => parseInt(String(a.sizes || '0').split('x')[0], 10) || 0;
+  const art = m && m.artwork && m.artwork.length ? [...m.artwork].sort((a, b) => size(b) - size(a))[0].src : null;
+  const meta = (p) => { const e = document.querySelector('meta[property="' + p + '"]'); return e ? e.content : null; };
+  return { position: v.currentTime, duration: v.duration, title: (m && m.title) || '', artist: (m && m.artist) || '',
+    art, poster: v.poster || null, ogTitle: meta('og:title'), ogImage: meta('og:image') };
+})()`;
 
 // „Ed Sheeran - Shape of You - YouTube” -> „Ed Sheeran - Shape of You”, „(3) YouTube” -> „”
 function cleanTitle(title, serviceName) {

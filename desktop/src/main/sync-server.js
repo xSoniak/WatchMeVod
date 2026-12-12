@@ -31,8 +31,9 @@ function mergeState(local, incoming) {
 }
 
 class SyncServer {
-  constructor({ settings, appVersion, onPaired }) {
+  constructor({ settings, appVersion, onPaired, getContinue = () => [] }) {
     this.settings = settings;
+    this.getContinue = getContinue;
     this.appVersion = appVersion;
     this.onPaired = onPaired || (() => {});
     this.server = null;
@@ -128,6 +129,21 @@ class SyncServer {
       this.settings.update({ sync: { devices: [...s.devices, device] } });
       this.onPaired(device);
       return send(res, 200, { token, state: this.stateForClient() });
+    }
+    // „Oglądaj dalej” dla TV (tylko odczyt). Bez okładek w data: – TV pobiera je sam z adresów https.
+    if (req.method === 'GET' && url.pathname === '/v1/continue') {
+      if (!this.authorized(req)) return send(res, 401, { error: 'unauthorized' });
+      const items = this.getContinue().map((it) => ({
+        key: it.key,
+        serviceId: it.serviceId,
+        title: it.title,
+        subtitle: it.subtitle,
+        image: it.image,
+        url: it.resumeUrl || it.url,
+        progress: it.progress,
+        updatedAt: it.updatedAt,
+      }));
+      return send(res, 200, { items });
     }
     if (url.pathname === '/v1/state') {
       if (!this.authorized(req)) return send(res, 401, { error: 'unauthorized' });
