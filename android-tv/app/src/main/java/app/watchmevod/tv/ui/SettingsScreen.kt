@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.watchmevod.tv.BuildConfig
+import app.watchmevod.tv.Screen
 import app.watchmevod.tv.UiState
 
 val REGIONS = listOf(
@@ -58,7 +59,7 @@ fun SettingsScreen(
     onPair: (String, String) -> Unit,
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
-    onBack: () -> Unit,
+    onNav: (Screen) -> Unit,
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -75,11 +76,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Brand()
-                Spacer(Modifier.weight(1f))
-                Pill("Start", onBack, leading = { Icon(Icons.Filled.ArrowBack, null, Modifier.size(18.dp)) })
-            }
+            TopBar(Screen.SETTINGS, onNav)
         }
         item {
             Card {

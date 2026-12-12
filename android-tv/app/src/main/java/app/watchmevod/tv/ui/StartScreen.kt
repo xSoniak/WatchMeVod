@@ -49,6 +49,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.watchmevod.tv.Screen
 import app.watchmevod.tv.UiState
 import app.watchmevod.tv.data.Service
 import coil3.compose.AsyncImage
@@ -68,7 +69,7 @@ private val Edge = 48.dp
 fun StartScreen(
     state: UiState,
     onSearch: () -> Unit,
-    onSettings: () -> Unit,
+    onNav: (Screen) -> Unit,
     onOpen: (Service) -> Unit,
 ) {
     val mine = state.services.filter { it.id in state.mine }
@@ -82,13 +83,7 @@ fun StartScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth().padding(horizontal = Edge), verticalAlignment = Alignment.CenterVertically) {
-                Brand()
-                Spacer(Modifier.weight(1f))
-                Pill("Szukaj", onSearch, leading = { Icon(Icons.Filled.Search, null, Modifier.size(18.dp)) })
-                Spacer(Modifier.width(12.dp))
-                Pill("Ustawienia", onSettings, leading = { Icon(Icons.Filled.Settings, null, Modifier.size(18.dp)) })
-            }
+            TopBar(Screen.START, onNav, Modifier.padding(horizontal = Edge))
         }
         item {
             Column(Modifier.padding(horizontal = Edge)) {

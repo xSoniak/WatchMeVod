@@ -53,6 +53,7 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
+import app.watchmevod.tv.Screen
 import app.watchmevod.tv.UiState
 import app.watchmevod.tv.data.JustWatch
 import app.watchmevod.tv.data.Kind
@@ -68,7 +69,7 @@ fun SearchScreen(
     onSearch: (String) -> Unit,
     onOnlyMine: (Boolean) -> Unit,
     onOpen: (Title, Provider) -> Unit,
-    onBack: () -> Unit,
+    onNav: (Screen) -> Unit,
 ) {
     val s = state.search
     val field = remember { FocusRequester() }
@@ -93,11 +94,7 @@ fun SearchScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Brand()
-                Spacer(Modifier.weight(1f))
-                Pill("Start", onBack, leading = { Icon(Icons.Filled.ArrowBack, null, Modifier.size(18.dp)) })
-            }
+            TopBar(Screen.SEARCH, onNav)
         }
         item {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

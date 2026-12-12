@@ -4,6 +4,13 @@ package app.watchmevod.tv.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -167,5 +174,63 @@ fun Modifier.tvTextField(): Modifier {
             else -> return@onPreviewKeyEvent false
         }
         focus.moveFocus(dir)
+    }
+}
+
+private data class NavTab(val screen: app.watchmevod.tv.Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+
+private val NAV_TABS = listOf(
+    NavTab(app.watchmevod.tv.Screen.START, "Start", androidx.compose.material.icons.Icons.Filled.Home),
+    NavTab(app.watchmevod.tv.Screen.SEARCH, "Szukaj", androidx.compose.material.icons.Icons.Filled.Search),
+    NavTab(app.watchmevod.tv.Screen.SETTINGS, "Ustawienia", androidx.compose.material.icons.Icons.Filled.Settings),
+)
+
+/**
+ * Górny pasek jak w wersji na komputer: logo po lewej, na środku pastylka z zakładkami.
+ * Aktywna zakładka ma gradient z logo; wejście pilotem do pastylki trafia na aktywną zakładkę.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun TopBar(current: app.watchmevod.tv.Screen, onNav: (app.watchmevod.tv.Screen) -> Unit, modifier: Modifier = Modifier) {
+    val active = remember { FocusRequester() }
+    Box(modifier.fillMaxWidth()) {
+        Brand(Modifier.align(Alignment.CenterStart))
+        Row(
+            Modifier
+                .align(Alignment.Center)
+                .background(Wmv.navy.copy(alpha = .6f), RoundedCornerShape(50))
+                .border(1.dp, Color(0x1F8CAAEB), RoundedCornerShape(50))
+                .padding(5.dp)
+                // Wejście pilotem z dowolnego kierunku trafia na aktywną zakładkę (jak na komputerze).
+                .focusProperties { onEnter = { active.requestFocus() } }
+                .focusGroup(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (t in NAV_TABS) {
+                val on = t.screen == current
+                Surface(
+                    onClick = { if (!on) onNav(t.screen) },
+                    modifier = if (on) Modifier.focusRequester(active) else Modifier,
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    colors = ClickableSurfaceDefaults.colors(
+                        containerColor = Color.Transparent, contentColor = Color(0xFFCFD6E6),
+                        focusedContainerColor = Color(0x1A7896DC), focusedContentColor = Color.White,
+                    ),
+                    border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(2.dp, Color.White))),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+                ) {
+                    Row(
+                        Modifier
+                            .background(if (on) Wmv.gradSoft else SolidColor(Color.Transparent), RoundedCornerShape(50))
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.tv.material3.Icon(t.icon, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Color.Unspecified)
+                    }
+                }
+            }
+        }
     }
 }

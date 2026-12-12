@@ -33,7 +33,7 @@ class MainActivity : ComponentActivity() {
                         Screen.START -> StartScreen(
                             state,
                             onSearch = { app.show(Screen.SEARCH) },
-                            onSettings = { app.show(Screen.SETTINGS) },
+                            onNav = app::show,
                             onOpen = app::openService,
                         )
                         Screen.SEARCH -> SearchScreen(
@@ -43,7 +43,7 @@ class MainActivity : ComponentActivity() {
                             onSearch = app::search,
                             onOnlyMine = app::setOnlyMine,
                             onOpen = app::openProvider,
-                            onBack = { app.show(Screen.START) },
+                            onNav = app::show,
                         )
                         Screen.SETTINGS -> SettingsScreen(
                             state,
@@ -53,7 +53,7 @@ class MainActivity : ComponentActivity() {
                             onPair = app::pair,
                             onSyncNow = { app.syncNowAsync() },
                             onUnpair = { app.unpair() },
-                            onBack = { app.show(Screen.START) },
+                            onNav = app::show,
                         )
                     }
                     MessageBar(state.message)
