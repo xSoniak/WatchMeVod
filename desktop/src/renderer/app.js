@@ -167,7 +167,9 @@ function providerChip(p, item) {
 function resultCard(item) {
   const groups = Object.keys(KIND_LABEL)
     .filter((k) => item.providers[k].length)
-    .map((k) => h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, KIND_LABEL[k]), ...item.providers[k].map((p) => providerChip(p, item))));
+    .map((k) => h('div', { class: 'pgroup' },
+      h('span', { class: 'plabel' }, KIND_LABEL[k]),
+      h('div', { class: 'pchips' }, ...item.providers[k].map((p) => providerChip(p, item)))));
   return h(
     'article',
     { class: 'result' },
@@ -285,9 +287,11 @@ async function saveSettings(patch) {
 function renderSettings() {
   const s = state.settings;
   $('#pause-on-leave').checked = s.pauseOnLeave;
+  $('#remote-overlay').checked = s.remoteOverlay !== false;
   $('#logo-source').value = s.logoSource;
   $('#logo-custom').value = s.logoCustom;
-  $('#logo-custom').disabled = s.logoSource !== 'custom';
+  // Pole własnego źródła i „Zapisz” mają sens tylko przy własnym źródle.
+  $('#logo-custom').hidden = $('#logo-save').hidden = s.logoSource !== 'custom';
   $('#logo-ids').textContent = state.services.map((x) => x.id).join(', ');
   $('#region').value = s.region;
   $('#language').value = s.language;
@@ -539,6 +543,7 @@ async function init() {
 
   for (const b of $$('#settings-tabs button')) b.addEventListener('click', () => showSettingsTab(b.dataset.tab));
   $('#pause-on-leave').addEventListener('change', (e) => saveSettings({ pauseOnLeave: e.target.checked }));
+  $('#remote-overlay').addEventListener('change', (e) => saveSettings({ remoteOverlay: e.target.checked }));
   $('#ext-store').addEventListener('click', () => wmv.ext.store());
   $('#ext-reload').addEventListener('click', () => renderExtensions());
   $('#ext-install').addEventListener('click', async () => {

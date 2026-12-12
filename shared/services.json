@@ -113,13 +113,26 @@
       "color": "#0B3D91",
       "drm": true,
       "home": "https://polsatboxgo.pl/",
-      "searchUrl": null,
+      "searchUrl": "https://polsatboxgo.pl/wyszukiwarka?q={q}",
       "justwatch": [
         "polsatboxgo"
       ],
       "match": [
         "^polsat box go"
       ]
+    },
+    {
+      "id": "netiago",
+      "name": "Netia Go",
+      "color": "#D1006F",
+      "drm": true,
+      "home": "https://go.netia.pl/",
+      "searchUrl": "https://go.netia.pl/wyszukiwarka?q={q}",
+      "justwatch": [],
+      "match": [
+        "^netia"
+      ],
+      "logoUrl": "https://go.netia.pl/favicon/dark/apple-touch-icon.png"
     },
     {
       "id": "tvpvod",

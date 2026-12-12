@@ -29,7 +29,8 @@ test('services.json ma unikalne id, poprawne pola i nie dubluje pakietów JustWa
       continue;
     }
     assert.match(s.home, /^https:\/\//);
-    assert.ok(s.justwatch.length, `${s.id} bez pakietu JustWatch`);
+    // Serwis spoza katalogu JustWatch (np. Netia Go) musi mieć własne logo.
+    assert.ok(s.justwatch.length || s.logoUrl, `${s.id} bez pakietu JustWatch i bez logoUrl`);
   }
 });
 
@@ -154,6 +155,31 @@ test('czyszczenie danych: domena główna także dla serwera w sieci domowej', (
   } finally {
     Module._load = orig;
   }
+});
+
+test('logowanie Google: osobny podpis przeglądarki tylko na stronach logowania', () => {
+  const Module = require('node:module');
+  const orig = Module._load;
+  Module._load = (req, ...a) => (req === 'electron' ? {} : orig(req, ...a));
+  try {
+    const { isGoogleSignIn } = require('../src/main/views.js');
+    assert.ok(isGoogleSignIn('https://accounts.google.com/v3/signin/identifier?continue=x'));
+    assert.ok(isGoogleSignIn('https://accounts.youtube.com/accounts/SetSID'));
+    assert.ok(!isGoogleSignIn('https://www.youtube.com/'));
+    assert.ok(!isGoogleSignIn('https://accounts.google.com.example.com/'));
+    assert.ok(!isGoogleSignIn('nie-adres'));
+  } finally {
+    Module._load = orig;
+  }
+});
+
+test('Netia Go i Polsat Box Go: wyszukiwanie na stronie serwisu', () => {
+  const services = loadServices(path.join(__dirname, '..', '..', 'shared', 'services.json'));
+  const netia = services.find((s) => s.id === 'netiago');
+  assert.ok(netia && netia.logoUrl.startsWith('https://'));
+  assert.equal(buildSearchUrl(netia, 'Gra o tron'), 'https://go.netia.pl/wyszukiwarka?q=Gra%20o%20tron');
+  const polsat = services.find((s) => s.id === 'polsatboxgo');
+  assert.equal(buildSearchUrl(polsat, 'Diuna'), 'https://polsatboxgo.pl/wyszukiwarka?q=Diuna');
 });
 
 test('scriptlety blokady reklam: jeden pakiet, każdy we własnym zakresie', () => {

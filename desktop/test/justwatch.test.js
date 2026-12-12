@@ -82,7 +82,7 @@ test('logotypy: JustWatch z pamięcią podręczną, własny folder, wyłączone'
   const logos = new Logos({ dir: path.join(dir, 'cache'), getSettings: () => cfg, justwatch: jw, services, fetchImpl });
 
   const a = await logos.all();
-  assert.deepEqual(Object.keys(a).sort(), ['netflix', 'twitch'], 'Twitch z katalogu US');
+  assert.deepEqual(Object.keys(a).sort(), ['netflix', 'netiago', 'twitch'], 'Twitch z katalogu US, Netia Go z logoUrl');
   assert.match(a.netflix, /^data:image\/png;base64,/);
   assert.ok(log.some((l) => l.url === 'https://images.justwatch.com/icon/1/s166/netflix.png'));
   const n = log.length;

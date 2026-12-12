@@ -3,7 +3,8 @@
 'use strict';
 
 (function () {
-  const SELECTOR = 'button:not([disabled]), a[href], input:not([type=hidden]), select, [data-focus]';
+  // Wyłączone pola pomijamy: focus() na nich nic nie robi i „kursor” utykał w miejscu.
+  const SELECTOR = 'button:not([disabled]), a[href], input:not([type=hidden]):not([disabled]), select:not([disabled]), [data-focus]';
 
   function visible(el) {
     if (el.closest('[hidden]')) return false;
@@ -44,10 +45,16 @@
       if (dir === 'right') { primary = b.left - a.right; ortho = Math.abs(dy); if (dx <= 0) continue; }
       if (dir === 'up') { primary = a.top - b.bottom; ortho = Math.abs(dx); if (dy >= 0) continue; }
       if (dir === 'down') { primary = b.top - a.bottom; ortho = Math.abs(dx); if (dy <= 0) continue; }
+      // W lewo/prawo tylko w tym samym rzędzie: na końcu rzędu kursor zostaje, zamiast skakać
+      // do zakładek albo w inne miejsce ekranu.
+      if ((dir === 'left' || dir === 'right') && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
       const score = Math.max(primary, 0) + ortho * 2;
       if (score < bestScore) { bestScore = score; best = el; }
     }
     if (best) {
+      // Wejście z dołu/góry w pasek zakładek trafia na zakładkę otwartą, nie na najbliższą.
+      const bar = best.closest('.subtabs, .navpill');
+      if (bar && !bar.contains(cur) && (dir === 'up' || dir === 'down')) best = bar.querySelector('button.active') || best;
       best.focus();
       best.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }

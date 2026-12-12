@@ -4,7 +4,10 @@
 // instaluje się wtedy tylko raz.
 'use strict';
 
-const { WebContentsView, session, shell } = require('electron');
+const path = require('node:path');
+const { app, WebContentsView, session, shell, ipcMain } = require('electron');
+
+const TV_REMOTE = path.join(__dirname, '..', 'preload', 'tv-remote.js');
 
 const BAR_HEIGHT = 48; // pasek serwisu w trybie desktop (rysuje go renderer)
 
@@ -16,6 +19,22 @@ function chromeUserAgent() {
 
 const SERVICES_PARTITION = 'persist:wmv-services';
 
+// Logowanie Google odrzuca Electrona udającego Chrome („Ta przeglądarka może nie być bezpieczna”),
+// a wpuszcza go, gdy przedstawia się uczciwie. Na stronach logowania Google wysyłamy więc
+// prawdziwy podpis Electrona, a wszędzie indziej podpis Chrome.
+const GOOGLE_SIGNIN_URLS = ['https://accounts.google.com/*', 'https://accounts.youtube.com/*'];
+function isGoogleSignIn(url) {
+  try {
+    const h = new URL(url).hostname;
+    return h === 'accounts.google.com' || h === 'accounts.youtube.com';
+  } catch {
+    return false;
+  }
+}
+function honestUserAgent() {
+  return app.userAgentFallback;
+}
+
 // „Domena główna” do czyszczenia danych jednego serwisu: play.hbomax.com -> hbomax.com, vod.tvp.pl -> tvp.pl
 function baseDomain(url) {
   const host = new URL(url).hostname;
@@ -25,8 +44,9 @@ function baseDomain(url) {
 }
 
 class ServiceViews {
-  constructor({ win, getMode, onState, hooks = {}, pauseOnLeave = () => true }) {
+  constructor({ win, getMode, onState, hooks = {}, pauseOnLeave = () => true, remoteOverlay = () => false }) {
     this.win = win;
+    this.remoteOverlay = remoteOverlay; // czy nakładka pilota ma działać (tryb TV + ustawienie)
     this.pauseOnLeave = pauseOnLeave;
     // hooks: prepare(session) raz, beforeOpen(id), created(wc), shown(wc), closed(wc) – blokada reklam i dodatki
     this.hooks = { prepare: async () => {}, beforeOpen: async () => {}, created() {}, shown() {}, closed() {}, contextMenu() {}, ...hooks };
@@ -48,6 +68,11 @@ class ServiceViews {
     if (this.prepared) return this.prepared;
     const ses = this.session;
     ses.setUserAgent(this.ua);
+    ses.registerPreloadScript({ type: 'frame', filePath: TV_REMOTE });
+    this.wireRemote();
+    ses.webRequest.onBeforeSendHeaders({ urls: GOOGLE_SIGNIN_URLS }, (d, cb) => {
+      cb({ requestHeaders: { ...d.requestHeaders, 'User-Agent': honestUserAgent() } });
+    });
     // Zgody: odtwarzanie chronione DRM i pełny ekran tak, resztę odmawiamy.
     // (Uprawnienia dodatków Chrome obsługuje biblioteka dodatków osobno.)
     ses.setPermissionRequestHandler((_wc, permission, cb, details) => {
@@ -56,6 +81,36 @@ class ServiceViews {
     });
     this.prepared = Promise.resolve(this.hooks.prepare(ses)).then(() => ses);
     return this.prepared;
+  }
+
+  // Nakładka pilota (preload/tv-remote.js): stan włączenia i prawdziwe zdarzenia myszy/klawiatury.
+  // Kliknięcie wysłane przez program strona traktuje jak kliknięcie użytkownika.
+  wireRemote() {
+    ipcMain.handle('wmv/remote-enabled', (e) => this.serviceOf(e.sender) !== null && this.remoteOverlay());
+    ipcMain.on('wmv/remote-input', (e, msg) => {
+      const wc = e.sender;
+      if (this.serviceOf(wc) === null || !this.remoteOverlay() || !msg) return;
+      const x = Math.round(Number(msg.x));
+      const y = Math.round(Number(msg.y));
+      if (msg.type === 'hover' && Number.isFinite(x) && Number.isFinite(y)) {
+        wc.sendInputEvent({ type: 'mouseMove', x, y });
+      } else if (msg.type === 'click' && Number.isFinite(x) && Number.isFinite(y)) {
+        wc.sendInputEvent({ type: 'mouseMove', x, y });
+        wc.sendInputEvent({ type: 'mouseDown', x, y, button: 'left', clickCount: 1 });
+        wc.sendInputEvent({ type: 'mouseUp', x, y, button: 'left', clickCount: 1 });
+      } else if (msg.type === 'key' && /^(Space|Escape|Left|Right|Up|Down|ArrowLeft|ArrowRight|ArrowUp|ArrowDown)$/.test(msg.key)) {
+        const keyCode = msg.key.replace(/^Arrow/, '');
+        wc.sendInputEvent({ type: 'keyDown', keyCode });
+        if (keyCode === 'Space') wc.sendInputEvent({ type: 'char', keyCode: ' ' });
+        wc.sendInputEvent({ type: 'keyUp', keyCode });
+      }
+    });
+  }
+
+  // Zmiana trybu (TV/desktop) albo ustawienia – otwarte serwisy włączają/wyłączają nakładkę.
+  updateRemote() {
+    const on = this.remoteOverlay();
+    for (const e of this.views.values()) if (!e.view.webContents.isDestroyed()) e.view.webContents.send('wmv/remote', on);
   }
 
   serviceOf(wc) {
@@ -99,7 +154,11 @@ class ServiceViews {
         },
       };
     });
-    wc.on('did-create-window', (child) => child.webContents.setUserAgent(this.ua));
+    wc.on('did-create-window', (child) => {
+      child.webContents.setUserAgent(this.ua);
+      this.followSignIn(child.webContents);
+    });
+    this.followSignIn(wc);
     wc.on('will-navigate', (e, url) => {
       if (!/^https?:/i.test(url)) {
         e.preventDefault();
@@ -157,6 +216,16 @@ class ServiceViews {
         e.preventDefault();
         this.hide();
       }
+    });
+  }
+
+  // navigator.userAgent strony musi zgadzać się z nagłówkiem: przed wejściem na logowanie Google
+  // przełączamy podpis karty, po wyjściu wracamy do Chrome.
+  followSignIn(wc) {
+    wc.on('did-start-navigation', (d) => {
+      if (!d.isMainFrame || d.isSameDocument) return;
+      const ua = isGoogleSignIn(d.url) ? honestUserAgent() : this.ua;
+      if (wc.getUserAgent() !== ua) wc.setUserAgent(ua);
     });
   }
 
@@ -305,4 +374,4 @@ function cleanTitle(title, serviceName) {
   return t === serviceName ? '' : t;
 }
 
-module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, SERVICES_PARTITION, baseDomain, cleanTitle };
+module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, SERVICES_PARTITION, baseDomain, cleanTitle, isGoogleSignIn };

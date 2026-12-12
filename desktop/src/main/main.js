@@ -114,6 +114,7 @@ function createWindow() {
     getMode: () => settings.get().uiMode,
     onState: (st) => send('views', st),
     pauseOnLeave: () => settings.get().pauseOnLeave,
+    remoteOverlay: () => settings.get().uiMode === 'tv' && settings.get().remoteOverlay,
     hooks: {
       prepare: async (ses) => {
         adblock.install(ses);
@@ -178,7 +179,7 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
     const out = settings.update(clean);
     if ('uiMode' in clean) applyMode(clean.uiMode);
@@ -347,7 +348,10 @@ app.whenReady().then(async () => {
     appVersion: app.getVersion(),
     onPaired: (d) => send('sync', { paired: d.name, status: sync.status() }),
   });
-  settings.onChange((s) => send('settings', s));
+  settings.onChange((s) => {
+    send('settings', s);
+    views?.updateRemote();
+  });
   registerIpc();
   createWindow();
   initWidevine();

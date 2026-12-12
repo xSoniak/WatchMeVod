@@ -10,6 +10,10 @@ bez przeklikiwania kolejnych platform.
   [castLabs Electron](https://github.com/castlabs/electron-releases).
 - **Tryb TV:** pełny ekran, duże kafelki, sterowanie strzałkami, pilotem albo padem. Wybór z listy
   (np. region) otwiera okno, z którego zawsze da się wyjść klawiszem Esc / przyciskiem B.
+- **Pilot w serwisach (tryb TV):** strony serwisów same nie obsługują strzałek, więc WatchMeVod nakłada
+  na nie ramkę zaznaczenia: strzałki przenoszą ją między kafelkami i przyciskami, Enter klika,
+  Backspace cofa. W odtwarzaczu strzałki przewijają film, a Enter pauzuje. Nakładka tylko rysuje ramkę
+  i klika – nie dotyka odtwarzania chronionego DRM. Można ją wyłączyć w Ustawieniach.
 - **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
   bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
   Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
@@ -30,7 +34,7 @@ bez przeklikiwania kolejnych platform.
 
 ## Obsługiwane serwisy
 
-Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, TVP VOD,
+Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, Netia Go, TVP VOD,
 Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv albo własny serwer) oraz **Jellyfin** (własny serwer).
 Adresy serwerów wpisujesz w Ustawienia → Konta serwisów; repozytorium nie zawiera żadnego adresu.
 Logo Jellyfina program bierze z Twojego serwera. Lista jest w [`shared/services.json`](shared/services.json); dodanie
@@ -40,8 +44,9 @@ serwisu to jeden wpis w tym pliku.
 
 - Na Linuxie dostępny jest wyłącznie Widevine **L3** (programowy). Serwisy ograniczają przez to jakość,
   na przykład Netflix do 720p–1080p. Tak samo jest w Chrome i Firefoksie na Linuxie i program tego nie obejdzie.
-- Logowanie przez Google bywa blokowane we „wbudowanych przeglądarkach”. Jeśli serwis ma logowanie
-  e-mailem, użyj go.
+- Google blokuje logowanie w programach, które podają się za Chrome („Ta przeglądarka może nie być
+  bezpieczna”). Dlatego na stronach logowania Google WatchMeVod przedstawia się jako to, czym jest
+  (Electron) – wtedy Google wpuszcza. Gdyby Google to zmienił, użyj logowania e-mailem, jeśli serwis je ma.
 - WatchMeVod nie obchodzi zabezpieczeń ani nie pobiera filmów. Otwiera oficjalne strony serwisów,
   w których logujesz się własnym kontem.
 
