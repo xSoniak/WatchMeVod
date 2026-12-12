@@ -37,6 +37,7 @@
   </header>
 
   <main>
+    <div id="now-playing" hidden></div>
     <section id="screen-start" class="screen">
       <div id="notice"></div>
       <h2>Moje platformy</h2>
@@ -58,13 +59,28 @@
     </section>
 
     <section id="screen-settings" class="screen" hidden>
-      <div class="card">
+      <nav id="settings-tabs" class="subtabs">
+        <button data-tab="ogolne">Ogólne</button>
+        <button data-tab="rozszerzenia">Rozszerzenia</button>
+        <button data-tab="reklamy">Blokowanie reklam</button>
+        <button data-tab="konta">Konta serwisów</button>
+        <button data-tab="wyglad">Wygląd</button>
+        <button data-tab="sync">Synchronizacja z TV</button>
+        <button data-tab="info">O programie</button>
+      </nav>
+      <div class="card" data-tab="ogolne">
+        <h3>Odtwarzanie</h3>
+        <label class="switch"><input type="checkbox" id="pause-on-leave"> Zatrzymuj film i dźwięk, gdy wracam z serwisu do ekranu głównego</label>
+        <p class="muted small-note">Gdy opcja jest wyłączona, film gra dalej w tle, a na ekranie głównym widać pastylkę
+          z informacją, co i gdzie leci.</p>
+      </div>
+      <div class="card" data-tab="ogolne">
         <h3>Moje platformy</h3>
         <p class="muted">Zaznacz serwisy, które masz. Trafiają na górę ekranu Start i do filtra wyszukiwarki.</p>
         <div id="platform-checks" class="checks"></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="ogolne">
         <h3>Region i język</h3>
         <div class="row">
           <label>Region dostępności
@@ -81,7 +97,7 @@
         </div>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="sync">
         <h3>Synchronizacja z Android TV</h3>
         <p class="muted">Komputer udostępnia ustawienia w sieci domowej. Na telewizorze wpisz adres i kod parowania.</p>
         <div class="row">
@@ -90,7 +106,7 @@
         <div id="sync-info"></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="reklamy">
         <h3>Blokowanie reklam</h3>
         <p class="muted">Filtry uBlock Origin i EasyList (silnik Ghostery), odświeżane co 24 h. Na YouTube dodatkowo
           pomijacz: jeśli reklama mimo to się pojawi, zostaje wyciszona i przewinięta. Serwisów płatnych
@@ -102,11 +118,12 @@
         </div>
       </div>
 
-      <div class="card">
-        <h3>Dodatki Chrome</h3>
+      <div class="card" data-tab="rozszerzenia">
+        <h3>Rozszerzenia (dodatki Chrome)</h3>
         <p class="muted">Rozszerzenia ze sklepu Chrome (np. Bitwarden do haseł, uBlock Origin Lite) działają we wszystkich
-          serwisach. Ich ikony są na pasku serwisu w trybie desktop. Obsługiwane są dodatki Manifest V3; niektóre
-          funkcje przeglądarki mogą działać częściowo.</p>
+          serwisach. „Otwórz” pokazuje okno dodatku (np. logowanie do Bitwardena). W serwisie ikona dodatku jest też na
+          pasku u góry, a jego funkcje (np. „Autouzupełnij”) w menu pod prawym przyciskiem myszy. Obsługiwane są dodatki
+          Manifest V3; niektóre funkcje przeglądarki mogą działać częściowo.</p>
         <div class="row">
           <button id="ext-store">Otwórz sklep Chrome</button>
           <button id="ext-reload" class="ghost small">Odśwież listę</button>
@@ -118,7 +135,7 @@
         <ul id="ext-list" class="ext-list"></ul>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="wyglad">
         <h3>Logotypy serwisów</h3>
         <p class="muted">Logotypy są znakami towarowymi serwisów, więc nie ma ich w kodzie programu.
           WatchMeVod pobiera je na Twój komputer z wybranego źródła.</p>
@@ -139,13 +156,13 @@
           (rozszerzenie .svg, .png, .webp lub .jpg).</p>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="konta">
         <h3>Dane logowania serwisów</h3>
         <p class="muted">Każdy serwis ma osobną sesję. „Wyczyść” wylogowuje i usuwa jego ciasteczka.</p>
         <div id="svc-data" class="checks"></div>
       </div>
 
-      <div class="card">
+      <div class="card" data-tab="info">
         <h3>O programie</h3>
         <p id="about" class="muted"></p>
         <p class="muted">Skróty: <b>F10</b>, <b>Ctrl+Backspace</b> albo <b>2× Esc</b> – powrót z serwisu.

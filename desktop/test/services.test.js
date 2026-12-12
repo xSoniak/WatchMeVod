@@ -70,3 +70,18 @@ test('rozpoznawanie ID dodatku ze sklepu Chrome', () => {
   assert.equal(fn('https://example.com/'), null);
   assert.equal(fn('zzzz'), null);
 });
+
+test('tytuł do pastylki „Teraz odtwarzane” bez nazwy serwisu', () => {
+  const Module = require('node:module');
+  const orig = Module._load;
+  Module._load = (req, ...a) => (req === 'electron' ? {} : orig(req, ...a));
+  try {
+    const { cleanTitle } = require('../src/main/views.js');
+    assert.equal(cleanTitle('Ed Sheeran - Shape of You (Official Music Video) - YouTube', 'YouTube'), 'Ed Sheeran - Shape of You (Official Music Video)');
+    assert.equal(cleanTitle('(3) YouTube', 'YouTube'), '');
+    assert.equal(cleanTitle('Netflix', 'Netflix'), '');
+    assert.equal(cleanTitle('Diuna | Disney+', 'Disney+'), 'Diuna');
+  } finally {
+    Module._load = orig;
+  }
+});

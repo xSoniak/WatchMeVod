@@ -18,6 +18,8 @@ bez przeklikiwania kolejnych platform.
   włączyć też dla innych serwisów.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
+- **Pastylka „Teraz odtwarzane”** na ekranie głównym: co i w którym serwisie gra, z pauzą i powrotem
+  jednym kliknięciem. Opcja w Ustawieniach zatrzymuje film przy wyjściu z serwisu (domyślnie włączona).
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
 - **Android TV:** w przygotowaniu ([plan](docs/ANDROID-TV.md)). Launcher natywnych aplikacji serwisów z tą samą wyszukiwarką.
@@ -76,6 +78,8 @@ Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być obj
   pobierają się przy pierwszym użyciu i odświeżają co 24 h, więc poprawki przychodzą bez aktualizacji programu.
 - Wszystkie serwisy dzielą jedną sesję przeglądarki. Logowania i tak są rozdzielone, bo każdy serwis ma
   inną domenę, a dodatek instaluje się raz. „Wyczyść” w Ustawieniach usuwa dane jednego serwisu.
+- Ustawienia → Rozszerzenia: lista dodatków z przyciskami „Otwórz” (okno dodatku, np. logowanie do
+  Bitwardena), „Ustawienia” i „Usuń”. W serwisie funkcje dodatków są też w menu pod prawym przyciskiem myszy.
 - Dodatki muszą być w formacie Manifest V3. Electron nie obsługuje wszystkich API Chrome, więc część
   funkcji dodatków może nie działać (Bitwarden: logowanie i sejf działają). Gdy blokada reklam jest
   gdzieś włączona, dodatki nie dostają `chrome.webRequest` (ograniczenie Electrona).

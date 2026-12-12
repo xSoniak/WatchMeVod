@@ -11,6 +11,7 @@ const { ElectronChromeExtensions } = require('electron-chrome-extensions');
 const { installChromeWebStore, installExtension, uninstallExtension } = require('electron-chrome-web-store');
 
 const STORE_URL = 'https://chromewebstore.google.com/';
+const SERVICES_PARTITION = 'persist:wmv-services'; // jak w views.js (bez importu, żeby uniknąć cyklu)
 
 class Extensions {
   constructor({ session, win, extensionsPath, userAgent }) {
@@ -47,7 +48,7 @@ class Extensions {
     return this.ready;
   }
 
-  popupWindow(url, width = 1000, height = 760) {
+  popupWindow(url, width = 1000, height = 760, { asTab = true } = {}) {
     const w = new BrowserWindow({
       width,
       height,
@@ -57,7 +58,7 @@ class Extensions {
       webPreferences: { session: this.session, sandbox: true, contextIsolation: true },
     });
     w.webContents.setUserAgent(this.ua);
-    this.api.addTab(w.webContents, w);
+    if (asTab) this.api.addTab(w.webContents, w);
     if (url) w.loadURL(url);
     return w;
   }
@@ -92,7 +93,31 @@ class Extensions {
       name: e.name,
       version: e.version,
       icon: iconOf(e),
+      hasPopup: !!pageOf(e, 'popup'),
+      hasOptions: !!pageOf(e, 'options'),
     }));
+  }
+
+  // Okno dodatku (popup, np. logowanie do Bitwardena) albo jego ustawienia – bez szukania ikony na pasku.
+  // Popup nie jest rejestrowany jako karta, żeby dodatek nadal widział stronę serwisu jako aktywną.
+  async openPage(id, kind) {
+    await this.init();
+    const ext = this.session.extensions.getExtension(id);
+    const page = ext && pageOf(ext, kind);
+    if (!page) throw new Error('Ten dodatek nie ma takiej strony.');
+    const url = `chrome-extension://${id}/${page.replace(/^\//, '')}`;
+    const w = kind === 'popup'
+      ? this.popupWindow(url, 420, 640, { asTab: false })
+      : this.popupWindow(url, 1000, 760, { asTab: false });
+    w.setTitle(ext.name);
+  }
+
+  contextMenuItems(wc, params) {
+    try {
+      return this.api ? this.api.getContextMenuItems(wc, params) : [];
+    } catch {
+      return [];
+    }
   }
 
   // Link ze sklepu (…/detail/nazwa/<id>) albo samo 32-znakowe ID.
@@ -116,10 +141,16 @@ function parseExtensionId(text) {
   return m ? m[1] : null;
 }
 
+function pageOf(ext, kind) {
+  const m = ext.manifest || {};
+  if (kind === 'popup') return (m.action || m.browser_action || {}).default_popup || null;
+  return (m.options_ui || {}).page || m.options_page || null;
+}
+
 function iconOf(ext) {
   const icons = ext.manifest?.icons || {};
   const size = Object.keys(icons).map(Number).sort((a, b) => b - a).find((s) => s <= 128) || Object.keys(icons)[0];
-  return size ? `crx://extension-icon/${ext.id}/${size}/2` : null;
+  return size ? `crx://extension-icon/${ext.id}/${size}/2?partition=${encodeURIComponent(SERVICES_PARTITION)}` : null;
 }
 
 module.exports = { Extensions, STORE_URL, parseExtensionId, pathFor: (userData) => path.join(userData, 'Extensions') };

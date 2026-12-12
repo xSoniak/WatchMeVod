@@ -13,6 +13,7 @@ const state = {
   lastResults: [],
   lastQuery: '',
   logos: {},
+  settingsTab: 'ogolne',
 };
 
 function h(tag, attrs = {}, ...children) {
@@ -52,7 +53,10 @@ function showScreen(name) {
   state.screen = name;
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${name}`;
   for (const b of $$('.tab')) b.classList.toggle('active', b.dataset.screen === name);
-  if (name === 'settings') renderSettings();
+  if (name === 'settings') {
+    renderSettings();
+    showSettingsTab(state.settingsTab);
+  }
   if (document.body.classList.contains('tv')) setTimeout(() => window.SpatialNav.focusFirst(), 0);
 }
 
@@ -184,6 +188,12 @@ async function runSearch(q) {
 
 // ---------- ustawienia ----------
 
+function showSettingsTab(tab) {
+  state.settingsTab = tab;
+  for (const c of $$('#screen-settings .card')) c.hidden = c.dataset.tab !== tab;
+  for (const b of $$('#settings-tabs button')) b.classList.toggle('active', b.dataset.tab === tab);
+}
+
 async function saveSettings(patch) {
   state.settings = await wmv.settings.update(patch);
   renderStart();
@@ -191,6 +201,7 @@ async function saveSettings(patch) {
 
 function renderSettings() {
   const s = state.settings;
+  $('#pause-on-leave').checked = s.pauseOnLeave;
   $('#logo-source').value = s.logoSource;
   $('#logo-custom').value = s.logoCustom;
   $('#logo-custom').disabled = s.logoSource !== 'custom';
@@ -268,6 +279,8 @@ async function renderExtensions(list) {
           h('li', {},
             x.icon ? h('img', { src: x.icon, alt: '' }) : null,
             h('span', {}, x.name, h('small', { class: 'muted' }, ` ${x.version}`)),
+            x.hasPopup ? h('button', { class: 'small', onclick: () => openExtPage(x, 'popup') }, 'Otwórz') : null,
+            x.hasOptions ? h('button', { class: 'ghost small', onclick: () => openExtPage(x, 'options') }, 'Ustawienia') : null,
             h('button', {
               class: 'ghost small',
               onclick: async () => {
@@ -277,6 +290,11 @@ async function renderExtensions(list) {
             }, 'Usuń')))
       : [h('li', { class: 'muted' }, 'Brak zainstalowanych dodatków.')]),
   );
+}
+
+async function openExtPage(x, kind) {
+  const r = await wmv.ext.open(x.id, kind);
+  if (r.error) toast(`${x.name}: ${r.error}`);
 }
 
 async function renderSync(status) {
@@ -322,7 +340,39 @@ function renderViews(v) {
         h('button', { class: 'svcbtn mini', style: { '--c': svc(id).color }, title: `Przełącz na ${svc(id).name}`, onclick: () => wmv.svc.show(id) }, svc(id).name)),
     );
   }
+  renderNowPlaying(v.media || []);
   if (state.screen === 'start') renderStart();
+}
+
+// Pastylki „Teraz odtwarzane”: co i w którym serwisie gra (albo stoi na pauzie) w tle.
+function renderNowPlaying(list) {
+  const box = $('#now-playing');
+  box.hidden = !list.length;
+  box.replaceChildren(
+    ...list.map((m) => {
+      const s = svc(m.id);
+      return h('div', { class: 'pill' + (m.playing ? ' playing' : ''), style: { '--c': s.color } },
+        h('button', {
+          class: 'pill-main',
+          'data-focus': true,
+          title: `Wróć do: ${s.name}`,
+          onclick: () => wmv.svc.show(m.id),
+        },
+        state.logos[s.id] ? h('img', { src: state.logos[s.id], alt: '' }) : h('span', { class: 'pill-dot' }),
+        h('span', { class: 'pill-text' },
+          h('b', {}, s.name),
+          h('span', {}, m.title ? ` · ${m.title}` : ''),
+          m.artist ? h('small', {}, ` · ${m.artist}`) : null),
+        h('span', { class: 'pill-state' }, m.playing ? 'gra' : 'pauza')),
+        h('button', {
+          class: 'pill-ctl',
+          title: m.playing ? 'Pauza' : 'Wznów',
+          onclick: () => wmv.svc.media(m.id, 'toggle'),
+        }, m.playing ? '⏸' : '▶'),
+        h('button', { class: 'pill-ctl', title: 'Zamknij serwis', onclick: () => wmv.svc.close(m.id) }, '✕'),
+      );
+    }),
+  );
 }
 
 function applyMode(mode) {
@@ -346,6 +396,8 @@ async function init() {
   $('#only-mine').addEventListener('change', renderResults);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
 
+  for (const b of $$('#settings-tabs button')) b.addEventListener('click', () => showSettingsTab(b.dataset.tab));
+  $('#pause-on-leave').addEventListener('change', (e) => saveSettings({ pauseOnLeave: e.target.checked }));
   $('#ext-store').addEventListener('click', () => wmv.ext.store());
   $('#ext-reload').addEventListener('click', () => renderExtensions());
   $('#ext-install').addEventListener('click', async () => {

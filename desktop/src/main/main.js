@@ -91,6 +91,7 @@ function createWindow() {
     win,
     getMode: () => settings.get().uiMode,
     onState: (st) => send('views', st),
+    pauseOnLeave: () => settings.get().pauseOnLeave,
     hooks: {
       prepare: async (ses) => {
         adblock.install(ses);
@@ -110,6 +111,7 @@ function createWindow() {
       created: (wc) => extensions?.addTab(wc),
       shown: (wc) => extensions?.selectTab(wc),
       closed: (wc) => extensions?.removeTab(wc),
+      contextMenu: (wc, params) => showContextMenu(wc, params),
     },
   });
   // Interfejs po przygotowaniu sesji serwisów (pasek dodatków potrzebuje gotowej obsługi dodatków).
@@ -123,6 +125,27 @@ function createWindow() {
   });
 }
 
+// Menu pod prawym przyciskiem w serwisie: edycja, nawigacja i pozycje dodatków (np. Bitwarden → Autouzupełnij).
+function showContextMenu(wc, params) {
+  const items = [];
+  if (params.isEditable) {
+    items.push({ role: 'cut', label: 'Wytnij' }, { role: 'copy', label: 'Kopiuj' }, { role: 'paste', label: 'Wklej' });
+  } else if (params.selectionText) {
+    items.push({ role: 'copy', label: 'Kopiuj' });
+  }
+  if (items.length) items.push({ type: 'separator' });
+  const h = wc.navigationHistory;
+  items.push(
+    { label: 'Wstecz', enabled: h.canGoBack(), click: () => h.goBack() },
+    { label: 'Dalej', enabled: h.canGoForward(), click: () => h.goForward() },
+    { label: 'Odśwież', click: () => wc.reload() },
+    { label: 'Wróć do WatchMeVod', click: () => views.hide() },
+  );
+  const ext = extensions ? extensions.contextMenuItems(wc, params) : [];
+  if (ext.length) items.push({ type: 'separator' }, ...ext);
+  Menu.buildFromTemplate(items).popup({ window: win });
+}
+
 function registerIpc() {
   ipcMain.handle('app:info', () => ({
     version: app.getVersion(),
@@ -133,7 +156,7 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
     const out = settings.update(clean);
     if ('uiMode' in clean) applyMode(clean.uiMode);
@@ -201,11 +224,21 @@ function registerIpc() {
       return { error: e.message, list: extensions.list() };
     }
   });
+  ipcMain.handle('ext:open', async (_e, { id, kind }) => {
+    await views.prepareSession();
+    try {
+      await extensions.openPage(String(id), kind === 'options' ? 'options' : 'popup');
+      return {};
+    } catch (e) {
+      return { error: e.message };
+    }
+  });
   ipcMain.handle('ext:remove', async (_e, id) => {
     await views.prepareSession();
     return extensions.remove(String(id));
   });
   ipcMain.handle('svc:state', () => views.emitState());
+  ipcMain.handle('svc:media', (_e, { id, action }) => views.mediaControl(id, action));
 
   ipcMain.handle('sync:status', () => sync.status());
   ipcMain.handle('sync:set', async (_e, enabled) => {

@@ -33,6 +33,7 @@ contextBridge.exposeInMainWorld('wmv', {
     nav: (a) => invoke('svc:nav', a),
     clear: (id) => invoke('svc:clear', id),
     state: () => invoke('svc:state'),
+    media: (id, action) => invoke('svc:media', { id, action }),
   },
   sync: {
     status: () => invoke('sync:status'),
@@ -45,6 +46,7 @@ contextBridge.exposeInMainWorld('wmv', {
     store: () => invoke('ext:store'),
     install: (idOrUrl) => invoke('ext:install', idOrUrl),
     remove: (id) => invoke('ext:remove', id),
+    open: (id, kind) => invoke('ext:open', { id, kind }),
   },
   openExternal: (url) => invoke('open:external', url),
   on: {

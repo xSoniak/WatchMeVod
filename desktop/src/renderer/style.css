@@ -135,7 +135,27 @@ body.tv .chip-icon { width: 24px; height: 24px; }
 .overview { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0 0; }
 .attrib { color: var(--muted); font-size: 12px; margin-top: 24px; }
 
+/* ---- teraz odtwarzane ---- */
+#now-playing { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.pill { display: flex; align-items: center; gap: 2px; background: var(--panel); border: 1px solid var(--line);
+  border-left: 4px solid var(--c); border-radius: 99px; padding: 3px 6px 3px 3px; max-width: 100%; }
+.pill.playing { box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 55%, transparent), 0 4px 18px #0006; }
+.pill-main { display: flex; align-items: center; gap: 10px; background: none; border: 0; border-radius: 99px; padding: 4px 10px 4px 4px; min-width: 0; }
+.pill-main img { width: 28px; height: 28px; border-radius: 50%; object-fit: contain; background: #0004; }
+.pill-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); margin: 0 6px; }
+.pill-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 52vw; }
+.pill-text small { color: var(--muted); }
+.pill-state { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.pill.playing .pill-state { color: #3ddc84; }
+.pill-ctl { background: none; border: 0; border-radius: 99px; width: 34px; height: 34px; padding: 0; }
+.pill-ctl:hover { background: #ffffff14; }
+body.tv .pill-main img { width: 38px; height: 38px; }
+body.tv .pill-ctl { width: 46px; height: 46px; }
+
 /* ---- ustawienia ---- */
+.subtabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.subtabs button { background: transparent; border-color: transparent; }
+.subtabs button.active { background: var(--panel2); border-color: var(--line); }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 18px; margin-bottom: 14px; max-width: 900px; }
 .card h3 { margin: 0 0 6px; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }

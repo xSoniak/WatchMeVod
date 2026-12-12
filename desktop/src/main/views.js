@@ -23,10 +23,11 @@ function baseDomain(url) {
 }
 
 class ServiceViews {
-  constructor({ win, getMode, onState, hooks = {} }) {
+  constructor({ win, getMode, onState, hooks = {}, pauseOnLeave = () => true }) {
     this.win = win;
+    this.pauseOnLeave = pauseOnLeave;
     // hooks: prepare(session) raz, beforeOpen(id), created(wc), shown(wc), closed(wc) – blokada reklam i dodatki
-    this.hooks = { prepare: async () => {}, beforeOpen: async () => {}, created() {}, shown() {}, closed() {}, ...hooks };
+    this.hooks = { prepare: async () => {}, beforeOpen: async () => {}, created() {}, shown() {}, closed() {}, contextMenu() {}, ...hooks };
     this.prepared = null;
     this.getMode = getMode;
     this.onState = onState; // (state) => void, wysyłane do renderera
@@ -70,7 +71,7 @@ class ServiceViews {
         webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false },
       });
       view.setBackgroundColor('#000000');
-      entry = { view, service, htmlFullscreen: false };
+      entry = { view, service, htmlFullscreen: false, media: { has: false, playing: false, title: null, artist: null } };
       this.views.set(service.id, entry);
       this.wire(entry);
       this.hooks.created(view.webContents);
@@ -114,9 +115,23 @@ class ServiceViews {
       this.layout();
     });
     const emit = () => this.emitState();
-    wc.on('did-navigate', emit);
+    wc.on('did-navigate', () => {
+      entry.media = { has: false, playing: false, title: null, artist: null };
+      emit();
+    });
     wc.on('did-navigate-in-page', emit);
-    wc.on('page-title-updated', emit);
+    wc.on('page-title-updated', () => (entry.media.has ? this.refreshMedia(entry) : emit()));
+    // Co i gdzie gra – do pastylki „Teraz odtwarzane”.
+    wc.on('media-started-playing', () => {
+      entry.media.has = true;
+      entry.media.playing = true;
+      this.refreshMedia(entry);
+    });
+    wc.on('media-paused', () => {
+      entry.media.playing = false;
+      this.refreshMedia(entry);
+    });
+    wc.on('context-menu', (_e, params) => this.hooks.contextMenu(wc, params));
     wc.on('did-start-loading', emit);
     wc.on('did-stop-loading', emit);
     // Powrót do WatchMeVod z wnętrza serwisu (klawiatura / pilot).
@@ -139,6 +154,43 @@ class ServiceViews {
     });
   }
 
+  // Tytuł z Media Session (YouTube, Netflix, HBO Max…) albo z tytułu strony.
+  async refreshMedia(entry) {
+    const wc = entry.view.webContents;
+    let meta = null;
+    try {
+      meta = await wc.executeJavaScript(
+        `(() => { const m = navigator.mediaSession && navigator.mediaSession.metadata;
+          return m && m.title ? { title: m.title, artist: m.artist || '' } : null; })()`,
+      );
+    } catch { /* strona w trakcie ładowania */ }
+    if (wc.isDestroyed()) return;
+    const pageTitle = cleanTitle(wc.getTitle(), entry.service.name);
+    entry.media.title = meta?.title || pageTitle || null;
+    entry.media.artist = meta?.artist || null;
+    this.emitState();
+  }
+
+  // Wykonuje skrypt we wszystkich ramkach strony serwisu (odtwarzacz bywa w iframe).
+  async inFrames(id, code) {
+    const wc = this.views.get(id)?.view.webContents;
+    if (!wc) return [];
+    return Promise.all(wc.mainFrame.framesInSubtree.map((f) => f.executeJavaScript(code).catch(() => null)));
+  }
+
+  pauseMedia(id) {
+    return this.inFrames(id, `document.querySelectorAll('video, audio').forEach((m) => { try { m.pause(); } catch {} }); true`);
+  }
+
+  async mediaControl(id, action) {
+    const entry = this.views.get(id);
+    if (!entry) return;
+    if (action === 'pause' || (action === 'toggle' && entry.media.playing)) return this.pauseMedia(id);
+    // Wznów: najpierw element, który już był odtwarzany, inaczej pierwszy na stronie.
+    return this.inFrames(id, `(() => { const all = [...document.querySelectorAll('video, audio')];
+      const m = all.find((x) => x.currentTime > 0) || all[0]; if (m) { m.play().catch(() => {}); return true; } return false; })()`);
+  }
+
   layout() {
     const entry = this.views.get(this.activeId);
     if (!entry) return;
@@ -150,7 +202,10 @@ class ServiceViews {
   show(id) {
     const entry = this.views.get(id);
     if (!entry) return;
-    if (this.activeId && this.activeId !== id) this.detach(this.activeId);
+    if (this.activeId && this.activeId !== id) {
+      if (this.pauseOnLeave()) this.pauseMedia(this.activeId);
+      this.detach(this.activeId);
+    }
     this.activeId = id;
     this.win.contentView.addChildView(entry.view);
     this.layout();
@@ -166,6 +221,7 @@ class ServiceViews {
 
   hide() {
     if (!this.activeId) return;
+    if (this.pauseOnLeave()) this.pauseMedia(this.activeId);
     this.detach(this.activeId);
     this.activeId = null;
     this.win.webContents.focus();
@@ -223,8 +279,20 @@ class ServiceViews {
       loading: wc ? wc.isLoading() : false,
       canGoBack: wc ? wc.navigationHistory.canGoBack() : false,
       canGoForward: wc ? wc.navigationHistory.canGoForward() : false,
+      media: [...this.views.entries()]
+        .filter(([, e]) => e.media.has)
+        .map(([mid, e]) => ({ id: mid, playing: e.media.playing, title: e.media.title, artist: e.media.artist })),
     });
   }
 }
 
-module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, SERVICES_PARTITION, baseDomain };
+// „Ed Sheeran - Shape of You - YouTube” -> „Ed Sheeran - Shape of You”, „(3) YouTube” -> „”
+function cleanTitle(title, serviceName) {
+  let t = String(title || '').replace(/^\(\d+\)\s*/, '').trim();
+  for (const suffix of [serviceName, 'YouTube', 'Netflix', 'Max', 'HBO Max', 'Disney+', 'Prime Video', 'Twitch']) {
+    t = t.replace(new RegExp(`\\s*[-|–·]\\s*${suffix.replace(/[+]/g, '\\+')}$`, 'i'), '');
+  }
+  return t === serviceName ? '' : t;
+}
+
+module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, SERVICES_PARTITION, baseDomain, cleanTitle };
