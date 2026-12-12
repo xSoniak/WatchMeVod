@@ -105,6 +105,9 @@ input[type=checkbox] { accent-color: var(--violet); width: 17px; height: 17px; }
 .tab:hover { background: var(--glass); }
 .tab.active { background: var(--grad-soft); color: #fff; box-shadow: 0 6px 22px rgba(124, 77, 255, .4); }
 .tab.active svg { opacity: 1; }
+/* Gradient liczony od krawędzi ramki: inaczej powtarza się pod przezroczystą ramką 1 px
+   (różowy pasek z lewej, niebieski z prawej). */
+.tab.active, .subtabs button.active, .search-go { background-origin: border-box; border-color: transparent; }
 .top-right { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
 .searchbox {
   display: flex; align-items: center; gap: 8px; min-width: 0;
