@@ -1,27 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv
+package app.watchmevod.core
 
 import android.app.Application
 import android.os.Build
 import android.provider.Settings
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import app.watchmevod.tv.data.Apps
-import app.watchmevod.tv.data.ContinueItem
-import app.watchmevod.tv.data.InstalledApp
-import app.watchmevod.tv.data.JustWatch
-import app.watchmevod.tv.data.JustWatchException
-import app.watchmevod.tv.data.Offers
-import app.watchmevod.tv.data.Prefs
-import app.watchmevod.tv.data.Provider
-import app.watchmevod.tv.data.Service
-import app.watchmevod.tv.data.Services
-import app.watchmevod.tv.data.SyncClient
-import app.watchmevod.tv.data.SyncException
-import app.watchmevod.tv.data.SyncLink
-import app.watchmevod.tv.data.SyncState
-import app.watchmevod.tv.data.Title
-import app.watchmevod.tv.data.TvSettings
+import app.watchmevod.core.data.Apps
+import app.watchmevod.core.data.ContinueItem
+import app.watchmevod.core.data.InstalledApp
+import app.watchmevod.core.data.JustWatch
+import app.watchmevod.core.data.JustWatchException
+import app.watchmevod.core.data.Offers
+import app.watchmevod.core.data.Prefs
+import app.watchmevod.core.data.Provider
+import app.watchmevod.core.data.Service
+import app.watchmevod.core.data.Services
+import app.watchmevod.core.data.SharedText
+import app.watchmevod.core.data.SyncClient
+import app.watchmevod.core.data.SyncException
+import app.watchmevod.core.data.SyncLink
+import app.watchmevod.core.data.SyncState
+import app.watchmevod.core.data.Title
+import app.watchmevod.core.data.TvSettings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -144,8 +145,9 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     private fun notInstalled(service: Service) {
-        if (apps.openStore(service)) toast("${service.name}: nie ma tej aplikacji na telewizorze – otwieram Sklep Google Play.")
-        else toast("${service.name}: nie ma tej aplikacji na telewizorze. Zainstaluj ją ze Sklepu Google Play.")
+        val where = apps.deviceName
+        if (apps.openStore(service)) toast("${service.name}: nie ma tej aplikacji na $where – otwieram Sklep Google Play.")
+        else toast("${service.name}: nie ma tej aplikacji na $where. Zainstaluj ją ze Sklepu Google Play.")
     }
 
     // ---------- oglądaj dalej ----------
@@ -189,6 +191,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(search = it.search.copy(loading = false, results = emptyList(), error = e.message)) }
             }
         }
+    }
+
+    /** Tekst udostępniony z innej aplikacji (telefon): wyszukiwarka z wyłuskanym tytułem. */
+    fun searchShared(text: String?) {
+        val title = SharedText.title(text) ?: return
+        show(Screen.SEARCH)
+        search(title)
     }
 
     fun visibleResults(s: UiState): List<Title> =
@@ -273,7 +282,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun unpair() = viewModelScope.launch {
         prefs.setSync(null)
         clearContinue()
-        _state.update { it.copy(syncMessage = "Rozłączono. Ustawienia zostały na telewizorze.") }
+        _state.update { it.copy(syncMessage = "Rozłączono. Ustawienia zostały na tym urządzeniu.") }
     }
 
     /** Ostatni zapis wygrywa: nowszy stan z komputera zapisujemy, nowszy z TV wysyłamy. */

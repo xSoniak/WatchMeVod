@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 /** Rodzaj oferty – kolejność jak w wersji na komputer. */
 enum class Kind(val label: String) {

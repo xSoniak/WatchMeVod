@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
@@ -124,9 +124,18 @@ class DataTest {
     @Test fun continueLimitPerService() {
         val items = (1..6).map { ContinueItem("y$it", "youtube", url = "https://www.youtube.com/watch?v=$it") } +
             ContinueItem("n1", "netflix", url = "https://www.netflix.com/watch/1")
-        assertEquals(listOf("y1", "y2", "y3", "n1"), app.watchmevod.tv.limitPerService(items, 3).map { it.key })
-        assertEquals(listOf("y1", "n1"), app.watchmevod.tv.limitPerService(items, 1).map { it.key })
-        assertEquals(5, app.watchmevod.tv.limitPerService(items, 9).count { it.serviceId == "youtube" })
+        assertEquals(listOf("y1", "y2", "y3", "n1"), app.watchmevod.core.limitPerService(items, 3).map { it.key })
+        assertEquals(listOf("y1", "n1"), app.watchmevod.core.limitPerService(items, 1).map { it.key })
+        assertEquals(5, app.watchmevod.core.limitPerService(items, 9).count { it.serviceId == "youtube" })
         assertEquals(3, Json { ignoreUnknownKeys = true }.decodeFromString(SyncState.serializer(), "{\"updatedAt\":1}").continuePerService)
+    }
+
+    @Test fun sharedTextTitle() {
+        assertEquals("Lupin", SharedText.title("Obejrzyj „Lupin” w serwisie Netflix: https://www.netflix.com/title/1"))
+        assertEquals("Auta 3", SharedText.title("Sprawdź Auta 3 w Disney+! https://www.disneyplus.com/x"))
+        assertEquals("The Last of Us", SharedText.title("Watch The Last of Us on Max https://play.max.com/x"))
+        assertEquals("Diuna", SharedText.title("Diuna - YouTube https://youtu.be/x"))
+        assertNull(SharedText.title("https://www.netflix.com/title/1"))
+        assertNull(SharedText.title(""))
     }
 }

@@ -3,7 +3,7 @@
 Wszystkie serwisy VOD w jednym programie i odpowiedź na pytanie **„gdzie obejrzę ten film?”**
 bez przeklikiwania kolejnych platform.
 
-*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop and Android TV / Google TV.*
+*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop, Android TV / Google TV and Android phones.*
 
 - **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
   serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
@@ -37,13 +37,16 @@ bez przeklikiwania kolejnych platform.
   **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
   Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
-  komputerze i trafia tylko na sparowany telewizor. Pozycję usuniesz krzyżykiem.
+  komputerze i trafia tylko na sparowany telewizor albo telefon. Pozycję usuniesz krzyżykiem.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
-- **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
+- **Synchronizacja PC ↔ Android TV / telefon** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
 - **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
   (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem
   i rząd „Oglądaj dalej” pobierany z komputera.
   Szczegóły: [docs/ANDROID-TV.md](docs/ANDROID-TV.md).
+- **Telefon z Androidem:** to samo w wersji na dotyk – Start z „Oglądaj dalej”, wyszukiwarka, parowanie
+  z komputerem, a do tego „Udostępnij → WatchMeVod” z dowolnej aplikacji, które od razu szuka tytułu.
+  Szczegóły: [docs/ANDROID-PHONE.md](docs/ANDROID-PHONE.md).
 
 ## Obsługiwane serwisy
 
@@ -130,9 +133,10 @@ desktop/   aplikacja na Linuxa (Electron, bez frameworka UI)
   src/main/      proces główny: widoki serwisów, JustWatch, logotypy, ustawienia, serwer synchronizacji
   src/renderer/  interfejs (HTML/CSS/JS), nawigacja przestrzenna dla trybu TV
   test/          testy node:test
-android-tv/ aplikacja na Android TV / Google TV (Kotlin, Compose for TV)
-  app/src/main/  dane (JustWatch, synchronizacja, aplikacje serwisów) i ekrany
-  app/src/test/  testy JUnit (na prawdziwym shared/services.json)
+android-tv/ aplikacje na Androida (Kotlin, Compose)
+  core/   wspólne: dane (JustWatch, synchronizacja, aplikacje serwisów), stan ekranów, testy JUnit
+  app/    Android TV / Google TV (Compose for TV)
+  phone/  telefon (Material 3)
 shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji
 docs/      plany i dokumentacja
 ```
@@ -150,8 +154,8 @@ z JustWatch ani z żadnym serwisem VOD.
 | castLabs Electron | MIT (+ Widevine CDM firmy Google) | silnik przeglądarki z DRM |
 | @ghostery/adblocker-electron | MPL-2.0 | blokowanie reklam |
 | electron-chrome-extensions, electron-chrome-web-store | MIT | dodatki Chrome |
-| AndroidX, Jetpack Compose, Compose for TV | Apache-2.0 | interfejs na Android TV |
-| OkHttp, kotlinx.serialization, Coil | Apache-2.0 | sieć, JSON, obrazki (Android TV) |
+| AndroidX, Jetpack Compose, Compose for TV, Material 3 | Apache-2.0 | interfejs na Androidzie |
+| OkHttp, kotlinx.serialization, Coil | Apache-2.0 | sieć, JSON, obrazki (Android) |
 
 Listy filtrów (EasyList, uBlock Origin) są pobierane w trakcie działania programu, nie są częścią repozytorium.
 

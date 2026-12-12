@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -19,7 +19,7 @@ data class Service(
     val needsUrl: Boolean = false,
     val android: AndroidApp = AndroidApp(),
 ) {
-    /** Wyrażenia z „match” – nazwy dostawców z JustWatch i nazwy aplikacji na telewizorze. */
+    /** Wyrażenia z „match” – nazwy dostawców z JustWatch i nazwy aplikacji na urządzeniu. */
     val matchers: List<Regex> by lazy { match.mapNotNull { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() } }
 
     /** Kolor marki jako ARGB (do tła kafelka). */
@@ -28,7 +28,13 @@ data class Service(
 }
 
 @Serializable
-data class AndroidApp(val packages: List<String> = emptyList(), val verified: Boolean = false)
+data class AndroidApp(
+    /** Pakiety aplikacji na Android TV. */
+    val packages: List<String> = emptyList(),
+    val verified: Boolean = false,
+    /** Pakiety aplikacji na telefon (nie zawsze te same co na TV). */
+    val phone: List<String> = emptyList(),
+)
 
 @Serializable
 private data class ServicesFile(val services: List<Service>)

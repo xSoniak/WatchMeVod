@@ -5,7 +5,7 @@
 Na Android TV serwisy **nie** działają w WebView. Netflix, Disney+, Prime i HBO Max blokują w nim
 odtwarzanie albo ograniczają je do niskiej jakości, a Widevine L1 (Full HD / 4K) mają tylko ich natywne
 aplikacje. Dlatego wersja na TV jest **launcherem i wyszukiwarką**. Sama niczego nie odtwarza
-i nie dotyka DRM.
+i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na telefon](ANDROID-PHONE.md).
 
 ## Co potrafi
 
@@ -29,7 +29,7 @@ i nie dotyka DRM.
 
 ## Jak rozpoznaje aplikacje serwisów
 
-`shared/services.json` → `android.packages`: najpierw szukane są znane nazwy pakietów, potem nazwa
+`shared/services.json` → `android.packages` (na telefonie `android.phone`): najpierw szukane są znane nazwy pakietów, potem nazwa
 aplikacji pasująca do `match` serwisu. `verified: true` oznacza, że pakiet i jego linki `https://`
 sprawdzono na prawdziwym telewizorze z Androidem TV 14 (`dumpsys package`, `intent-filter`).
 
@@ -51,8 +51,8 @@ Canal+ i CDA nie mają jeszcze wpisanych pakietów, więc aplikację rozpozna na
 
 ```sh
 cd android-tv
-./gradlew assembleDebug testDebugUnitTest   # APK debug (app.watchmevod.tv.debug) i testy
-./gradlew assembleRelease                   # APK release
+./gradlew :app:assembleDebug :core:testDebugUnitTest   # APK debug (app.watchmevod.tv.debug) i testy
+./gradlew :app:assembleRelease                         # APK release
 ```
 
 Potrzebny jest JDK 21 i Android SDK (`local.properties` z `sdk.dir`). Release podpisuje klucz
@@ -60,12 +60,12 @@ z pliku `android-tv/keystore.properties` (`storeFile`, `storePassword`, `keyAlia
 albo ze zmiennych `WMV_KEYSTORE_FILE`, `WMV_KEYSTORE_PASSWORD`, `WMV_KEY_ALIAS`, `WMV_KEY_PASSWORD`.
 Bez nich podpisuje klucz debug. Klucz i hasła nie trafiają do repozytorium.
 
-Lista serwisów jest kopiowana przy buildzie z `shared/services.json` do assets. To ta sama lista
+Lista serwisów jest kopiowana przy buildzie z `shared/services.json` do assets modułu `:core`. To ta sama lista
 co na komputerze.
 
 ## Testy
 
-- Testy JUnit (`app/src/test`): wczytanie prawdziwego `services.json`, dopasowanie ofert JustWatch,
+- Testy JUnit (`core/src/test`): wczytanie prawdziwego `services.json`, dopasowanie ofert JustWatch,
   grupowanie i jakość, odczyt odpowiedzi wyszukiwania, adres komputera, „ostatni zapis wygrywa”,
   dopasowanie nazw aplikacji, odczyt listy „oglądaj dalej”.
 - Ręcznie na emulatorze Google TV (obraz `google-tv`, 1080p): Start, nawigacja D-padem, wyszukiwarka

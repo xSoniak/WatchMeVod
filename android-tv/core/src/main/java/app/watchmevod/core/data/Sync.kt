@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -69,7 +69,7 @@ class SyncClient(private val http: OkHttpClient) {
     suspend fun getState(link: SyncLink): SyncState =
         call(link.host, link.port, "/v1/state", null, null, link.token) { json.decodeFromString(it) }
 
-    /** Wysyła stan telewizora; komputer przyjmie go, jeśli jest nowszy, i zawsze odsyła swój aktualny. */
+    /** Wysyła stan telewizora / telefonu; komputer przyjmie go, jeśli jest nowszy, i zawsze odsyła swój aktualny. */
     suspend fun putState(link: SyncLink, state: SyncState): SyncState =
         call(link.host, link.port, "/v1/state", "PUT", json.encodeToString(SyncState.serializer(), state), link.token) {
             json.decodeFromString(it)
@@ -102,7 +102,7 @@ class SyncClient(private val http: OkHttpClient) {
                 val text = res.body.string()
                 when {
                     res.isSuccessful -> parse(text)
-                    res.code == 401 -> throw SyncException("Komputer nie rozpoznaje już tego telewizora – połącz ponownie.", unauthorized = true)
+                    res.code == 401 -> throw SyncException("Komputer nie rozpoznaje już tego urządzenia – połącz ponownie.", unauthorized = true)
                     res.code == 403 -> throw SyncException(errorText(text))
                     res.code == 404 -> throw SyncException("Komputer ma starszą wersję WatchMeVod.", notFound = true)
                     else -> throw SyncException("Komputer odpowiedział błędem ${res.code}.")

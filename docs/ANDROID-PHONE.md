@@ -1,0 +1,47 @@
+# WatchMeVod na telefon z Androidem
+
+Wersja na telefon działa tak samo jak [wersja na TV](ANDROID-TV.md): to **launcher i wyszukiwarka**.
+Sama niczego nie odtwarza. Film otwiera się w aplikacji serwisu, która na telefonie ma własne DRM i pobieranie.
+
+Obie aplikacje są w tym samym projekcie (`android-tv/`) i dzielą moduł `:core`: listę serwisów,
+JustWatch, synchronizację z komputerem, rozpoznawanie aplikacji i stan ekranów. Osobny jest tylko
+interfejs (Material 3 zamiast Compose for TV).
+
+## Co potrafi
+
+- **Start:** wyszukiwarka, rząd „Oglądaj dalej” (po sparowaniu z komputerem) i kafelki serwisów:
+  „Moje platformy” na górze, „Pozostałe” niżej. Kafelek uruchamia aplikację serwisu, a gdy jej nie ma,
+  otwiera jej stronę w Sklepie Play (bez Sklepu Play: w przeglądarce).
+- **Wyszukiwarka „Gdzie obejrzę?”:** ta sama co na TV: oferty z JustWatch pogrupowane według rodzaju,
+  filtr „Tylko moje platformy”. Dotknięcie oferty otwiera film w aplikacji serwisu.
+- **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj
+  „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
+- **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
+  serwisu (1–5), parowanie z komputerem, wersja.
+- **Synchronizacja z komputerem:** jak na TV, ten sam protokół i ten sam kod parowania
+  ([protokół](../shared/sync-protocol.md)). Telefon i telewizor mogą być sparowane jednocześnie.
+  Działa tylko w sieci domowej, bo komputer nie wystawia niczego do internetu.
+
+## Aplikacje serwisów na telefonie
+
+Telefonowe aplikacje serwisów mają inne pakiety niż telewizyjne (np. Netflix `com.netflix.mediaclient`
+zamiast `com.netflix.ninja`). Są w `shared/services.json` → `android.phone`. Gdy pakietu nie ma na liście,
+aplikację rozpoznaje jej nazwa, a przycisk sklepu wyszukuje serwis w Sklepie Play po nazwie.
+
+## Budowanie
+
+```sh
+cd android-tv
+./gradlew :phone:assembleDebug :core:testDebugUnitTest   # APK debug (app.watchmevod.phone.debug) i testy
+./gradlew :phone:assembleRelease                          # APK release
+```
+
+Podpisywanie jak w wersji na TV (`keystore.properties` albo zmienne `WMV_*`). Obie aplikacje
+podpisuje ten sam klucz.
+
+## Testy
+
+- Testy JUnit w `core/src/test`: wspólne z wersją na TV, plus odczyt tytułu z udostępnionego tekstu.
+- Ręcznie na emulatorze Pixel 7 (Android 16): Start, rząd „Oglądaj dalej” i zmiana limitu z telefonu,
+  parowanie z serwerem z wersji na PC (`10.0.2.2`), wyszukiwarka, udostępnianie, uruchamianie
+  zainstalowanej aplikacji, Sklep Play w przeglądarce dla brakującej aplikacji, przycisk Wstecz.

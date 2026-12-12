@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
@@ -59,7 +59,7 @@ class Prefs(private val context: Context) {
         )
     }
 
-    /** Zmiana przez użytkownika na telewizorze: nowy znacznik czasu, żeby wygrała przy synchronizacji. */
+    /** Zmiana przez użytkownika na tym urządzeniu: nowy znacznik czasu, żeby wygrała przy synchronizacji. */
     suspend fun update(myPlatforms: Set<String>? = null, region: String? = null, language: String? = null, continuePerService: Int? = null) {
         context.store.edit { p ->
             continuePerService?.let { p[K.perService] = it.coerceIn(1, 5) }

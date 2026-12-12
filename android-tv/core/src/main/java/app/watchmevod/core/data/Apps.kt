@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -10,7 +10,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.graphics.drawable.toBitmap
 
-/** Zainstalowana aplikacja serwisu na telewizorze. */
+/** Zainstalowana aplikacja serwisu (na TV `banner` to baner aplikacji, na telefonie jej ikona). */
 data class InstalledApp(val packageName: String, val label: String, val banner: Bitmap?)
 
 /**
@@ -20,6 +20,15 @@ data class InstalledApp(val packageName: String, val label: String, val banner: 
  */
 class Apps(private val context: Context) {
     private val pm: PackageManager get() = context.packageManager
+
+    /** Telewizor (Android TV / Google TV) czy telefon – inne nazwy pakietów aplikacji serwisów. */
+    val isTv: Boolean by lazy { pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) }
+
+    /** Gdzie jest aplikacja – do komunikatów. */
+    val deviceName: String get() = if (isTv) "telewizorze" else "telefonie"
+
+    private fun packagesOf(s: Service): List<String> =
+        if (isTv) s.android.packages else s.android.phone + s.android.packages
 
     private data class Launchable(val pkg: String, val label: String)
 
@@ -43,7 +52,7 @@ class Apps(private val context: Context) {
         val out = LinkedHashMap<String, InstalledApp>()
         val taken = HashSet<String>()
         for (s in services) {
-            val hit = s.android.packages.firstNotNullOfOrNull { byPkg[it] }
+            val hit = packagesOf(s).firstNotNullOfOrNull { byPkg[it] }
                 ?: all.firstOrNull { it.pkg !in taken && labelMatches(s, it.label) }
                 ?: continue
             taken += hit.pkg
@@ -62,7 +71,7 @@ class Apps(private val context: Context) {
         d.toBitmap(w, h)
     }.getOrNull()
 
-    /** Uruchamia aplikację serwisu. false = nie ma jej na telewizorze. */
+    /** Uruchamia aplikację serwisu. false = nie ma jej na urządzeniu. */
     fun launch(app: InstalledApp?): Boolean {
         app ?: return false
         val intent = pm.getLeanbackLaunchIntentForPackage(app.packageName) ?: pm.getLaunchIntentForPackage(app.packageName) ?: return false
@@ -85,8 +94,17 @@ class Apps(private val context: Context) {
 
     /** Strona aplikacji w sklepie Google Play (dla niezainstalowanego serwisu). */
     fun openStore(service: Service): Boolean {
-        val pkg = service.android.packages.firstOrNull() ?: return false
-        return start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))
+        val pkg = (if (isTv) service.android.packages else service.android.phone).firstOrNull()
+        if (pkg != null) {
+            if (start(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")))) return true
+            // Telefon bez Sklepu Play: strona aplikacji w przeglądarce.
+            return !isTv && start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")))
+        }
+        // Pakietu na to urządzenie nie znamy – wyszukiwanie w sklepie po nazwie.
+        if (isTv) return false
+        val q = Uri.encode(service.name)
+        return start(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=$q&c=apps"))) ||
+            start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=$q&c=apps")))
     }
 
     private fun start(intent: Intent): Boolean = try {
@@ -99,7 +117,7 @@ class Apps(private val context: Context) {
     }
 
     companion object {
-        /** Czy nazwa aplikacji na telewizorze pasuje do serwisu (nazwa albo wyrażenia „match”). */
+        /** Czy nazwa aplikacji na urządzeniu pasuje do serwisu (nazwa albo wyrażenia „match”). */
         fun labelMatches(service: Service, label: String): Boolean {
             val l = label.trim()
             if (l.equals(service.name, ignoreCase = true)) return true

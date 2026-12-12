@@ -53,12 +53,12 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.watchmevod.tv.Screen
-import app.watchmevod.tv.UiState
-import app.watchmevod.tv.data.JustWatch
-import app.watchmevod.tv.data.Kind
-import app.watchmevod.tv.data.Provider
-import app.watchmevod.tv.data.Title
+import app.watchmevod.core.Screen
+import app.watchmevod.core.UiState
+import app.watchmevod.core.data.JustWatch
+import app.watchmevod.core.data.Kind
+import app.watchmevod.core.data.Provider
+import app.watchmevod.core.data.Title
 import coil3.compose.AsyncImage
 
 @Composable
@@ -142,7 +142,7 @@ fun SearchScreen(
                     Spacer(Modifier.width(18.dp))
                     val status = when {
                         s.loading -> "Szukam „${s.query}”…"
-                        s.error != null -> s.error
+                        s.error != null -> s.error.orEmpty()
                         s.searched -> "„${s.query}”: ${results.size} " + plural(results.size) +
                             (s.results.size - results.size).let { if (it > 0) " (ukryte: $it – nie ma ich w Twoich abonamentach)" else "" }
                         else -> ""

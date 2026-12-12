@@ -21,5 +21,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "WatchMeVodTV"
-include(":app")
+rootProject.name = "WatchMeVodAndroid"
+// :app – Android TV / Google TV, :phone – telefon, :core – część wspólna.
+include(":app", ":core", ":phone")

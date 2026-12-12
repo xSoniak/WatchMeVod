@@ -1,5 +1,5 @@
 {
-  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). server: serwis, który może działać na serwerze użytkownika (Plex, Jellyfin) – adres w domu i poza domem podaje użytkownik w Ustawieniach; webPath/searchPath doklejane do adresu serwera, probePath służy do sprawdzenia, czy serwer w domu odpowiada. needsUrl: bez adresu serwera serwis nie działa. logoUrl: zapasowe źródło logo, gdy nie ma go w JustWatch ani na serwerze. android: aplikacje na Android TV – packages to możliwe nazwy pakietów (pierwszy służy do otwarcia sklepu Google Play), verified = sprawdzone na prawdziwym telewizorze; gdy pakietu nie znamy, aplikacja TV szuka zainstalowanej aplikacji po nazwie (name i match).",
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). server: serwis, który może działać na serwerze użytkownika (Plex, Jellyfin) – adres w domu i poza domem podaje użytkownik w Ustawieniach; webPath/searchPath doklejane do adresu serwera, probePath służy do sprawdzenia, czy serwer w domu odpowiada. needsUrl: bez adresu serwera serwis nie działa. logoUrl: zapasowe źródło logo, gdy nie ma go w JustWatch ani na serwerze. android: aplikacje na Android TV – packages to możliwe nazwy pakietów (pierwszy służy do otwarcia sklepu Google Play), verified = sprawdzone na prawdziwym telewizorze; phone = pakiety aplikacji na telefon (nie zawsze te same co na TV); gdy pakietu nie znamy, aplikacja TV szuka zainstalowanej aplikacji po nazwie (name i match).",
   "version": 1,
   "services": [
     {
@@ -19,7 +19,10 @@
         "packages": [
           "com.netflix.ninja"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.netflix.mediaclient"
+        ]
       }
     },
     {
@@ -40,7 +43,10 @@
         "packages": [
           "com.wbd.stream"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.wbd.stream"
+        ]
       }
     },
     {
@@ -60,7 +66,10 @@
         "packages": [
           "com.disney.disneyplus"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.disney.disneyplus"
+        ]
       }
     },
     {
@@ -82,7 +91,10 @@
         "packages": [
           "com.amazon.amazonvideo.livingroom"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.amazon.avod.thirdpartyclient"
+        ]
       }
     },
     {
@@ -104,7 +116,8 @@
         "packages": [
           "com.apple.atve.androidtv.appletv"
         ],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -125,7 +138,10 @@
         "packages": [
           "com.skyshowtime.skyshowtime.google"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.skyshowtime.skyshowtime.google"
+        ]
       }
     },
     {
@@ -144,7 +160,8 @@
       ],
       "android": {
         "packages": [],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -164,7 +181,10 @@
         "packages": [
           "pl.cyfrowypolsat.cpgo"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "pl.cyfrowypolsat.cpgo"
+        ]
       }
     },
     {
@@ -181,7 +201,8 @@
       "logoUrl": "https://go.netia.pl/favicon/dark/apple-touch-icon.png",
       "android": {
         "packages": [],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -199,7 +220,8 @@
       ],
       "android": {
         "packages": [],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -219,7 +241,8 @@
       ],
       "android": {
         "packages": [],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -242,7 +265,10 @@
         "packages": [
           "com.google.android.youtube.tv"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "com.google.android.youtube"
+        ]
       }
     },
     {
@@ -260,7 +286,10 @@
         "packages": [
           "tv.twitch.android.app"
         ],
-        "verified": false
+        "verified": false,
+        "phone": [
+          "tv.twitch.android.app"
+        ]
       }
     },
     {
@@ -278,7 +307,8 @@
       ],
       "android": {
         "packages": [],
-        "verified": false
+        "verified": false,
+        "phone": []
       }
     },
     {
@@ -305,7 +335,10 @@
         "packages": [
           "com.plexapp.android"
         ],
-        "verified": false
+        "verified": false,
+        "phone": [
+          "com.plexapp.android"
+        ]
       }
     },
     {
@@ -330,7 +363,10 @@
         "packages": [
           "org.jellyfin.androidtv"
         ],
-        "verified": true
+        "verified": true,
+        "phone": [
+          "org.jellyfin.mobile"
+        ]
       }
     }
   ]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-package app.watchmevod.tv.data
+package app.watchmevod.core.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext

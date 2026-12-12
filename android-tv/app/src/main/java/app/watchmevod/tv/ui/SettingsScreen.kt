@@ -40,17 +40,11 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Text
 import app.watchmevod.tv.BuildConfig
-import app.watchmevod.tv.Screen
-import app.watchmevod.tv.UiState
-
-val PER_SERVICE = listOf(1 to "1 pozycja", 2 to "2 pozycje", 3 to "3 pozycje", 4 to "4 pozycje", 5 to "5 pozycji")
-
-val REGIONS = listOf(
-    "PL" to "Polska", "CZ" to "Czechy", "SK" to "Słowacja", "DE" to "Niemcy", "AT" to "Austria",
-    "GB" to "Wielka Brytania", "IE" to "Irlandia", "NL" to "Holandia", "FR" to "Francja", "ES" to "Hiszpania",
-    "IT" to "Włochy", "SE" to "Szwecja", "NO" to "Norwegia", "DK" to "Dania", "US" to "Stany Zjednoczone", "CA" to "Kanada",
-)
-val LANGUAGES = listOf("pl-PL" to "Polski", "en-US" to "English", "de-DE" to "Deutsch")
+import app.watchmevod.core.Screen
+import app.watchmevod.core.LANGUAGES
+import app.watchmevod.core.PER_SERVICE
+import app.watchmevod.core.REGIONS
+import app.watchmevod.core.UiState
 
 @Composable
 fun SettingsScreen(

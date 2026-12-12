@@ -49,10 +49,10 @@ import androidx.tv.material3.ClickableSurfaceDefaults
 import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
-import app.watchmevod.tv.Screen
-import app.watchmevod.tv.UiState
-import app.watchmevod.tv.data.ContinueItem
-import app.watchmevod.tv.data.Service
+import app.watchmevod.core.Screen
+import app.watchmevod.core.UiState
+import app.watchmevod.core.data.ContinueItem
+import app.watchmevod.core.data.Service
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow

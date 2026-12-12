@@ -7,13 +7,6 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Lista serwisów jest wspólna z wersją na komputer: shared/services.json trafia do assets przy budowaniu.
-val sharedAssets = layout.buildDirectory.dir("generated/sharedAssets")
-val copySharedServices by tasks.registering(Copy::class) {
-    from(rootProject.file("../shared/services.json"))
-    into(sharedAssets)
-}
-
 android {
     namespace = "app.watchmevod.tv"
     compileSdk {
@@ -28,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Numeracja RR.G.P jak w całym projekcie WatchMeVod; versionCode = RRGGPP.
-        versionCode = 260901
-        versionName = "26.9.1"
+        versionCode = 261000
+        versionName = "26.10.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -65,10 +58,6 @@ android {
         }
     }
 
-    sourceSets.getByName("main") {
-        assets.directories += sharedAssets.get().asFile.path
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -80,9 +69,8 @@ android {
     }
 }
 
-tasks.named("preBuild") { dependsOn(copySharedServices) }
-
 dependencies {
+    implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)
@@ -103,5 +91,4 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
 
-    testImplementation(libs.junit)
 }

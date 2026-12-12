@@ -177,12 +177,12 @@ fun Modifier.tvTextField(): Modifier {
     }
 }
 
-private data class NavTab(val screen: app.watchmevod.tv.Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
+private data class NavTab(val screen: app.watchmevod.core.Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 private val NAV_TABS = listOf(
-    NavTab(app.watchmevod.tv.Screen.START, "Start", androidx.compose.material.icons.Icons.Filled.Home),
-    NavTab(app.watchmevod.tv.Screen.SEARCH, "Szukaj", androidx.compose.material.icons.Icons.Filled.Search),
-    NavTab(app.watchmevod.tv.Screen.SETTINGS, "Ustawienia", androidx.compose.material.icons.Icons.Filled.Settings),
+    NavTab(app.watchmevod.core.Screen.START, "Start", androidx.compose.material.icons.Icons.Filled.Home),
+    NavTab(app.watchmevod.core.Screen.SEARCH, "Szukaj", androidx.compose.material.icons.Icons.Filled.Search),
+    NavTab(app.watchmevod.core.Screen.SETTINGS, "Ustawienia", androidx.compose.material.icons.Icons.Filled.Settings),
 )
 
 /**
@@ -191,7 +191,7 @@ private val NAV_TABS = listOf(
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-fun TopBar(current: app.watchmevod.tv.Screen, onNav: (app.watchmevod.tv.Screen) -> Unit, modifier: Modifier = Modifier) {
+fun TopBar(current: app.watchmevod.core.Screen, onNav: (app.watchmevod.core.Screen) -> Unit, modifier: Modifier = Modifier) {
     val active = remember { FocusRequester() }
     Box(modifier.fillMaxWidth()) {
         Brand(Modifier.align(Alignment.CenterStart))
