@@ -17,7 +17,7 @@ jest klientem. Nie ma chmury ani kont: dane nie wychodzą poza sieć domową.
 
 ```
 POST /v1/pair
-{ "code": "123456", "deviceName": "Sharp TV salon" }
+{ "code": "123456", "deviceName": "Living room TV" }
 
 200 { "token": "<base64url, 32 bajty>", "state": { ...stan... } }
 403 { "error": "pairing_closed" | "bad_code" }
