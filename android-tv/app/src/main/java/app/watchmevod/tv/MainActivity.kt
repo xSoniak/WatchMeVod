@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                             onToggle = app::toggleMine,
                             onRegion = { app.setRegion(it) },
                             onLanguage = { app.setLanguage(it) },
+                            onPerService = { app.setContinuePerService(it) },
                             onPair = app::pair,
                             onSyncNow = { app.syncNowAsync() },
                             onUnpair = { app.unpair() },

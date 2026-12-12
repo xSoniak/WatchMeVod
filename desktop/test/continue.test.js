@@ -72,7 +72,7 @@ test('konta: odrzucone adresy i limit pozycji', (t) => {
   assert.equal(l.length, 1);
   assert.equal(l[0].image, null);
   s.setAccount('youtube', Array.from({ length: 50 }, (_, i) => ({ title: `v${i}`, url: `https://www.youtube.com/watch?v=${i}` })));
-  assert.equal(s.list({}, { limit: 100 }).length, 30);
+  assert.equal(s.data.accounts.youtube.items.length, 30, 'z konta trzymamy najwyżej 30');
 });
 
 test('usunięte z listy: z konta nie wraca przy imporcie, z historii wraca po ponownym oglądaniu', (t) => {
@@ -104,4 +104,16 @@ test('zapis na dysku i adres wznowienia', (t) => {
   assert.match(it.resumeUrl, /[?&]t=125s/);
   assert.equal(resumeUrl({ serviceId: 'netflix', url: 'https://www.netflix.com/watch/1', position: 50 }), 'https://www.netflix.com/watch/1');
   assert.equal((fs.statSync(path.join(s.dir, 'continue.json')).mode & 0o777).toString(8), '600');
+});
+
+test('limit pozycji z jednego serwisu (domyślnie 3, ustawienie 1–5)', (t) => {
+  const s = store(t);
+  s.setAccount('youtube', Array.from({ length: 15 }, (_, i) => ({ title: `v${i}`, url: `https://www.youtube.com/watch?v=${i}` })));
+  s.setAccount('max', [1, 2].map((i) => ({ title: `M${i}`, url: `https://play.hbomax.com/video/watch/${i}` })));
+  const count = (l, id) => l.filter((x) => x.serviceId === id).length;
+  assert.equal(count(s.list({}), 'youtube'), 3);
+  assert.equal(count(s.list({ continuePerService: 1 }), 'youtube'), 1);
+  assert.equal(count(s.list({ continuePerService: 5 }), 'youtube'), 5);
+  assert.equal(count(s.list({ continuePerService: 9 }), 'youtube'), 3, 'spoza zakresu = domyślnie');
+  assert.equal(count(s.list({ continuePerService: 1 }), 'max'), 1);
 });

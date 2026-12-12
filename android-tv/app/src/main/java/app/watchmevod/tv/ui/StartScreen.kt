@@ -129,11 +129,11 @@ fun StartScreen(
                 }
             }
         }
-        if (state.cont.isNotEmpty()) item {
+        if (state.contVisible.isNotEmpty()) item {
             Column {
                 SectionTitle("Oglądaj dalej", Modifier.padding(horizontal = Edge))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 12.dp, horizontal = Edge)) {
-                    itemsIndexed(state.cont, key = { _, it -> it.key }) { i, it ->
+                    itemsIndexed(state.contVisible, key = { _, it -> it.key }) { i, it ->
                         ContinueCard(it, state, onClick = { onContinue(it) }, modifier = if (i == 0) Modifier.focusRequester(firstCont) else Modifier)
                     }
                 }
@@ -153,8 +153,8 @@ fun StartScreen(
         }
     }
     // Na start: pierwsza pozycja „Oglądaj dalej”, a bez niej pierwszy kafelek serwisu.
-    LaunchedEffect(state.services.isNotEmpty() && state.settings != null, state.cont.isNotEmpty()) {
-        runCatching { if (state.cont.isNotEmpty()) firstCont.requestFocus() else firstTile.requestFocus() }
+    LaunchedEffect(state.services.isNotEmpty() && state.settings != null, state.contVisible.isNotEmpty()) {
+        runCatching { if (state.contVisible.isNotEmpty()) firstCont.requestFocus() else firstTile.requestFocus() }
     }
 }
 

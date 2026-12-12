@@ -23,6 +23,8 @@ data class TvSettings(
     val language: String,
     val updatedAt: Long,
     val sync: SyncLink?,
+    /** „Oglądaj dalej”: najwyżej tyle pozycji z jednego serwisu (1–5), wspólne z komputerem. */
+    val continuePerService: Int = 3,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -37,6 +39,7 @@ class Prefs(private val context: Context) {
         val port = intPreferencesKey("syncPort")
         val token = stringPreferencesKey("syncToken")
         val pcName = stringPreferencesKey("syncPcName")
+        val perService = intPreferencesKey("continuePerService")
     }
 
     val flow: Flow<TvSettings> = context.store.data.map(::read)
@@ -52,12 +55,14 @@ class Prefs(private val context: Context) {
             language = p[K.language] ?: "pl-PL",
             updatedAt = p[K.updatedAt] ?: 0L,
             sync = if (token != null && host != null) SyncLink(host, p[K.port] ?: 47800, token, p[K.pcName].orEmpty()) else null,
+            continuePerService = (p[K.perService] ?: 3).coerceIn(1, 5),
         )
     }
 
     /** Zmiana przez użytkownika na telewizorze: nowy znacznik czasu, żeby wygrała przy synchronizacji. */
-    suspend fun update(myPlatforms: Set<String>? = null, region: String? = null, language: String? = null) {
+    suspend fun update(myPlatforms: Set<String>? = null, region: String? = null, language: String? = null, continuePerService: Int? = null) {
         context.store.edit { p ->
+            continuePerService?.let { p[K.perService] = it.coerceIn(1, 5) }
             myPlatforms?.let { p[K.mine] = it }
             region?.let { p[K.region] = it }
             language?.let { p[K.language] = it }
@@ -71,6 +76,7 @@ class Prefs(private val context: Context) {
             p[K.mine] = state.myPlatforms.toSet()
             p[K.region] = state.region
             p[K.language] = state.language
+            p[K.perService] = state.continuePerService.coerceIn(1, 5)
             p[K.updatedAt] = state.updatedAt
         }
     }

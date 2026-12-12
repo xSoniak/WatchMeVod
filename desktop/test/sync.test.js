@@ -12,6 +12,8 @@ test('ostatni zapis wygrywa', () => {
   assert.equal(mergeState({ updatedAt: 10 }, { updatedAt: 5, myPlatforms: [] }), null);
   assert.deepEqual(mergeState({ updatedAt: 10 }, { updatedAt: 20, myPlatforms: ['netflix'], uiMode: 'tv' }), { updatedAt: 20, myPlatforms: ['netflix'] });
   assert.equal(mergeState({ updatedAt: 0 }, { updatedAt: 1, myPlatforms: 'zle' }), null);
+  assert.deepEqual(mergeState({ updatedAt: 0 }, { updatedAt: 2, continuePerService: 5 }), { updatedAt: 2, continuePerService: 5 });
+  assert.deepEqual(mergeState({ updatedAt: 0 }, { updatedAt: 2, continuePerService: 0 }), { updatedAt: 2 });
 });
 
 test('parowanie i wymiana stanu przez HTTP', async (t) => {

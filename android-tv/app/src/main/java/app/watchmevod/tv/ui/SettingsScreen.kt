@@ -43,6 +43,8 @@ import app.watchmevod.tv.BuildConfig
 import app.watchmevod.tv.Screen
 import app.watchmevod.tv.UiState
 
+val PER_SERVICE = listOf(1 to "1 pozycja", 2 to "2 pozycje", 3 to "3 pozycje", 4 to "4 pozycje", 5 to "5 pozycji")
+
 val REGIONS = listOf(
     "PL" to "Polska", "CZ" to "Czechy", "SK" to "Słowacja", "DE" to "Niemcy", "AT" to "Austria",
     "GB" to "Wielka Brytania", "IE" to "Irlandia", "NL" to "Holandia", "FR" to "Francja", "ES" to "Hiszpania",
@@ -56,6 +58,7 @@ fun SettingsScreen(
     onToggle: (String) -> Unit,
     onRegion: (String) -> Unit,
     onLanguage: (String) -> Unit,
+    onPerService: (Int) -> Unit,
     onPair: (String, String) -> Unit,
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
@@ -111,10 +114,22 @@ fun SettingsScreen(
         }
         item {
             Card {
+                SectionTitle("Oglądaj dalej")
+                Text(
+                    "Rząd na ekranie Start z tym, co zaczęte – lista przychodzi z komputera. Tu ustawiasz, ile pozycji " +
+                        "pokazać z jednego serwisu (wspólne z komputerem). Które serwisy trafiają na listę, wybierasz na komputerze.",
+                    fontSize = 14.sp, color = Wmv.muted,
+                )
+                Spacer(Modifier.height(12.dp))
+                Pill("Z jednego serwisu: najwyżej ${settings?.continuePerService ?: 3}", { dialog = "perService" })
+            }
+        }
+        item {
+            Card {
                 SectionTitle("Połączenie z komputerem")
                 val link = settings?.sync
                 if (link != null) {
-                    Text("Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region i język są wspólne.",
+                    Text("Połączono z komputerem ${link.pcName} (${link.host}:${link.port}). Moje platformy, region, język i limit „Oglądaj dalej” są wspólne.",
                         fontSize = 14.sp, color = Wmv.text)
                     Spacer(Modifier.height(12.dp))
                     Row {
@@ -160,6 +175,9 @@ fun SettingsScreen(
     when (dialog) {
         "region" -> OptionDialog("Region", REGIONS, settings?.region ?: "PL", onRegion) { dialog = null }
         "language" -> OptionDialog("Język opisów", LANGUAGES, settings?.language ?: "pl-PL", onLanguage) { dialog = null }
+        "perService" -> OptionDialog(
+            "Oglądaj dalej: z jednego serwisu", PER_SERVICE, settings?.continuePerService ?: 3, onPerService,
+        ) { dialog = null }
     }
 }
 

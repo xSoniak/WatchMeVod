@@ -57,6 +57,15 @@ data class UiState(
 ) {
     /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów. */
     val mine: Set<String> get() = settings?.myPlatforms ?: installed.keys
+
+    /** „Oglądaj dalej” do pokazania: najwyżej N pozycji z jednego serwisu, kolejność z komputera. */
+    val contVisible: List<ContinueItem> get() = limitPerService(cont, settings?.continuePerService ?: 3)
+}
+
+fun limitPerService(items: List<ContinueItem>, max: Int): List<ContinueItem> {
+    val n = max.coerceIn(1, 5)
+    val count = HashMap<String, Int>()
+    return items.filter { (count[it.serviceId] ?: 0) < n && run { count[it.serviceId] = (count[it.serviceId] ?: 0) + 1; true } }
 }
 
 class AppState(app: Application) : AndroidViewModel(app) {
@@ -215,6 +224,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
         loadLogos()
     }
 
+    fun setContinuePerService(n: Int) = viewModelScope.launch {
+        prefs.update(continuePerService = n)
+        pushToPc()
+    }
+
     fun setLanguage(language: String) = viewModelScope.launch {
         prefs.update(language = language)
         pushToPc()
@@ -273,7 +287,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             when {
                 remote.updatedAt > local.updatedAt -> prefs.applyRemote(remote)
                 local.updatedAt > remote.updatedAt && mine != null -> {
-                    val answer = sync.putState(link, SyncState(1, local.updatedAt, mine.toList(), local.region, local.language))
+                    val answer = sync.putState(link, SyncState(1, local.updatedAt, mine.toList(), local.region, local.language, local.continuePerService))
                     SyncClient.newer(SyncState(updatedAt = local.updatedAt), answer)?.let { prefs.applyRemote(it) }
                 }
             }

@@ -20,7 +20,13 @@ const DEFAULT_SETTINGS = Object.freeze({ history: true, accounts: {}, profiles: 
 
 function continueSettings(s) {
   const c = s?.continueWatching || {};
-  return { history: c.history !== false, accounts: { ...(c.accounts || {}) }, profiles: { ...(c.profiles || {}) } };
+  const n = Number(s?.continuePerService);
+  return {
+    history: c.history !== false,
+    accounts: { ...(c.accounts || {}) },
+    profiles: { ...(c.profiles || {}) },
+    perService: Number.isInteger(n) && n >= 1 && n <= 5 ? n : 3,
+  };
 }
 
 function accountEnabled(s, id) {
@@ -180,7 +186,7 @@ class ContinueStore {
   }
 
   // Lista do pokazania: tylko włączone źródła, bez ukrytych, bez powtórzeń tytułu, od najnowszych.
-  list(settings, { limit = 20 } = {}) {
+  list(settings, { limit = 30 } = {}) {
     const cfg = continueSettings(settings);
     const all = [];
     if (cfg.history) all.push(...this.data.history);
@@ -191,6 +197,7 @@ class ContinueStore {
     all.sort((a, b) => b.updatedAt - a.updatedAt);
     const seenKey = new Set();
     const seenTitle = new Set();
+    const perService = {};
     const out = [];
     for (const it of all) {
       const hiddenAt = this.data.hidden[it.key];
@@ -198,6 +205,9 @@ class ContinueStore {
       if (hiddenAt && (it.source === 'account' || it.updatedAt <= hiddenAt)) continue;
       if (seenKey.has(it.key)) continue;
       if (it.title && seenTitle.has(titleKey(it))) continue;
+      // Najwyżej cfg.perService pozycji z jednego serwisu (np. YouTube nie zasłania reszty).
+      if ((perService[it.serviceId] || 0) >= cfg.perService) continue;
+      perService[it.serviceId] = (perService[it.serviceId] || 0) + 1;
       seenKey.add(it.key);
       if (it.title) seenTitle.add(titleKey(it));
       const progress = it.progress ?? (it.duration ? Math.min(1, (it.position || 0) / it.duration) : null);

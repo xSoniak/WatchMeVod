@@ -19,6 +19,8 @@ data class SyncState(
     val myPlatforms: List<String> = emptyList(),
     val region: String = "PL",
     val language: String = "pl-PL",
+    /** „Oglądaj dalej”: najwyżej tyle pozycji z jednego serwisu (1–5). */
+    val continuePerService: Int = 3,
 )
 
 /** Pozycja „oglądaj dalej” z komputera (GET /v1/continue). */

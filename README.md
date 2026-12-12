@@ -35,6 +35,7 @@ bez przeklikiwania kolejnych platform.
   źródeł: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” Twoich kont (YouTube, Netflix,
   HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie.
   **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
+  Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na
   komputerze i trafia tylko na sparowany telewizor. Pozycję usuniesz krzyżykiem.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.

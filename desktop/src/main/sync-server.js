@@ -21,12 +21,15 @@ function lanAddresses() {
 }
 
 // Ostatni zapis wygrywa: zwraca łatkę do zastosowania lokalnie albo null.
+const validPerService = (n) => Number.isInteger(n) && n >= 1 && n <= 5;
+
 function mergeState(local, incoming) {
   if (!incoming || typeof incoming.updatedAt !== 'number') return null;
   if (incoming.updatedAt <= (local.updatedAt || 0)) return null;
   const patch = { updatedAt: incoming.updatedAt };
   for (const k of SYNCED) if (k in incoming) patch[k] = incoming[k];
   if (patch.myPlatforms && !Array.isArray(patch.myPlatforms)) return null;
+  if ('continuePerService' in patch && !validPerService(patch.continuePerService)) delete patch.continuePerService;
   return patch;
 }
 

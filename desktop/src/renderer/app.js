@@ -191,6 +191,7 @@ function initContRow() {
 async function renderContSettings(st) {
   const c = { history: true, accounts: {}, profiles: {}, ...(state.settings.continueWatching || {}) };
   $('#cont-history').checked = c.history !== false;
+  $('#cont-per-service').value = String(state.settings.continuePerService || 3);
   st = st || (await wmv.cont.status());
   const save = (accounts) => saveSettings({ continueWatching: { ...c, accounts } });
   $('#cont-accounts').replaceChildren(
@@ -649,6 +650,7 @@ async function init() {
   $('#remote-overlay').addEventListener('change', (e) => saveSettings({ remoteOverlay: e.target.checked }));
   $('#cont-history').addEventListener('change', (e) =>
     saveSettings({ continueWatching: { ...(state.settings.continueWatching || {}), history: e.target.checked } }));
+  $('#cont-per-service').addEventListener('change', (e) => saveSettings({ continuePerService: Number(e.target.value) }));
   $('#cont-refresh').addEventListener('click', async () => {
     $('#cont-status').textContent = 'Pobieranie z kont…';
     renderContSettings(await wmv.cont.refresh());

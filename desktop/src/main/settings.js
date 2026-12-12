@@ -17,13 +17,14 @@ const DEFAULTS = Object.freeze({
   remoteOverlay: true, // tryb TV: nakładka pilota na stronach serwisów (strzałki + Enter)
   // „Oglądaj dalej”: własna historia + import z kont; accounts[id] === false wyłącza import z danego serwisu
   continueWatching: { history: true, accounts: {} },
+  continuePerService: 3, // „Oglądaj dalej”: najwyżej tyle pozycji z jednego serwisu (1–5), wspólne z TV
   serviceUrls: {}, // serviceId -> adres własnego serwera (Jellyfin)
-  updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
+  updatedAt: 0, // znacznik zmian synchronizowanych (pola SYNCED)
   sync: { enabled: false, port: 47800, devices: [] },
 });
 
 // Pola, które przechodzą przez synchronizację PC <-> TV.
-const SYNCED = ['myPlatforms', 'region', 'language'];
+const SYNCED = ['myPlatforms', 'region', 'language', 'continuePerService'];
 
 class Settings {
   constructor(dir) {

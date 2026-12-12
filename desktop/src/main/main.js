@@ -188,7 +188,11 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService'];
+    if ('continuePerService' in (patch || {})) {
+      const n = Number(patch.continuePerService);
+      if (!(Number.isInteger(n) && n >= 1 && n <= 5)) delete patch.continuePerService;
+    }
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
     const prev = settings.get();
     const out = settings.update(clean);

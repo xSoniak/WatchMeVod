@@ -44,11 +44,13 @@ Stan:
   "updatedAt": 1765540000000,
   "myPlatforms": ["netflix", "max"],
   "region": "PL",
-  "language": "pl-PL"
+  "language": "pl-PL",
+  "continuePerService": 3
 }
 ```
 
 - `myPlatforms` to identyfikatory z `shared/services.json`.
+- `continuePerService` (od 26.9.1, 1–5, domyślnie 3): ile pozycji „Oglądaj dalej” pokazać z jednego serwisu. Wartość spoza zakresu serwer pomija.
 - Inne pola w `PUT` serwer ignoruje.
 - Konflikty rozwiązuje zasada „ostatni zapis wygrywa”: `PUT` zostaje przyjęty tylko wtedy, gdy `updatedAt` klienta jest nowsze od stanu serwera. Odpowiedź zawsze zawiera aktualny stan serwera, który klient zapisuje u siebie.
 - `401`: token nieważny (urządzenie usunięte na komputerze), więc klient wraca do parowania.
@@ -59,7 +61,7 @@ Stan:
 GET /v1/continue         Authorization: Bearer <token>
 ```
 
-Odpowiedź: `{ "items": [ ... ] }`, najwyżej 20 pozycji, od najnowszych. Każda pozycja:
+Odpowiedź: `{ "items": [ ... ] }`, najwyżej 30 pozycji, od najnowszych, i najwyżej `continuePerService` z jednego serwisu. Każda pozycja:
 
 | pole | opis |
 |---|---|

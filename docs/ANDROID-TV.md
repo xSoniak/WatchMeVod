@@ -15,7 +15,8 @@ i nie dotyka DRM.
 - **Oglądaj dalej:** po sparowaniu z komputerem na górze Startu jest rząd z tym, co zaczęte
   (lista z komputera: `GET /v1/continue`). Karta otwiera odcinek lub film w aplikacji serwisu, a bez
   aplikacji – jej stronę w Sklepie Play. Ostatnia lista jest zapamiętana, więc widać ją od razu po starcie;
-  odświeża się przy każdym powrocie do aplikacji. Które serwisy trafiają na listę, ustawiasz na komputerze.
+  odświeża się przy każdym powrocie do aplikacji. Które serwisy trafiają na listę, ustawiasz na komputerze;
+  ile pozycji z jednego serwisu (1–5, domyślnie 3) – w Ustawieniach na TV albo na komputerze (wartość jest wspólna).
 - **Wyszukiwarka „Gdzie obejrzę?”:** JustWatch (publiczne API, bez klucza). Oferty są pogrupowane
   (abonament, za darmo, z reklamami, wypożyczenie, kupno, w kinie), z najlepszą jakością i oznaczeniem
   „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
