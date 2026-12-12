@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <style name="Theme.WatchMeVod" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/wmv_bg</item>
+        <item name="android:colorAccent">@color/wmv_violet</item>
+    </style>
+    <color name="wmv_bg">#FF0A0F1B</color>
+    <color name="wmv_violet">#FF7C4DFF</color>
+</resources>

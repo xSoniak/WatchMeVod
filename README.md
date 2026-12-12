@@ -3,7 +3,7 @@
 Wszystkie serwisy VOD w jednym programie i odpowiedź na pytanie **„gdzie obejrzę ten film?”**
 bez przeklikiwania kolejnych platform.
 
-*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop now, Android TV next.*
+*All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop and Android TV / Google TV.*
 
 - **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
   serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
@@ -32,7 +32,9 @@ bez przeklikiwania kolejnych platform.
   jednym kliknięciem. Opcja w Ustawieniach zatrzymuje film przy wyjściu z serwisu (domyślnie włączona).
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
-- **Android TV:** w przygotowaniu ([plan](docs/ANDROID-TV.md)). Launcher natywnych aplikacji serwisów z tą samą wyszukiwarką.
+- **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
+  (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem.
+  Szczegóły: [docs/ANDROID-TV.md](docs/ANDROID-TV.md).
 
 ## Obsługiwane serwisy
 
@@ -116,6 +118,9 @@ desktop/   aplikacja na Linuxa (Electron, bez frameworka UI)
   src/main/      proces główny: widoki serwisów, JustWatch, logotypy, ustawienia, serwer synchronizacji
   src/renderer/  interfejs (HTML/CSS/JS), nawigacja przestrzenna dla trybu TV
   test/          testy node:test
+android-tv/ aplikacja na Android TV / Google TV (Kotlin, Compose for TV)
+  app/src/main/  dane (JustWatch, synchronizacja, aplikacje serwisów) i ekrany
+  app/src/test/  testy JUnit (na prawdziwym shared/services.json)
 shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji
 docs/      plany i dokumentacja
 ```
@@ -133,6 +138,8 @@ z JustWatch ani z żadnym serwisem VOD.
 | castLabs Electron | MIT (+ Widevine CDM firmy Google) | silnik przeglądarki z DRM |
 | @ghostery/adblocker-electron | MPL-2.0 | blokowanie reklam |
 | electron-chrome-extensions, electron-chrome-web-store | MIT | dodatki Chrome |
+| AndroidX, Jetpack Compose, Compose for TV | Apache-2.0 | interfejs na Android TV |
+| OkHttp, kotlinx.serialization, Coil | Apache-2.0 | sieć, JSON, obrazki (Android TV) |
 
 Listy filtrów (EasyList, uBlock Origin) są pobierane w trakcie działania programu, nie są częścią repozytorium.
 

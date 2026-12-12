@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.watchmevod.tv.data
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.io.IOException
+
+/** Stan wymieniany z komputerem (shared/sync-protocol.md, wersja 1). */
+@Serializable
+data class SyncState(
+    val version: Int = 1,
+    val updatedAt: Long = 0,
+    val myPlatforms: List<String> = emptyList(),
+    val region: String = "PL",
+    val language: String = "pl-PL",
+)
+
+@Serializable
+data class PcInfo(val app: String = "", val version: String = "", val host: String = "", val protocol: Int = 0)
+
+@Serializable
+private data class PairRequest(val code: String, val deviceName: String)
+
+@Serializable
+private data class PairResponse(val token: String, val state: SyncState)
+
+@Serializable
+private data class ErrorResponse(val error: String = "")
+
+class SyncException(message: String, val unauthorized: Boolean = false) : Exception(message)
+
+class SyncClient(private val http: OkHttpClient) {
+    private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val jsonType = "application/json; charset=utf-8".toMediaType()
+
+    suspend fun info(host: String, port: Int): PcInfo = call(host, port, "/v1/info", null, null) { json.decodeFromString(it) }
+
+    /** Parowanie kodem z komputera; zwraca token i stan komputera. */
+    suspend fun pair(host: String, port: Int, code: String, deviceName: String): Pair<String, SyncState> {
+        val body = json.encodeToString(PairRequest.serializer(), PairRequest(code.trim(), deviceName))
+        val r: PairResponse = call(host, port, "/v1/pair", "POST", body) { json.decodeFromString(it) }
+        return r.token to r.state
+    }
+
+    suspend fun getState(link: SyncLink): SyncState =
+        call(link.host, link.port, "/v1/state", null, null, link.token) { json.decodeFromString(it) }
+
+    /** Wysyła stan telewizora; komputer przyjmie go, jeśli jest nowszy, i zawsze odsyła swój aktualny. */
+    suspend fun putState(link: SyncLink, state: SyncState): SyncState =
+        call(link.host, link.port, "/v1/state", "PUT", json.encodeToString(SyncState.serializer(), state), link.token) {
+            json.decodeFromString(it)
+        }
+
+    private suspend fun <T> call(
+        host: String, port: Int, path: String, method: String?, body: String?, token: String? = null, parse: (String) -> T,
+    ): T = withContext(Dispatchers.IO) {
+        val url = "http://${hostForUrl(host)}:$port$path"
+        val b = Request.Builder().url(url)
+        if (token != null) b.header("Authorization", "Bearer $token")
+        if (method != null) b.method(method, (body ?: "{}").toRequestBody(jsonType))
+        try {
+            http.newCall(b.build()).execute().use { res ->
+                val text = res.body.string()
+                when {
+                    res.isSuccessful -> parse(text)
+                    res.code == 401 -> throw SyncException("Komputer nie rozpoznaje już tego telewizora – połącz ponownie.", unauthorized = true)
+                    res.code == 403 -> throw SyncException(errorText(text))
+                    else -> throw SyncException("Komputer odpowiedział błędem ${res.code}.")
+                }
+            }
+        } catch (e: IOException) {
+            throw SyncException("Brak połączenia z komputerem $host:$port. Sprawdź, czy WatchMeVod na komputerze ma włączoną synchronizację.")
+        }
+    }
+
+    private fun errorText(text: String): String =
+        when (runCatching { json.decodeFromString<ErrorResponse>(text).error }.getOrDefault("")) {
+            "bad_code" -> "Zły kod. Sprawdź 6 cyfr na komputerze."
+            "pairing_closed" -> "Kod wygasł albo parowanie jest zamknięte. Wygeneruj nowy kod na komputerze."
+            else -> "Komputer odrzucił połączenie."
+        }
+
+    companion object {
+        private fun hostForUrl(host: String) = if (host.contains(':') && !host.startsWith('[')) "[$host]" else host
+
+        /** „192.168.1.10:47800” albo samo „192.168.1.10” -> (host, port). */
+        fun parseAddress(text: String, defaultPort: Int = 47800): Pair<String, Int>? {
+            val t = text.trim().removePrefix("http://").trimEnd('/')
+            if (t.isEmpty()) return null
+            val m = Regex("""^([A-Za-z0-9.\-]+)(?::(\d{1,5}))?$""").matchEntire(t) ?: return null
+            val port = m.groupValues[2].toIntOrNull() ?: defaultPort
+            if (port !in 1..65535) return null
+            return m.groupValues[1] to port
+        }
+
+        /** Ostatni zapis wygrywa (jak na komputerze). Zwraca stan do zapisania lokalnie albo null. */
+        fun newer(local: SyncState, remote: SyncState): SyncState? = if (remote.updatedAt > local.updatedAt) remote else null
+    }
+}

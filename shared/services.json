@@ -1,5 +1,5 @@
 {
-  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). server: serwis, który może działać na serwerze użytkownika (Plex, Jellyfin) – adres w domu i poza domem podaje użytkownik w Ustawieniach; webPath/searchPath doklejane do adresu serwera, probePath służy do sprawdzenia, czy serwer w domu odpowiada. needsUrl: bez adresu serwera serwis nie działa. logoUrl: zapasowe źródło logo, gdy nie ma go w JustWatch ani na serwerze.",
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). server: serwis, który może działać na serwerze użytkownika (Plex, Jellyfin) – adres w domu i poza domem podaje użytkownik w Ustawieniach; webPath/searchPath doklejane do adresu serwera, probePath służy do sprawdzenia, czy serwer w domu odpowiada. needsUrl: bez adresu serwera serwis nie działa. logoUrl: zapasowe źródło logo, gdy nie ma go w JustWatch ani na serwerze. android: aplikacje na Android TV – packages to możliwe nazwy pakietów (pierwszy służy do otwarcia sklepu Google Play), verified = sprawdzone na prawdziwym telewizorze; gdy pakietu nie znamy, aplikacja TV szuka zainstalowanej aplikacji po nazwie (name i match).",
   "version": 1,
   "services": [
     {
@@ -14,7 +14,13 @@
       ],
       "match": [
         "^netflix"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.netflix.ninja"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "max",
@@ -29,7 +35,13 @@
       "match": [
         "^(hbo )?max\\b",
         "^hbo max"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.wbd.stream"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "disney",
@@ -43,7 +55,13 @@
       ],
       "match": [
         "^disney ?(\\+|plus)"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.disney.disneyplus"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "prime",
@@ -59,7 +77,13 @@
       "match": [
         "^amazon prime video",
         "^prime video"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.amazon.amazonvideo.livingroom"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "appletv",
@@ -75,7 +99,13 @@
       "match": [
         "^apple tv ?(\\+|plus)$",
         "^apple tv$"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.apple.atve.androidtv.appletv"
+        ],
+        "verified": false
+      }
     },
     {
       "id": "skyshowtime",
@@ -90,7 +120,13 @@
       ],
       "match": [
         "^skyshowtime"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.skyshowtime.skyshowtime.google"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "player",
@@ -105,7 +141,11 @@
       "match": [
         "^player$",
         "^player\\.pl"
-      ]
+      ],
+      "android": {
+        "packages": [],
+        "verified": false
+      }
     },
     {
       "id": "polsatboxgo",
@@ -119,7 +159,13 @@
       ],
       "match": [
         "^polsat box go"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "pl.cyfrowypolsat.cpgo"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "netiago",
@@ -132,7 +178,11 @@
       "match": [
         "^netia"
       ],
-      "logoUrl": "https://go.netia.pl/favicon/dark/apple-touch-icon.png"
+      "logoUrl": "https://go.netia.pl/favicon/dark/apple-touch-icon.png",
+      "android": {
+        "packages": [],
+        "verified": false
+      }
     },
     {
       "id": "tvpvod",
@@ -146,7 +196,11 @@
       ],
       "match": [
         "^tvp"
-      ]
+      ],
+      "android": {
+        "packages": [],
+        "verified": false
+      }
     },
     {
       "id": "canalplus",
@@ -162,7 +216,11 @@
       "match": [
         "canal ?\\+",
         "canal plus"
-      ]
+      ],
+      "android": {
+        "packages": [],
+        "verified": false
+      }
     },
     {
       "id": "youtube",
@@ -172,14 +230,20 @@
       "home": "https://www.youtube.com/",
       "searchUrl": "https://www.youtube.com/results?search_query={q}",
       "justwatch": [
-        "youtubefree",
         "youtube",
+        "youtubefree",
         "youtubepremium"
       ],
       "match": [
         "^youtube$",
         "^youtube premium"
-      ]
+      ],
+      "android": {
+        "packages": [
+          "com.google.android.youtube.tv"
+        ],
+        "verified": true
+      }
     },
     {
       "id": "twitch",
@@ -191,7 +255,13 @@
       "justwatch": [
         "twitch"
       ],
-      "match": []
+      "match": [],
+      "android": {
+        "packages": [
+          "tv.twitch.android.app"
+        ],
+        "verified": false
+      }
     },
     {
       "id": "cda",
@@ -205,7 +275,11 @@
       ],
       "match": [
         "^cda"
-      ]
+      ],
+      "android": {
+        "packages": [],
+        "verified": false
+      }
     },
     {
       "id": "plex",
@@ -226,6 +300,12 @@
         "probePath": "/identity",
         "localHint": "http://192.168.1.10:32400",
         "remoteHint": "https://plex.example.com"
+      },
+      "android": {
+        "packages": [
+          "com.plexapp.android"
+        ],
+        "verified": false
       }
     },
     {
@@ -245,7 +325,13 @@
         "localHint": "http://192.168.1.10:8096",
         "remoteHint": "https://jellyfin.example.com"
       },
-      "logoUrl": "https://github.com/jellyfin.png?size=166"
+      "logoUrl": "https://github.com/jellyfin.png?size=166",
+      "android": {
+        "packages": [
+          "org.jellyfin.androidtv"
+        ],
+        "verified": true
+      }
     }
   ]
 }

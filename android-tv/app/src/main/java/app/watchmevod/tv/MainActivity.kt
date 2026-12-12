@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.watchmevod.tv
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.watchmevod.tv.ui.MessageBar
+import app.watchmevod.tv.ui.SearchScreen
+import app.watchmevod.tv.ui.SettingsScreen
+import app.watchmevod.tv.ui.StartScreen
+import app.watchmevod.tv.ui.Wmv
+import app.watchmevod.tv.ui.WmvTheme
+
+class MainActivity : ComponentActivity() {
+    private val app: AppState by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            WmvTheme {
+                val state by app.state.collectAsStateWithLifecycle()
+                Box(Modifier.fillMaxSize().background(Wmv.background)) {
+                    BackHandler(enabled = state.screen != Screen.START) { app.show(Screen.START) }
+                    when (state.screen) {
+                        Screen.START -> StartScreen(
+                            state,
+                            onSearch = { app.show(Screen.SEARCH) },
+                            onSettings = { app.show(Screen.SETTINGS) },
+                            onOpen = app::openService,
+                        )
+                        Screen.SEARCH -> SearchScreen(
+                            state,
+                            results = app.visibleResults(state),
+                            onQuery = app::setQuery,
+                            onSearch = app::search,
+                            onOnlyMine = app::setOnlyMine,
+                            onOpen = app::openProvider,
+                            onBack = { app.show(Screen.START) },
+                        )
+                        Screen.SETTINGS -> SettingsScreen(
+                            state,
+                            onToggle = app::toggleMine,
+                            onRegion = { app.setRegion(it) },
+                            onLanguage = { app.setLanguage(it) },
+                            onPair = app::pair,
+                            onSyncNow = { app.syncNowAsync() },
+                            onUnpair = { app.unpair() },
+                            onBack = { app.show(Screen.START) },
+                        )
+                    }
+                    MessageBar(state.message)
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.onResume()
+    }
+}

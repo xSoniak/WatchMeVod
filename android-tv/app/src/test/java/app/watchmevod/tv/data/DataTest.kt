@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.watchmevod.tv.data
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class DataTest {
+    /** Prawdziwa wspólna lista serwisów (ta sama, z której korzysta wersja na komputer). */
+    private val services: List<Service> by lazy {
+        val f = listOf("../../shared/services.json", "../shared/services.json").map(::File).first { it.exists() }
+        Services.parse(f.readText())
+    }
+    private fun svc(id: String) = services.first { it.id == id }
+
+    @Test fun parsesSharedServices() {
+        assertTrue(services.size >= 16)
+        assertEquals(services.size, services.map { it.id }.toSet().size)
+        assertTrue("com.netflix.ninja" in svc("netflix").android.packages)
+        assertTrue(svc("netflix").drm)
+        services.forEach { s ->
+            assertEquals("regex w ${s.id}", s.match.size, s.matchers.size)
+            assertTrue(s.argb != 0xFF444444 || s.color.equals("#444444", true))
+        }
+    }
+
+    @Test fun searchUrlEncodesQuery() {
+        assertEquals("https://go.netia.pl/wyszukiwarka?q=Harry%20Potter", Services.searchUrl(svc("netiago"), " Harry Potter "))
+        assertEquals("https://polsatboxgo.pl/wyszukiwarka?q=%C5%BC%C3%B3%C5%82w", Services.searchUrl(svc("polsatboxgo"), "żółw"))
+        assertNull(Services.searchUrl(Service(id = "x", name = "X"), "a"))
+    }
+
+    @Test fun matchProviderByPackageThenName() {
+        assertEquals("netflix", Offers.matchProvider(services, svc("netflix").justwatch.first(), "cokolwiek"))
+        assertEquals("netiago", Offers.matchProvider(services, "nieznany", "Netia Go"))
+        assertNull(Offers.matchProvider(services, "nieznany", "Jakiś Kanał"))
+        assertNull(Offers.matchProvider(services, null, " "))
+    }
+
+    @Test fun groupKeepsBestQualityAndHttpsOnly() {
+        val nfx = svc("netflix").justwatch.first()
+        val g = Offers.group(services, listOf(
+            RawOffer("FLATRATE", "SD", "https://www.netflix.com/title/1", nfx, "Netflix", "/icon/1/{profile}/netflix.{format}"),
+            RawOffer("FLATRATE", "_4K", "https://www.netflix.com/title/1?4k", nfx, "Netflix", null),
+            RawOffer("FLATRATE", "HD", "https://www.netflix.com/title/1?hd", nfx, "Netflix", null),
+            RawOffer("RENT", "HD", "http://niebezpieczny.example/x", "jakis", "Wypożyczalnia", null),
+            RawOffer("NIEZNANE", "HD", "https://x", "y", "Y", null),
+        ))
+        val flat = g.getValue(Kind.FLATRATE)
+        assertEquals(1, flat.size)
+        assertEquals("4K", flat[0].quality)
+        assertEquals("netflix", flat[0].serviceId)
+        assertEquals("https://www.netflix.com/title/1?4k", flat[0].url)
+        val rent = g.getValue(Kind.RENT)
+        assertNull(rent.single().url)
+        assertNull(rent.single().serviceId)
+        assertTrue(Offers.availableOnMine(g, setOf("netflix")))
+        assertFalse(Offers.availableOnMine(g, setOf("max")))
+    }
+
+    @Test fun parsesJustWatchSearch() {
+        val nfx = svc("netflix").justwatch.first()
+        val data = Json.parseToJsonElement("""
+            {"popularTitles":{"edges":[
+              {"node":{"id":"tm1","objectType":"MOVIE",
+                "content":{"title":"Film","originalTitle":"Movie","originalReleaseYear":2001,"posterUrl":"/poster/9/{profile}/film.{format}","shortDescription":"Opis"},
+                "offers":[{"monetizationType":"FLATRATE","presentationType":"HD","standardWebURL":"https://www.netflix.com/title/9","package":{"technicalName":"$nfx","clearName":"Netflix","icon":null}}]}},
+              {"node":{"id":"ts2","objectType":"SHOW","content":{"title":"Serial","originalReleaseYear":null},"offers":[]}},
+              {"node":{"id":"x","objectType":"PERSON","content":{"title":"Ktoś"}}}
+            ]}}
+        """).jsonObject
+        val r = JustWatch.parseSearch(data, services)
+        assertEquals(2, r.size)
+        assertEquals("2001", r[0].year)
+        assertEquals("https://images.justwatch.com/poster/9/s332/film.webp", r[0].poster)
+        assertEquals("netflix", r[0].providers.getValue(Kind.FLATRATE).single().serviceId)
+        assertTrue(r[1].isShow)
+        assertEquals("", r[1].year)
+        assertNull(r[1].poster)
+    }
+
+    @Test fun parsesPcAddress() {
+        assertEquals("192.168.1.5" to 47800, SyncClient.parseAddress("192.168.1.5"))
+        assertEquals("pc.local" to 5000, SyncClient.parseAddress(" http://pc.local:5000/ "))
+        assertNull(SyncClient.parseAddress(""))
+        assertNull(SyncClient.parseAddress("zły adres!"))
+        assertNull(SyncClient.parseAddress("host:99999"))
+    }
+
+    @Test fun lastWriteWins() {
+        val local = SyncState(updatedAt = 10)
+        assertNotNull(SyncClient.newer(local, SyncState(updatedAt = 11)))
+        assertNull(SyncClient.newer(local, SyncState(updatedAt = 10)))
+    }
+
+    @Test fun labelMatching() {
+        assertTrue(Apps.labelMatches(svc("netflix"), "Netflix"))
+        assertTrue(Apps.labelMatches(svc("netiago"), "Netia Go"))
+        assertFalse(Apps.labelMatches(svc("netflix"), "Kalkulator"))
+    }
+}

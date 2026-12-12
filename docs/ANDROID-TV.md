@@ -1,36 +1,74 @@
-# WatchMeVod na Android TV: plan (etap 2)
+# WatchMeVod na Android TV / Google TV
 
 ## Dlaczego inaczej niż na komputerze
 
 Na Android TV serwisy **nie** działają w WebView. Netflix, Disney+, Prime i HBO Max blokują w nim
 odtwarzanie albo ograniczają je do niskiej jakości, a Widevine L1 (Full HD / 4K) mają tylko ich natywne
-aplikacje. Dlatego wersja na TV jest **launcherem i wyszukiwarką**:
+aplikacje. Dlatego wersja na TV jest **launcherem i wyszukiwarką**. Sama niczego nie odtwarza
+i nie dotyka DRM.
 
-- kafelki „Moje platformy” uruchamiają zainstalowane aplikacje serwisów (Intent po nazwie pakietu),
-- wyszukiwarka „gdzie obejrzę” korzysta z JustWatch tak jak na komputerze. JustWatch podaje linki
-  `https://` do konkretnego filmu, a aplikacje serwisów na Android TV często obsługują je jako App Links.
-  Gdzie link nie zadziała, aplikacja serwisu otworzy się na stronie głównej,
-- ustawienia (moje platformy, region) przychodzą z komputera przez
-  [protokół synchronizacji](../shared/sync-protocol.md).
+## Co potrafi
 
-## Technologia
+- **Start:** kafelki serwisów. „Moje platformy” są na górze, a niżej „Pozostałe” (najpierw te z zainstalowaną
+  aplikacją). Kafelek ma baner aplikacji z telewizora, a gdy jej brak, logo z JustWatch. Wybór kafelka
+  uruchamia aplikację serwisu, a gdy jej nie ma, otwiera jej stronę w Sklepie Play.
+- **Wyszukiwarka „Gdzie obejrzę?”:** JustWatch (publiczne API, bez klucza). Oferty są pogrupowane
+  (abonament, za darmo, z reklamami, wypożyczenie, kupno, w kinie), z najlepszą jakością i oznaczeniem
+  „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
+  Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
+  i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
+- **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
+- **Synchronizacja z komputerem:** adres i 6-cyfrowy kod z WatchMeVod na PC
+  ([protokół](../shared/sync-protocol.md)). Moje platformy, region i język są wspólne, a zapis zmiany
+  od razu idzie na komputer. Przy powrocie do aplikacji stan jest cicho dociągany (ostatni zapis wygrywa).
 
-- Kotlin + Jetpack Compose for TV (`androidx.tv:tv-material`), minSdk 26 (Android TV 8.0+).
-- Ten sam `shared/services.json` kopiowany do assets przy buildzie. Dla TV dojdą pola:
-  `android.packages` (lista możliwych pakietów, bo niektóre serwisy mają osobną apkę na TV)
-  i `android.searchIntent` (deep link wyszukiwania, jeśli serwis go obsługuje).
-- Nawigacja D-padem jest wbudowana w Compose for TV (fokus, `onKeyEvent`).
-- Kanał na ekranie głównym Android TV („Moja lista”) jako opcja na później.
+## Jak rozpoznaje aplikacje serwisów
 
-## Do ustalenia na prawdziwym telewizorze
+`shared/services.json` → `android.packages`: najpierw szukane są znane nazwy pakietów, potem nazwa
+aplikacji pasująca do `match` serwisu. `verified: true` oznacza, że pakiet i jego linki `https://`
+sprawdzono na prawdziwym telewizorze z Androidem TV 14 (`dumpsys package`, `intent-filter`).
 
-Nazwy pakietów i działające deep linki trzeba sprawdzić na urządzeniu (`adb shell pm list packages`,
-`adb shell dumpsys package <pakiet>`, zestaw `intent-filter`). Lista w `services.json` dostanie wtedy
-`"verified": true`.
+| Serwis | Pakiet | Linki https przyjmowane przez aplikację |
+|---|---|---|
+| Netflix | com.netflix.ninja | www.netflix.com |
+| HBO Max | com.wbd.stream | play.hbomax.com, play.max.com |
+| Disney+ | com.disney.disneyplus | www.disneyplus.com |
+| Prime Video | com.amazon.amazonvideo.livingroom | app.primevideo.com, watch.amazon.* |
+| SkyShowtime | com.skyshowtime.skyshowtime.google | www.skyshowtime.com |
+| Polsat Box Go | pl.cyfrowypolsat.cpgo | polsatboxgo.pl |
+| YouTube | com.google.android.youtube.tv | youtube.com, youtu.be |
+| Jellyfin | org.jellyfin.androidtv | – |
 
-## Kolejność prac
+Pozostałe pakiety (Apple TV+, Twitch, Plex) są wpisane, ale niesprawdzone. Player, Netia Go, TVP VOD,
+Canal+ i CDA nie mają jeszcze wpisanych pakietów, więc aplikację rozpozna nazwa.
 
-1. Szkielet aplikacji: kafelki z `services.json`, uruchamianie aplikacji, „Moje platformy”.
-2. Parowanie z komputerem i pobieranie stanu.
-3. Wyszukiwarka (JustWatch) z klawiaturą ekranową i wyszukiwaniem głosowym (SpeechRecognizer).
-4. Deep linki do wyszukiwania w serwisach.
+## Budowanie
+
+```sh
+cd android-tv
+./gradlew assembleDebug testDebugUnitTest   # APK debug (app.watchmevod.tv.debug) i testy
+./gradlew assembleRelease                   # APK release
+```
+
+Potrzebny jest JDK 21 i Android SDK (`local.properties` z `sdk.dir`). Release podpisuje klucz
+z pliku `android-tv/keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`)
+albo ze zmiennych `WMV_KEYSTORE_FILE`, `WMV_KEYSTORE_PASSWORD`, `WMV_KEY_ALIAS`, `WMV_KEY_PASSWORD`.
+Bez nich podpisuje klucz debug. Klucz i hasła nie trafiają do repozytorium.
+
+Lista serwisów jest kopiowana przy buildzie z `shared/services.json` do assets. To ta sama lista
+co na komputerze.
+
+## Testy
+
+- Testy JUnit (`app/src/test`): wczytanie prawdziwego `services.json`, dopasowanie ofert JustWatch,
+  grupowanie i jakość, odczyt odpowiedzi wyszukiwania, adres komputera, „ostatni zapis wygrywa”,
+  dopasowanie nazw aplikacji.
+- Ręcznie na emulatorze Google TV (obraz `google-tv`, 1080p): Start, nawigacja D-padem, wyszukiwarka
+  z klawiaturą ekranową, Sklep Play dla brakującej aplikacji, parowanie i synchronizacja w obie strony
+  z serwerem z wersji na PC (emulator widzi komputer pod `10.0.2.2`).
+
+## Na później
+
+- Kanał „Moja lista” na ekranie głównym Google TV.
+- Deep linki wyszukiwania wewnątrz aplikacji serwisów (dziś oferta otwiera film, a kafelek aplikację).
+- Pakiety dla Playera, TVP VOD, Canal+, CDA i Netia Go po sprawdzeniu na telewizorze.

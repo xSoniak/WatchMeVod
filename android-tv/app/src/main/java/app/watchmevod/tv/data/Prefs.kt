@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package app.watchmevod.tv.data
+
+import android.content.Context
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+/** Połączenie z komputerem (synchronizacja ustawień, shared/sync-protocol.md). */
+data class SyncLink(val host: String, val port: Int, val token: String, val pcName: String)
+
+data class TvSettings(
+    /** null = jeszcze nie wybrano: „moje platformy” to wtedy zainstalowane aplikacje serwisów. */
+    val myPlatforms: Set<String>?,
+    val region: String,
+    val language: String,
+    val updatedAt: Long,
+    val sync: SyncLink?,
+)
+
+private val Context.store by preferencesDataStore("settings")
+
+class Prefs(private val context: Context) {
+    private object K {
+        val mine = stringSetPreferencesKey("myPlatforms")
+        val region = stringPreferencesKey("region")
+        val language = stringPreferencesKey("language")
+        val updatedAt = longPreferencesKey("updatedAt")
+        val host = stringPreferencesKey("syncHost")
+        val port = intPreferencesKey("syncPort")
+        val token = stringPreferencesKey("syncToken")
+        val pcName = stringPreferencesKey("syncPcName")
+    }
+
+    val flow: Flow<TvSettings> = context.store.data.map(::read)
+
+    suspend fun get(): TvSettings = flow.first()
+
+    private fun read(p: Preferences): TvSettings {
+        val token = p[K.token]
+        val host = p[K.host]
+        return TvSettings(
+            myPlatforms = p[K.mine],
+            region = p[K.region] ?: "PL",
+            language = p[K.language] ?: "pl-PL",
+            updatedAt = p[K.updatedAt] ?: 0L,
+            sync = if (token != null && host != null) SyncLink(host, p[K.port] ?: 47800, token, p[K.pcName].orEmpty()) else null,
+        )
+    }
+
+    /** Zmiana przez użytkownika na telewizorze: nowy znacznik czasu, żeby wygrała przy synchronizacji. */
+    suspend fun update(myPlatforms: Set<String>? = null, region: String? = null, language: String? = null) {
+        context.store.edit { p ->
+            myPlatforms?.let { p[K.mine] = it }
+            region?.let { p[K.region] = it }
+            language?.let { p[K.language] = it }
+            p[K.updatedAt] = System.currentTimeMillis()
+        }
+    }
+
+    /** Stan z komputera (z jego znacznikiem czasu). */
+    suspend fun applyRemote(state: SyncState) {
+        context.store.edit { p ->
+            p[K.mine] = state.myPlatforms.toSet()
+            p[K.region] = state.region
+            p[K.language] = state.language
+            p[K.updatedAt] = state.updatedAt
+        }
+    }
+
+    suspend fun setSync(link: SyncLink?) {
+        context.store.edit { p ->
+            if (link == null) {
+                p.remove(K.host); p.remove(K.port); p.remove(K.token); p.remove(K.pcName)
+            } else {
+                p[K.host] = link.host; p[K.port] = link.port; p[K.token] = link.token; p[K.pcName] = link.pcName
+            }
+        }
+    }
+}
