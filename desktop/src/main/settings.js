@@ -8,11 +8,12 @@ const path = require('node:path');
 const DEFAULTS = Object.freeze({
   region: 'PL',
   language: 'pl-PL',
-  tmdbKey: '',
+  logoSource: 'justwatch', // 'justwatch' | 'custom' | 'off'
+  logoCustom: '', // folder albo adres z {id}
   myPlatforms: [],
   uiMode: 'desktop', // 'desktop' | 'tv'
   updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
-  sync: { enabled: false, port: 47800, shareTmdbKey: false, devices: [] },
+  sync: { enabled: false, port: 47800, devices: [] },
 });
 
 // Pola, które przechodzą przez synchronizację PC <-> TV.
@@ -25,6 +26,8 @@ class Settings {
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       this.data = { ...this.data, ...saved, sync: { ...this.data.sync, ...(saved.sync || {}) } };
+      delete this.data.tmdbKey; // pozostałość po wersji próbnej
+      delete this.data.sync.shareTmdbKey;
     } catch {
       /* pierwsze uruchomienie */
     }

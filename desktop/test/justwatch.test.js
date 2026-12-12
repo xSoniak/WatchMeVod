@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { loadServices } = require('../src/main/services');
+const { JustWatch, imageUrl } = require('../src/main/justwatch');
+const { Logos, sniffMime } = require('../src/main/logos');
+
+const services = loadServices(path.join(__dirname, '..', '..', 'shared', 'services.json'));
+const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+
+function fakeFetch(handler, log) {
+  return async (url, opts = {}) => {
+    const body = opts.body ? JSON.parse(opts.body) : null;
+    log.push({ url: String(url), body });
+    const out = handler(String(url), body);
+    if (out === undefined) return { ok: false, status: 404, json: async () => ({}), arrayBuffer: async () => new ArrayBuffer(0) };
+    return { ok: true, status: 200, json: async () => out, arrayBuffer: async () => out.buffer.slice(out.byteOffset, out.byteOffset + out.length) };
+  };
+}
+
+const settings = () => ({ region: 'PL', language: 'pl-PL', logoSource: 'justwatch', logoCustom: '' });
+
+test('adresy obrazów JustWatch', () => {
+  assert.equal(imageUrl('/poster/1/{profile}/diuna.{format}', 's332'), 'https://images.justwatch.com/poster/1/s332/diuna.webp');
+  assert.equal(imageUrl(null, 's332'), null);
+});
+
+test('wyszukiwanie: filmy i seriale, oferty, bezpośrednie linki, pamięć podręczna', async () => {
+  const log = [];
+  const jw = new JustWatch({
+    services,
+    getSettings: settings,
+    fetchImpl: fakeFetch((_u, body) => ({
+      data: { popularTitles: { edges: [
+        { node: { id: 'tm1', objectType: 'MOVIE', content: { title: 'Diuna', originalTitle: 'Dune', originalReleaseYear: 2021, fullPath: '/pl/film/diuna-2021', posterUrl: '/poster/9/{profile}/diuna-2021.{format}', shortDescription: 'Opis' },
+          offers: [{ monetizationType: 'FLATRATE', presentationType: '_4K', standardWebURL: 'https://play.hbomax.com/show/abc', package: { technicalName: 'max', clearName: 'HBO Max', icon: '/icon/5/{profile}/max.{format}' } }] } },
+        { node: { id: 'ts2', objectType: 'SHOW', content: { title: 'Diuna: Proroctwo', originalReleaseYear: 2024 }, offers: [] } },
+        { node: { id: 'x', objectType: 'PERSON', content: { title: 'Ktoś' }, offers: [] } },
+      ] } },
+    }), log),
+  });
+  const items = await jw.search('Diuna');
+  assert.equal(items.length, 2);
+  assert.equal(items[0].type, 'movie');
+  assert.equal(items[1].type, 'tv');
+  assert.equal(items[0].year, '2021');
+  assert.equal(items[0].link, 'https://www.justwatch.com/pl/film/diuna-2021');
+  const hbo = items[0].providers.flatrate[0];
+  assert.equal(hbo.serviceId, 'max');
+  assert.equal(hbo.url, 'https://play.hbomax.com/show/abc');
+  assert.equal(hbo.icon, 'https://images.justwatch.com/icon/5/s100/max.png');
+  assert.equal(log[0].body.variables.country, 'PL');
+  assert.equal(log[0].body.variables.language, 'pl');
+  await jw.search('diuna ');
+  assert.equal(log.length, 1, 'drugie zapytanie z pamięci podręcznej');
+});
+
+test('błąd schematu i limit zapytań dają czytelny komunikat', async () => {
+  const jw = new JustWatch({ services, getSettings: settings, fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ errors: [{ message: 'Cannot query field' }] }) }) });
+  await assert.rejects(jw.search('a'), (e) => e.code === 'SCHEMA');
+  const jw2 = new JustWatch({ services, getSettings: settings, fetchImpl: async () => ({ ok: false, status: 429 }) });
+  await assert.rejects(jw2.search('a'), (e) => e.code === 'RATE');
+});
+
+test('logotypy: JustWatch z pamięcią podręczną, własny folder, wyłączone', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-logo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = [];
+  let cfg = settings();
+  const fetchImpl = fakeFetch((url, body) => {
+    if (body) return { data: { packages: body.variables.country === 'PL'
+      ? [{ technicalName: 'netflix', icon: '/icon/1/{profile}/netflix.{format}' }]
+      : [{ technicalName: 'twitch', icon: '/icon/2/{profile}/twitch.{format}' }] } };
+    if (url.endsWith('.png')) return PNG;
+    return undefined;
+  }, log);
+  const jw = new JustWatch({ services, getSettings: () => cfg, fetchImpl });
+  const logos = new Logos({ dir: path.join(dir, 'cache'), getSettings: () => cfg, justwatch: jw, services, fetchImpl });
+
+  const a = await logos.all();
+  assert.deepEqual(Object.keys(a).sort(), ['netflix', 'twitch'], 'Twitch z katalogu US');
+  assert.match(a.netflix, /^data:image\/png;base64,/);
+  assert.ok(log.some((l) => l.url === 'https://images.justwatch.com/icon/1/s166/netflix.png'));
+  const n = log.length;
+  await logos.all();
+  assert.equal(log.length, n, 'drugi raz z dysku i pamięci');
+
+  const own = path.join(dir, 'own');
+  fs.mkdirSync(own);
+  fs.writeFileSync(path.join(own, 'cda.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+  cfg = { ...cfg, logoSource: 'custom', logoCustom: own };
+  assert.deepEqual(Object.keys(await logos.all()), ['cda']);
+  assert.match((await logos.all()).cda, /^data:image\/svg\+xml/);
+
+  cfg = { ...cfg, logoSource: 'off' };
+  assert.deepEqual(await logos.all(), {});
+  assert.equal(sniffMime(PNG), 'image/png');
+});

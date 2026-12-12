@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Lista serwisów (shared/services.json) i dopasowanie dostawców z TMDB.
+// Lista serwisów (shared/services.json) i dopasowanie ofert z JustWatch do naszych serwisów.
 'use strict';
 
 const fs = require('node:fs');
@@ -16,7 +16,8 @@ function loadServices(file = servicesFile()) {
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
   return data.services.map((s) => ({
     ...s,
-    _match: (s.tmdbMatch || []).map((re) => new RegExp(re, 'i')),
+    justwatch: s.justwatch || [],
+    _match: (s.match || []).map((re) => new RegExp(re, 'i')),
   }));
 }
 
@@ -30,31 +31,58 @@ function buildSearchUrl(service, query) {
   return service.searchUrl.replace('{q}', encodeURIComponent(query.trim()));
 }
 
-function matchProvider(services, providerName) {
-  const name = String(providerName || '').trim();
+// Najpierw dokładny identyfikator pakietu JustWatch, potem zapasowo nazwa.
+function matchProvider(services, technicalName, clearName) {
+  if (technicalName) {
+    const exact = services.find((s) => s.justwatch.includes(technicalName));
+    if (exact) return exact.id;
+  }
+  const name = String(clearName || '').trim();
+  if (!name) return null;
   for (const s of services) {
     if (s._match.some((re) => re.test(name))) return s.id;
   }
   return null;
 }
 
-const KINDS = ['flatrate', 'free', 'ads', 'rent', 'buy'];
+// Rodzaje ofert JustWatch (monetizationType) -> nasze grupy.
+const KIND_OF = { FLATRATE: 'flatrate', FREE: 'free', ADS: 'ads', RENT: 'rent', BUY: 'buy', CINEMA: 'cinema' };
+const KINDS = ['flatrate', 'free', 'ads', 'rent', 'buy', 'cinema'];
+const QUALITY_RANK = { _8K: 5, _4K: 4, HDR: 4, DOLBY_VISION: 4, HD: 3, SD: 2, CANVAS: 1 };
+const QUALITY_LABEL = { _8K: '8K', _4K: '4K', HDR: 'HDR', DOLBY_VISION: 'Dolby Vision', HD: 'HD', SD: 'SD' };
 
-// region = obiekt results.PL z /watch/providers TMDB.
-// Zwraca { flatrate: [...], free, ads, rent, buy, link } gdzie element = { serviceId|null, name, logo }.
-function groupProviders(services, region) {
-  const out = { link: region?.link || null };
-  for (const kind of KINDS) {
-    const seen = new Set();
-    out[kind] = [];
-    for (const p of region?.[kind] || []) {
-      const serviceId = matchProvider(services, p.provider_name);
-      const key = serviceId || p.provider_name;
-      if (seen.has(key)) continue; // np. „Netflix” i „Netflix basic with Ads”
-      seen.add(key);
-      out[kind].push({ serviceId, name: p.provider_name, logo: p.logo_path || null });
+function emptyGroups() {
+  return Object.fromEntries(KINDS.map((k) => [k, []]));
+}
+
+// offers = tablica ofert z JustWatch. Zwraca { flatrate: [...], free, ads, rent, buy, cinema },
+// element = { serviceId|null, name, url, iconPath, quality }. Jedna pozycja na pakiet i rodzaj
+// (z najlepszą jakością).
+function groupOffers(services, offers) {
+  const out = emptyGroups();
+  const index = new Map();
+  for (const o of offers || []) {
+    const kind = KIND_OF[o.monetizationType];
+    const pkg = o.package;
+    if (!kind || !pkg) continue;
+    const key = `${kind}:${pkg.technicalName}`;
+    const entry = {
+      serviceId: matchProvider(services, pkg.technicalName, pkg.clearName),
+      name: pkg.clearName,
+      url: /^https:\/\//i.test(o.standardWebURL || '') ? o.standardWebURL : null,
+      iconPath: pkg.icon || null,
+      quality: QUALITY_LABEL[o.presentationType] || null,
+      _rank: QUALITY_RANK[o.presentationType] || 0,
+    };
+    const prev = index.get(key);
+    if (prev) {
+      if (entry._rank > prev._rank) Object.assign(prev, entry);
+      continue;
     }
+    index.set(key, entry);
+    out[kind].push(entry);
   }
+  for (const k of KINDS) for (const e of out[k]) delete e._rank;
   return out;
 }
 
@@ -64,4 +92,6 @@ function availableOnMine(grouped, myPlatforms) {
   return ['flatrate', 'free', 'ads'].some((k) => grouped[k].some((p) => p.serviceId && mine.has(p.serviceId)));
 }
 
-module.exports = { loadServices, publicService, buildSearchUrl, matchProvider, groupProviders, availableOnMine, servicesFile };
+module.exports = {
+  loadServices, publicService, buildSearchUrl, matchProvider, groupOffers, emptyGroups, availableOnMine, servicesFile, KINDS,
+};

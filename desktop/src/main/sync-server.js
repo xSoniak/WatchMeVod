@@ -100,7 +100,6 @@ class SyncServer {
     const s = this.settings.get();
     const out = { version: 1, updatedAt: s.updatedAt };
     for (const k of SYNCED) out[k] = s[k];
-    if (s.sync.shareTmdbKey && s.tmdbKey) out.tmdbKey = s.tmdbKey;
     return out;
   }
 

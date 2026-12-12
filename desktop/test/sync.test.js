@@ -10,14 +10,14 @@ const { SyncServer, mergeState } = require('../src/main/sync-server');
 
 test('ostatni zapis wygrywa', () => {
   assert.equal(mergeState({ updatedAt: 10 }, { updatedAt: 5, myPlatforms: [] }), null);
-  assert.deepEqual(mergeState({ updatedAt: 10 }, { updatedAt: 20, myPlatforms: ['netflix'], tmdbKey: 'x' }), { updatedAt: 20, myPlatforms: ['netflix'] });
+  assert.deepEqual(mergeState({ updatedAt: 10 }, { updatedAt: 20, myPlatforms: ['netflix'], uiMode: 'tv' }), { updatedAt: 20, myPlatforms: ['netflix'] });
   assert.equal(mergeState({ updatedAt: 0 }, { updatedAt: 1, myPlatforms: 'zle' }), null);
 });
 
 test('parowanie i wymiana stanu przez HTTP', async (t) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-'));
   const settings = new Settings(dir);
-  settings.update({ myPlatforms: ['netflix'], tmdbKey: 'sekret', sync: { port: 0 } });
+  settings.update({ myPlatforms: ['netflix'], sync: { port: 0 } });
   const srv = new SyncServer({ settings, appVersion: '0.0.0' });
   await srv.start();
   t.after(async () => { await srv.stop(); fs.rmSync(dir, { recursive: true }); });
@@ -34,7 +34,6 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   const pair = await j(await fetch(base + '/v1/pair', { method: 'POST', body: JSON.stringify({ code: pairingCode, deviceName: 'Sharp TV' }) }));
   assert.equal(pair.status, 200);
   assert.deepEqual(pair.body.state.myPlatforms, ['netflix']);
-  assert.equal(pair.body.state.tmdbKey, undefined, 'klucz tylko gdy użytkownik pozwoli');
   assert.equal(srv.status().pairingCode, null, 'kod jednorazowy');
   assert.equal(settings.get().sync.devices[0].name, 'Sharp TV');
   assert.ok(!JSON.stringify(settings.get()).includes(pair.body.token), 'token nie jest zapisany jawnie');
@@ -44,8 +43,7 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   assert.deepEqual(put.body.myPlatforms, ['max', 'disney']);
   assert.deepEqual(settings.get().myPlatforms, ['max', 'disney']);
 
-  settings.update({ sync: { shareTmdbKey: true } });
-  assert.equal((await j(await fetch(base + '/v1/state', { headers: auth }))).body.tmdbKey, 'sekret');
+  assert.equal((await j(await fetch(base + '/v1/state', { headers: auth }))).body.region, 'PL');
 
   srv.removeDevice(settings.get().sync.devices[0].id);
   assert.equal((await fetch(base + '/v1/state', { headers: auth })).status, 401);

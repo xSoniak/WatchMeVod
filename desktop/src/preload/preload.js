@@ -14,9 +14,10 @@ contextBridge.exposeInMainWorld('wmv', {
   info: () => invoke('app:info'),
   services: () => invoke('services:list'),
   settings: { get: () => invoke('settings:get'), update: (p) => invoke('settings:update', p) },
-  search: (q) => invoke('tmdb:search', q),
+  search: (q) => invoke('search', q),
+  logos: { get: () => invoke('logos:get'), refresh: () => invoke('logos:refresh') },
   svc: {
-    open: (id, query) => invoke('svc:open', { id, query }),
+    open: (id, query, url) => invoke('svc:open', { id, query, url }),
     show: (id) => invoke('svc:show', id),
     hide: () => invoke('svc:hide'),
     close: (id) => invoke('svc:close', id),

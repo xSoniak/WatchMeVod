@@ -9,8 +9,10 @@ bez przeklikiwania kolejnych platform.
   trwałej sesji (logujesz się raz). Odtwarzanie DRM (Widevine) zapewnia
   [castLabs Electron](https://github.com/castlabs/electron-releases).
 - **Tryb TV:** pełny ekran, duże kafelki, sterowanie strzałkami, pilotem albo padem.
-- **Gdzie obejrzę:** wyszukiwarka oparta na [TMDB](https://www.themoviedb.org/). Pokazuje abonament,
-  wypożyczenie i kupno w Twoim regionie (dane JustWatch), a kliknięcie serwisu otwiera go od razu z wyszukanym tytułem.
+- **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
+  bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
+  Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
+- **Logotypy serwisów** pobierane na Twój komputer (z JustWatch albo z własnego folderu lub adresu). Kod ich nie zawiera.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
 - **Android TV:** w przygotowaniu ([plan](docs/ANDROID-TV.md)). Launcher natywnych aplikacji serwisów z tą samą wyszukiwarką.
@@ -44,11 +46,24 @@ npm run dist         # AppImage w desktop/dist/
 
 Przy pierwszym uruchomieniu castLabs Electron pobiera moduł Widevine (kilka sekund). Stan widać w Ustawieniach → O programie.
 
-### Klucz TMDB
+### Źródło danych
 
-Wyszukiwarka potrzebuje darmowego klucza: załóż konto na themoviedb.org, wejdź w
-*Ustawienia → API* i wklej w WatchMeVod „Klucz API” albo „Token dostępu do API (v4)”. Klucz jest
-zapisany tylko lokalnie (`~/.config/WatchMeVod/settings.json`).
+Wyszukiwarka korzysta z tego samego publicznego interfejsu, którego używa strona justwatch.com. Nie jest to
+oficjalne API: JustWatch może je zmienić, a wtedy wyszukiwarka pokaże komunikat o zmianie formatu danych.
+Wszystkie zapytania są w jednym pliku ([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)),
+więc naprawa sprowadza się do jednego miejsca. Program wysyła zapytanie tylko wtedy, gdy czegoś szukasz,
+i trzyma wyniki w pamięci przez 6 godzin.
+
+### Logotypy
+
+Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być objęte licencją GPL, dlatego
+**repozytorium ich nie zawiera**. Program pobiera je na komputer użytkownika
+(`~/.config/WatchMeVod/logos/`). W Ustawieniach można wybrać źródło:
+
+- **JustWatch:** domyślne, automatyczne,
+- **własne:** folder z plikami `<id>.svg|png|webp|jpg` (np. `netflix.png`) albo adres z `{id}`,
+  na przykład `https://example.org/loga/{id}.png`,
+- **bez logotypów:** same nazwy na kolorowych kafelkach.
 
 ## Skróty
 
@@ -63,7 +78,7 @@ zapisany tylko lokalnie (`~/.config/WatchMeVod/settings.json`).
 
 ```
 desktop/   aplikacja na Linuxa (Electron, bez frameworka UI)
-  src/main/      proces główny: widoki serwisów, TMDB, ustawienia, serwer synchronizacji
+  src/main/      proces główny: widoki serwisów, JustWatch, logotypy, ustawienia, serwer synchronizacji
   src/renderer/  interfejs (HTML/CSS/JS), nawigacja przestrzenna dla trybu TV
   test/          testy node:test
 shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji
@@ -72,6 +87,11 @@ docs/      plany i dokumentacja
 
 ## Licencja
 
-[GPL-3.0-or-later](LICENSE). Dane o filmach pochodzą z TMDB. Ten produkt korzysta z API TMDB, ale nie jest
-przez TMDB wspierany ani certyfikowany. Dane o dostępności w serwisach dostarcza JustWatch przez TMDB.
-Nazwy serwisów są znakami towarowymi ich właścicieli. WatchMeVod nie jest z nimi powiązany.
+[GPL-3.0-or-later](LICENSE). Dane o filmach i dostępności pochodzą z JustWatch. Nazwy i logotypy serwisów
+są znakami towarowymi ich właścicieli i służą wyłącznie do wskazania serwisu. WatchMeVod nie jest powiązany
+z JustWatch ani z żadnym serwisem VOD.
+
+## Wersje
+
+Numeracja **RR.G.P**: RR = rok (2026 → 26), G = wersja główna (nowe funkcje), P = poprawka.
+Liczniki G i P nie zerują się na początku roku, zmienia się tylko RR. Pierwsza wersja: **26.1.0**.

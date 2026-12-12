@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: https://image.tmdb.org; style-src 'self'; script-src 'self'">
+        content="default-src 'self'; img-src 'self' data: https://images.justwatch.com; style-src 'self'; script-src 'self'">
   <title>WatchMeVod</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -51,25 +51,12 @@
       </div>
       <div id="results"></div>
       <p class="attrib">
-        Dane o filmach: <a href="https://www.themoviedb.org/" data-ext>TMDB</a>. Dostępność na platformach:
-        <a href="https://www.justwatch.com/" data-ext>JustWatch</a> (przez TMDB).
-        Ten produkt korzysta z API TMDB, ale nie jest przez TMDB wspierany ani certyfikowany.
+        Dane o filmach i dostępności: <a href="https://www.justwatch.com/" data-ext>JustWatch</a>.
+        WatchMeVod nie jest powiązany z JustWatch ani z serwisami VOD.
       </p>
     </section>
 
     <section id="screen-settings" class="screen" hidden>
-      <div class="card">
-        <h3>Klucz TMDB</h3>
-        <p class="muted">Potrzebny do wyszukiwarki „gdzie obejrzę”. Darmowy: załóż konto na
-          <a href="https://www.themoviedb.org/settings/api" data-ext>themoviedb.org/settings/api</a>
-          i wklej „Klucz API” albo „Token dostępu do API”.</p>
-        <div class="row">
-          <input id="tmdb-key" type="password" placeholder="klucz v3 albo token v4 (eyJ…)" spellcheck="false">
-          <button id="tmdb-show" class="ghost">Pokaż</button>
-          <button id="tmdb-save">Zapisz</button>
-        </div>
-      </div>
-
       <div class="card">
         <h3>Moje platformy</h3>
         <p class="muted">Zaznacz serwisy, które masz. Trafiają na górę ekranu Start i do filtra wyszukiwarki.</p>
@@ -98,9 +85,29 @@
         <p class="muted">Komputer udostępnia ustawienia w sieci domowej. Na telewizorze wpisz adres i kod parowania.</p>
         <div class="row">
           <label class="switch"><input type="checkbox" id="sync-on"> Włącz synchronizację w sieci lokalnej</label>
-          <label class="switch"><input type="checkbox" id="sync-share-key"> Wyślij też klucz TMDB</label>
         </div>
         <div id="sync-info"></div>
+      </div>
+
+      <div class="card">
+        <h3>Logotypy serwisów</h3>
+        <p class="muted">Logotypy są znakami towarowymi serwisów, więc nie ma ich w kodzie programu.
+          WatchMeVod pobiera je na Twój komputer z wybranego źródła.</p>
+        <div class="row">
+          <label>Źródło
+            <select id="logo-source">
+              <option value="justwatch">JustWatch (automatycznie)</option>
+              <option value="custom">Własne źródło</option>
+              <option value="off">Bez logotypów</option>
+            </select>
+          </label>
+          <input id="logo-custom" type="text" spellcheck="false"
+                 placeholder="folder (np. ~/Obrazy/loga) albo adres https://…/{id}.png">
+          <button id="logo-save">Zapisz</button>
+          <button id="logo-refresh" class="ghost">Pobierz ponownie</button>
+        </div>
+        <p class="muted small-note">Pliki w folderze nazwij identyfikatorem serwisu: <span id="logo-ids"></span>
+          (rozszerzenie .svg, .png, .webp lub .jpg).</p>
       </div>
 
       <div class="card">

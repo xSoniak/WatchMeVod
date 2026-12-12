@@ -1,5 +1,5 @@
 {
-  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. searchUrl: {q} = tytuł zakodowany w URL; null = otwórz stronę główną i skopiuj tytuł do schowka. tmdbMatch: wyrażenia regularne (bez rozróżniania wielkości liter) dopasowujące nazwy dostawców z TMDB. verified: czy adres wyszukiwania był sprawdzony ręcznie.",
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku).",
   "version": 1,
   "services": [
     {
@@ -9,8 +9,12 @@
       "drm": true,
       "home": "https://www.netflix.com/browse",
       "searchUrl": "https://www.netflix.com/search?q={q}",
-      "tmdbMatch": ["^netflix"],
-      "verified": false
+      "justwatch": [
+        "netflix"
+      ],
+      "match": [
+        "^netflix"
+      ]
     },
     {
       "id": "max",
@@ -19,8 +23,13 @@
       "drm": true,
       "home": "https://play.hbomax.com/",
       "searchUrl": "https://play.hbomax.com/search?q={q}",
-      "tmdbMatch": ["^(hbo )?max\\b", "^hbo max"],
-      "verified": false
+      "justwatch": [
+        "max"
+      ],
+      "match": [
+        "^(hbo )?max\\b",
+        "^hbo max"
+      ]
     },
     {
       "id": "disney",
@@ -29,8 +38,12 @@
       "drm": true,
       "home": "https://www.disneyplus.com/",
       "searchUrl": "https://www.disneyplus.com/search?q={q}",
-      "tmdbMatch": ["^disney ?(\\+|plus)"],
-      "verified": false
+      "justwatch": [
+        "disneyplus"
+      ],
+      "match": [
+        "^disney ?(\\+|plus)"
+      ]
     },
     {
       "id": "prime",
@@ -39,8 +52,14 @@
       "drm": true,
       "home": "https://www.primevideo.com/",
       "searchUrl": "https://www.primevideo.com/search?phrase={q}",
-      "tmdbMatch": ["^amazon prime video", "^prime video"],
-      "verified": false
+      "justwatch": [
+        "amazonprimevideo",
+        "amazon"
+      ],
+      "match": [
+        "^amazon prime video",
+        "^prime video"
+      ]
     },
     {
       "id": "appletv",
@@ -49,8 +68,14 @@
       "drm": true,
       "home": "https://tv.apple.com/pl",
       "searchUrl": "https://tv.apple.com/pl/search?term={q}",
-      "tmdbMatch": ["^apple tv ?(\\+|plus)$", "^apple tv$"],
-      "verified": false
+      "justwatch": [
+        "appletvplus",
+        "itunes"
+      ],
+      "match": [
+        "^apple tv ?(\\+|plus)$",
+        "^apple tv$"
+      ]
     },
     {
       "id": "skyshowtime",
@@ -59,8 +84,13 @@
       "drm": true,
       "home": "https://www.skyshowtime.com/pl",
       "searchUrl": null,
-      "tmdbMatch": ["^skyshowtime"],
-      "verified": false
+      "justwatch": [
+        "skyshowtime",
+        "amazonskyshowtime"
+      ],
+      "match": [
+        "^skyshowtime"
+      ]
     },
     {
       "id": "player",
@@ -69,8 +99,13 @@
       "drm": true,
       "home": "https://player.pl/",
       "searchUrl": null,
-      "tmdbMatch": ["^player$", "^player\\.pl"],
-      "verified": false
+      "justwatch": [
+        "playerpl"
+      ],
+      "match": [
+        "^player$",
+        "^player\\.pl"
+      ]
     },
     {
       "id": "polsatboxgo",
@@ -79,8 +114,12 @@
       "drm": true,
       "home": "https://polsatboxgo.pl/",
       "searchUrl": null,
-      "tmdbMatch": ["^polsat box go"],
-      "verified": false
+      "justwatch": [
+        "polsatboxgo"
+      ],
+      "match": [
+        "^polsat box go"
+      ]
     },
     {
       "id": "tvpvod",
@@ -89,8 +128,12 @@
       "drm": true,
       "home": "https://vod.tvp.pl/",
       "searchUrl": null,
-      "tmdbMatch": ["^tvp ?vod", "^tvp$"],
-      "verified": false
+      "justwatch": [
+        "tvp"
+      ],
+      "match": [
+        "^tvp"
+      ]
     },
     {
       "id": "canalplus",
@@ -99,8 +142,14 @@
       "drm": true,
       "home": "https://www.canalplus.com/pl/",
       "searchUrl": null,
-      "tmdbMatch": ["^canal ?\\+", "^canal plus"],
-      "verified": false
+      "justwatch": [
+        "canalpluspremiumpl",
+        "premierycanalplus"
+      ],
+      "match": [
+        "canal ?\\+",
+        "canal plus"
+      ]
     },
     {
       "id": "youtube",
@@ -109,8 +158,15 @@
       "drm": false,
       "home": "https://www.youtube.com/",
       "searchUrl": "https://www.youtube.com/results?search_query={q}",
-      "tmdbMatch": ["^youtube$", "^youtube premium"],
-      "verified": true
+      "justwatch": [
+        "youtubefree",
+        "youtube",
+        "youtubepremium"
+      ],
+      "match": [
+        "^youtube$",
+        "^youtube premium"
+      ]
     },
     {
       "id": "twitch",
@@ -119,8 +175,10 @@
       "drm": false,
       "home": "https://www.twitch.tv/",
       "searchUrl": "https://www.twitch.tv/search?term={q}",
-      "tmdbMatch": [],
-      "verified": true
+      "justwatch": [
+        "twitch"
+      ],
+      "match": []
     },
     {
       "id": "cda",
@@ -129,8 +187,12 @@
       "drm": false,
       "home": "https://www.cda.pl/",
       "searchUrl": "https://www.cda.pl/video/show/{q}",
-      "tmdbMatch": ["^cda"],
-      "verified": false
+      "justwatch": [
+        "cdapremium"
+      ],
+      "match": [
+        "^cda"
+      ]
     }
   ]
 }

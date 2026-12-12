@@ -7,10 +7,11 @@ odtwarzanie albo ograniczają je do niskiej jakości, a Widevine L1 (Full HD / 4
 aplikacje. Dlatego wersja na TV jest **launcherem i wyszukiwarką**:
 
 - kafelki „Moje platformy” uruchamiają zainstalowane aplikacje serwisów (Intent po nazwie pakietu),
-- wyszukiwarka TMDB „gdzie obejrzę” wygląda tak samo jak na komputerze, a wybór serwisu otwiera
-  jego aplikację: tam, gdzie się da, od razu na wyszukiwaniu (deep link), w pozostałych przypadkach na stronie głównej,
-- ustawienia (moje platformy, region, opcjonalnie klucz TMDB) przychodzą z komputera przez
-  [protokół synchronizacji](../shared/sync-protocol.md), więc nie trzeba wpisywać klucza pilotem.
+- wyszukiwarka „gdzie obejrzę” korzysta z JustWatch tak jak na komputerze. JustWatch podaje linki
+  `https://` do konkretnego filmu, a aplikacje serwisów na Android TV często obsługują je jako App Links.
+  Gdzie link nie zadziała, aplikacja serwisu otworzy się na stronie głównej,
+- ustawienia (moje platformy, region) przychodzą z komputera przez
+  [protokół synchronizacji](../shared/sync-protocol.md).
 
 ## Technologia
 
@@ -31,5 +32,5 @@ Nazwy pakietów i działające deep linki trzeba sprawdzić na urządzeniu (`adb
 
 1. Szkielet aplikacji: kafelki z `services.json`, uruchamianie aplikacji, „Moje platformy”.
 2. Parowanie z komputerem i pobieranie stanu.
-3. Wyszukiwarka TMDB z klawiaturą ekranową i wyszukiwaniem głosowym (SpeechRecognizer).
+3. Wyszukiwarka (JustWatch) z klawiaturą ekranową i wyszukiwaniem głosowym (SpeechRecognizer).
 4. Deep linki do wyszukiwania w serwisach.

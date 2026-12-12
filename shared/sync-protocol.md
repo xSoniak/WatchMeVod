@@ -26,7 +26,7 @@ Po 5 błędnych kodach parowanie zostaje zamknięte i trzeba wygenerować nowy k
 
 ```
 GET /v1/info
-200 { "app": "WatchMeVod", "version": "0.1.0", "host": "<nazwa komputera>", "protocol": 1 }
+200 { "app": "WatchMeVod", "version": "26.1.0", "host": "<nazwa komputera>", "protocol": 1 }
 ```
 
 ## Stan
@@ -44,18 +44,17 @@ Stan:
   "updatedAt": 1765540000000,
   "myPlatforms": ["netflix", "max"],
   "region": "PL",
-  "language": "pl-PL",
-  "tmdbKey": "…"
+  "language": "pl-PL"
 }
 ```
 
 - `myPlatforms` to identyfikatory z `shared/services.json`.
-- `tmdbKey` serwer wysyła tylko wtedy, gdy użytkownik zaznaczy „Wyślij też klucz TMDB”. Klient nigdy go nie zmienia (serwer ignoruje to pole w `PUT`).
+- Inne pola w `PUT` serwer ignoruje.
 - Konflikty rozwiązuje zasada „ostatni zapis wygrywa”: `PUT` zostaje przyjęty tylko wtedy, gdy `updatedAt` klienta jest nowsze od stanu serwera. Odpowiedź zawsze zawiera aktualny stan serwera, który klient zapisuje u siebie.
 - `401`: token nieważny (urządzenie usunięte na komputerze), więc klient wraca do parowania.
 
 ## Bezpieczeństwo
 
 Ruch idzie przez HTTP w sieci lokalnej, bez TLS. Synchronizujemy wyłącznie ustawienia (listę platform,
-region, opcjonalnie klucz TMDB), bez haseł i ciasteczek serwisów. Gdy synchronizacja nie jest potrzebna,
+region, język), bez haseł i ciasteczek serwisów. Gdy synchronizacja nie jest potrzebna,
 lepiej ją wyłączyć: serwer wtedy nie nasłuchuje.

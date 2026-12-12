@@ -6,7 +6,8 @@ const path = require('node:path');
 const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu } = require('electron');
 const { loadServices, publicService, buildSearchUrl } = require('./services');
 const { Settings } = require('./settings');
-const { Tmdb } = require('./tmdb');
+const { JustWatch } = require('./justwatch');
+const { Logos } = require('./logos');
 const { ServiceViews } = require('./views');
 const { SyncServer } = require('./sync-server');
 
@@ -21,7 +22,8 @@ let views;
 let settings;
 let sync;
 let services;
-let tmdb;
+let justwatch;
+let logos;
 let widevine = { status: 'pending' };
 
 function send(channel, payload) {
@@ -101,24 +103,30 @@ function registerIpc() {
   ipcMain.handle('services:list', () => services.map(publicService));
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['tmdbKey', 'myPlatforms', 'region', 'language', 'uiMode'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiMode', 'logoSource', 'logoCustom'];
     const clean = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
-    if (patch?.sync && typeof patch.sync.shareTmdbKey === 'boolean') clean.sync = { shareTmdbKey: patch.sync.shareTmdbKey };
     const out = settings.update(clean);
     if ('uiMode' in clean) applyMode(clean.uiMode);
     return out;
   });
 
-  ipcMain.handle('tmdb:search', (_e, q) => tmdb.search(q).then(
+  ipcMain.handle('logos:get', () => logos.all());
+  ipcMain.handle('logos:refresh', () => {
+    logos.clearCache();
+    return logos.all();
+  });
+  ipcMain.handle('search', (_e, q) => justwatch.search(q).then(
     (items) => ({ items }),
     (err) => ({ error: err.message, code: err.code || 'ERR' }),
   ));
 
-  ipcMain.handle('svc:open', (_e, { id, query }) => {
+  ipcMain.handle('svc:open', (_e, { id, query, url: direct }) => {
     const s = serviceById(id);
     let url = null;
     let copied = false;
-    if (query) {
+    if (direct && /^https:\/\//i.test(direct)) {
+      url = direct; // bezpośredni link do filmu z JustWatch
+    } else if (query) {
       url = buildSearchUrl(s, query);
       if (!url) {
         clipboard.writeText(query);
@@ -169,7 +177,8 @@ app.on('second-instance', () => {
 app.whenReady().then(async () => {
   services = loadServices();
   settings = new Settings(app.getPath('userData'));
-  tmdb = new Tmdb({ getSettings: () => settings.get(), services });
+  justwatch = new JustWatch({ getSettings: () => settings.get(), services });
+  logos = new Logos({ dir: path.join(app.getPath('userData'), 'logos'), getSettings: () => settings.get(), justwatch, services });
   sync = new SyncServer({
     settings,
     appVersion: app.getVersion(),

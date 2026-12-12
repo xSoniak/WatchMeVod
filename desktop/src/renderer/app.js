@@ -12,6 +12,7 @@ const state = {
   screen: 'start',
   lastResults: [],
   lastQuery: '',
+  logos: {},
 };
 
 function h(tag, attrs = {}, ...children) {
@@ -66,6 +67,7 @@ function tile(s) {
       title: open ? `${s.name} (otwarty)` : s.name,
       onclick: () => openService(s.id),
     },
+    state.logos[s.id] ? h('img', { class: 'tile-logo', src: state.logos[s.id], alt: '' }) : null,
     h('span', { class: 'tile-name' }, s.name),
     s.drm ? null : h('span', { class: 'tile-badge' }, 'bez DRM'),
     open ? h('span', { class: 'tile-dot' }) : null,
@@ -82,48 +84,53 @@ function renderStart() {
   $('#others-h').hidden = !others.length;
 
   const notice = [];
-  if (!state.settings.tmdbKey) {
-    notice.push(
-      h('div', { class: 'notice' },
-        'Wyszukiwarka „gdzie obejrzę” potrzebuje darmowego klucza TMDB. ',
-        h('button', { class: 'link', onclick: () => showScreen('settings') }, 'Dodaj klucz w Ustawieniach'),
-      ),
-    );
-  }
   if (state.widevine?.status === 'error') {
     notice.push(h('div', { class: 'notice warn' }, `Widevine (DRM) niedostępny: ${state.widevine.message}. Netflix, Disney+ i inne nie odtworzą filmów.`));
   }
   $('#notice').replaceChildren(...notice);
 }
 
-async function openService(id, query) {
-  const res = await wmv.svc.open(id, query);
+async function openService(id, query, url) {
+  const res = await wmv.svc.open(id, query, url);
   if (res.copied) toast(`${svc(id).name}: tytuł „${query}” skopiowany – wklej go w wyszukiwarkę serwisu (Ctrl+V).`, 6000);
 }
 
 // ---------- wyszukiwarka ----------
 
-const KIND_LABEL = { flatrate: 'Abonament', free: 'Za darmo', ads: 'Z reklamami', rent: 'Wypożyczenie', buy: 'Kupno' };
+const KIND_LABEL = {
+  flatrate: 'Abonament', free: 'Za darmo', ads: 'Z reklamami', rent: 'Wypożyczenie', buy: 'Kupno', cinema: 'W kinie',
+};
 
-function providerChip(p, item, kind) {
+function providerChip(p, item) {
   const s = p.serviceId && svc(p.serviceId);
-  if (!s) return h('span', { class: 'chip other', title: `${p.name} (${KIND_LABEL[kind]})` }, p.name);
+  const icon = p.icon && state.settings.logoSource !== 'off' ? h('img', { class: 'chip-icon', src: p.icon, alt: '' }) : null;
+  const label = [s ? s.name : p.name, p.quality ? h('small', {}, p.quality) : null];
+  if (!s) {
+    // Serwis spoza naszej listy (np. Rakuten, kino) – otwieramy w zwykłej przeglądarce.
+    return h('button', {
+      class: 'chip other',
+      title: p.url ? `${p.name}: otwórz w przeglądarce` : p.name,
+      disabled: !p.url,
+      onclick: () => wmv.openExternal(p.url),
+    }, icon, label);
+  }
   return h(
     'button',
     {
       class: 'chip' + (isMine(s.id) ? ' mine' : ''),
       style: { '--c': s.color },
-      title: `Otwórz ${s.name} i wyszukaj „${item.title}”`,
-      onclick: () => openService(s.id, item.title),
+      title: p.url ? `Otwórz „${item.title}” w ${s.name}` : `Otwórz ${s.name} i wyszukaj „${item.title}”`,
+      onclick: () => openService(s.id, item.title, p.url),
     },
-    s.name,
+    icon,
+    label,
   );
 }
 
 function resultCard(item) {
   const groups = Object.keys(KIND_LABEL)
     .filter((k) => item.providers[k].length)
-    .map((k) => h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, KIND_LABEL[k]), ...item.providers[k].map((p) => providerChip(p, item, k))));
+    .map((k) => h('div', { class: 'pgroup' }, h('span', { class: 'plabel' }, KIND_LABEL[k]), ...item.providers[k].map((p) => providerChip(p, item))));
   return h(
     'article',
     { class: 'result' },
@@ -135,6 +142,7 @@ function resultCard(item) {
       h('div', { class: 'meta' }, item.type === 'tv' ? 'Serial' : 'Film', item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
       groups.length ? groups : h('div', { class: 'muted' }, 'Brak w serwisach VOD w wybranym regionie.'),
       h('p', { class: 'overview' }, item.overview || ''),
+      item.link ? h('a', { class: 'jwlink', href: item.link, 'data-ext': true }, 'Szczegóły na JustWatch') : null,
     ),
   );
 }
@@ -167,7 +175,7 @@ async function runSearch(q) {
   if (res.error) {
     state.lastResults = [];
     $('#search-status').textContent = res.error;
-    if (res.code === 'NO_KEY' || res.code === 'BAD_KEY') toast(res.error);
+    toast(res.error);
     return;
   }
   state.lastResults = res.items;
@@ -183,7 +191,10 @@ async function saveSettings(patch) {
 
 function renderSettings() {
   const s = state.settings;
-  $('#tmdb-key').value = s.tmdbKey;
+  $('#logo-source').value = s.logoSource;
+  $('#logo-custom').value = s.logoCustom;
+  $('#logo-custom').disabled = s.logoSource !== 'custom';
+  $('#logo-ids').textContent = state.services.map((x) => x.id).join(', ');
   $('#region').value = s.region;
   $('#language').value = s.language;
   $('#platform-checks').replaceChildren(
@@ -214,7 +225,6 @@ function renderSettings() {
         }, 'Wyczyść')),
     ),
   );
-  $('#sync-share-key').checked = s.sync.shareTmdbKey;
   $('#sync-on').checked = s.sync.enabled;
   renderSync();
   wmv.info().then((i) => {
@@ -289,13 +299,20 @@ async function init() {
   $('#only-mine').addEventListener('change', renderResults);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
 
-  $('#tmdb-show').addEventListener('click', () => {
-    const i = $('#tmdb-key');
-    i.type = i.type === 'password' ? 'text' : 'password';
+  $('#logo-source').addEventListener('change', async (e) => {
+    await saveSettings({ logoSource: e.target.value });
+    renderSettings();
+    loadLogos();
   });
-  $('#tmdb-save').addEventListener('click', async () => {
-    await saveSettings({ tmdbKey: $('#tmdb-key').value.trim() });
-    toast('Klucz TMDB zapisany.');
+  $('#logo-save').addEventListener('click', async () => {
+    await saveSettings({ logoCustom: $('#logo-custom').value.trim() });
+    await loadLogos();
+    toast(`Logotypy: ${Object.keys(state.logos).length} z ${state.services.length}.`);
+  });
+  $('#logo-refresh').addEventListener('click', async () => {
+    state.logos = await wmv.logos.refresh();
+    renderStart();
+    toast(`Logotypy: ${Object.keys(state.logos).length} z ${state.services.length}.`);
   });
   $('#region').addEventListener('change', (e) => saveSettings({ region: e.target.value }));
   $('#language').addEventListener('change', (e) => saveSettings({ language: e.target.value }));
@@ -307,7 +324,6 @@ async function init() {
     }
     renderSync(r.status);
   });
-  $('#sync-share-key').addEventListener('change', (e) => saveSettings({ sync: { shareTmdbKey: e.target.checked } }));
 
   $('#svc-home').addEventListener('click', () => wmv.svc.hide());
   $('#svc-close').addEventListener('click', () => wmv.svc.close());
@@ -350,6 +366,16 @@ async function init() {
   applyMode(state.settings.uiMode);
   showScreen('start');
   wmv.svc.state();
+  loadLogos();
+}
+
+async function loadLogos() {
+  try {
+    state.logos = await wmv.logos.get();
+  } catch {
+    state.logos = {};
+  }
+  renderStart();
 }
 
 init();
