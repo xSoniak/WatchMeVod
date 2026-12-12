@@ -13,6 +13,11 @@ bez przeklikiwania kolejnych platform.
   bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
   Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
 - **Logotypy serwisów** pobierane na Twój komputer (z JustWatch albo z własnego folderu lub adresu). Kod ich nie zawiera.
+- **Blokowanie reklam na YouTube** wbudowane i domyślnie włączone: filtry uBlock Origin / EasyList
+  (silnik Ghostery) plus pomijacz, który wycisza i przewija reklamę, jeśli jakaś się przebije. Można je
+  włączyć też dla innych serwisów.
+- **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
+  Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Synchronizacja PC ↔ Android TV** w sieci domowej, bez chmury ([protokół](shared/sync-protocol.md)).
 - **Android TV:** w przygotowaniu ([plan](docs/ANDROID-TV.md)). Launcher natywnych aplikacji serwisów z tą samą wyszukiwarką.
@@ -65,6 +70,16 @@ Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być obj
   na przykład `https://example.org/loga/{id}.png`,
 - **bez logotypów:** same nazwy na kolorowych kafelkach.
 
+### Blokowanie reklam i dodatki
+
+- Blokada działa tylko w serwisach zaznaczonych w Ustawieniach (domyślnie YouTube). Listy filtrów
+  pobierają się przy pierwszym użyciu i odświeżają co 24 h, więc poprawki przychodzą bez aktualizacji programu.
+- Wszystkie serwisy dzielą jedną sesję przeglądarki. Logowania i tak są rozdzielone, bo każdy serwis ma
+  inną domenę, a dodatek instaluje się raz. „Wyczyść” w Ustawieniach usuwa dane jednego serwisu.
+- Dodatki muszą być w formacie Manifest V3. Electron nie obsługuje wszystkich API Chrome, więc część
+  funkcji dodatków może nie działać (Bitwarden: logowanie i sejf działają). Gdy blokada reklam jest
+  gdzieś włączona, dodatki nie dostają `chrome.webRequest` (ograniczenie Electrona).
+
 ## Skróty
 
 | Klawisz | Działanie |
@@ -90,6 +105,16 @@ docs/      plany i dokumentacja
 [GPL-3.0-or-later](LICENSE). Dane o filmach i dostępności pochodzą z JustWatch. Nazwy i logotypy serwisów
 są znakami towarowymi ich właścicieli i służą wyłącznie do wskazania serwisu. WatchMeVod nie jest powiązany
 z JustWatch ani z żadnym serwisem VOD.
+
+## Komponenty zewnętrzne
+
+| Biblioteka | Licencja | Do czego |
+|---|---|---|
+| castLabs Electron | MIT (+ Widevine CDM firmy Google) | silnik przeglądarki z DRM |
+| @ghostery/adblocker-electron | MPL-2.0 | blokowanie reklam |
+| electron-chrome-extensions, electron-chrome-web-store | MIT | dodatki Chrome |
+
+Listy filtrów (EasyList, uBlock Origin) są pobierane w trakcie działania programu, nie są częścią repozytorium.
 
 ## Wersje
 

@@ -58,3 +58,15 @@ test('grupowanie ofert: jedna pozycja na pakiet, najlepsza jakość, tylko https
   assert.equal(availableOnMine(g, ['max']), true);
   assert.equal(availableOnMine(g, ['prime']), false, 'wypożyczenie nie liczy się jako abonament');
 });
+
+test('rozpoznawanie ID dodatku ze sklepu Chrome', () => {
+  // Bez ładowania electron: wyciągamy samą funkcję z pliku.
+  const src = require('node:fs').readFileSync(path.join(__dirname, '..', 'src', 'main', 'extensions.js'), 'utf8');
+  const fn = new Function(`${src.match(/function parseExtensionId[\s\S]*?\n}\n/)[0]}; return parseExtensionId;`)();
+  const bw = 'nngceckbapebfimnlniiiahkandclblb';
+  assert.equal(fn(bw), bw);
+  assert.equal(fn(`https://chromewebstore.google.com/detail/bitwarden-password-manager/${bw}`), bw);
+  assert.equal(fn(`https://chromewebstore.google.com/detail/${bw}?hl=pl`), bw);
+  assert.equal(fn('https://example.com/'), null);
+  assert.equal(fn('zzzz'), null);
+});

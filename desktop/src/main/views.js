@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Serwisy VOD jako WebContentsView w oknie głównym. Każdy serwis ma własną trwałą sesję
-// (osobne ciasteczka i logowanie), dzięki czemu można mieć np. dwa konta na różnych serwisach.
+// Serwisy VOD jako WebContentsView w oknie głównym. Wszystkie serwisy dzielą jedną trwałą sesję:
+// logowania i tak są rozdzielone, bo każdy serwis ma własną domenę, a dodatki Chrome (np. Bitwarden)
+// instaluje się wtedy tylko raz.
 'use strict';
 
 const { WebContentsView, session, shell } = require('electron');
@@ -13,13 +14,20 @@ function chromeUserAgent() {
   return `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
 }
 
-function partitionFor(id) {
-  return `persist:svc-${id}`;
+const SERVICES_PARTITION = 'persist:wmv-services';
+
+// „Domena główna” do czyszczenia danych jednego serwisu: play.hbomax.com -> hbomax.com, vod.tvp.pl -> tvp.pl
+function baseDomain(url) {
+  const parts = new URL(url).hostname.split('.');
+  return parts.slice(-2).join('.');
 }
 
 class ServiceViews {
-  constructor({ win, getMode, onState }) {
+  constructor({ win, getMode, onState, hooks = {} }) {
     this.win = win;
+    // hooks: prepare(session) raz, beforeOpen(id), created(wc), shown(wc), closed(wc) – blokada reklam i dodatki
+    this.hooks = { prepare: async () => {}, beforeOpen: async () => {}, created() {}, shown() {}, closed() {}, ...hooks };
+    this.prepared = null;
     this.getMode = getMode;
     this.onState = onState; // (state) => void, wysyłane do renderera
     this.views = new Map(); // id -> { view, service, htmlFullscreen }
@@ -29,20 +37,35 @@ class ServiceViews {
     win.on('resize', () => this.layout());
   }
 
-  prepareSession(id) {
-    const ses = session.fromPartition(partitionFor(id));
-    ses.setUserAgent(this.ua);
-    // Zgody: odtwarzanie chronione DRM i pełny ekran tak, resztę odmawiamy.
-    ses.setPermissionRequestHandler((_wc, permission, cb) => {
-      cb(['fullscreen', 'mediaKeySystem', 'clipboard-sanitized-write'].includes(permission));
-    });
-    return ses;
+  get session() {
+    return session.fromPartition(SERVICES_PARTITION);
   }
 
-  open(service, url) {
+  prepareSession() {
+    if (this.prepared) return this.prepared;
+    const ses = this.session;
+    ses.setUserAgent(this.ua);
+    // Zgody: odtwarzanie chronione DRM i pełny ekran tak, resztę odmawiamy.
+    // (Uprawnienia dodatków Chrome obsługuje biblioteka dodatków osobno.)
+    ses.setPermissionRequestHandler((_wc, permission, cb, details) => {
+      if (details?.requestingUrl?.startsWith('chrome-extension://')) return cb(true);
+      cb(['fullscreen', 'mediaKeySystem', 'clipboard-sanitized-write'].includes(permission));
+    });
+    this.prepared = Promise.resolve(this.hooks.prepare(ses)).then(() => ses);
+    return this.prepared;
+  }
+
+  serviceOf(wc) {
+    for (const [id, e] of this.views) if (e.view.webContents === wc) return id;
+    return null;
+  }
+
+  async open(service, url) {
     let entry = this.views.get(service.id);
     if (!entry) {
-      const ses = this.prepareSession(service.id);
+      const ses = await this.prepareSession();
+      await this.hooks.beforeOpen(service.id);
+      if (this.views.has(service.id)) return this.open(service, url); // podwójne kliknięcie w trakcie
       const view = new WebContentsView({
         webPreferences: { session: ses, sandbox: true, contextIsolation: true, nodeIntegration: false },
       });
@@ -50,6 +73,7 @@ class ServiceViews {
       entry = { view, service, htmlFullscreen: false };
       this.views.set(service.id, entry);
       this.wire(entry);
+      this.hooks.created(view.webContents);
       view.webContents.loadURL(url || service.home);
     } else if (url) {
       entry.view.webContents.loadURL(url);
@@ -131,6 +155,7 @@ class ServiceViews {
     this.win.contentView.addChildView(entry.view);
     this.layout();
     entry.view.webContents.focus();
+    this.hooks.shown(entry.view.webContents);
     this.emitState();
   }
 
@@ -151,6 +176,7 @@ class ServiceViews {
     const entry = this.views.get(id);
     if (!entry) return;
     this.detach(id);
+    this.hooks.closed(entry.view.webContents);
     entry.view.webContents.close();
     this.views.delete(id);
     if (this.activeId === id) this.activeId = null;
@@ -168,9 +194,22 @@ class ServiceViews {
     else if (action === 'home') wc.loadURL(this.views.get(this.activeId).service.home);
   }
 
-  async clearData(id) {
-    this.close(id);
-    await session.fromPartition(partitionFor(id)).clearStorageData();
+  reload(id) {
+    this.views.get(id)?.view.webContents.reload();
+  }
+
+  // Wylogowanie jednego serwisu: ciasteczka jego domeny + dane strony głównej.
+  async clearData(service) {
+    this.close(service.id);
+    const ses = this.session;
+    const base = baseDomain(service.home);
+    const cookies = await ses.cookies.get({});
+    await Promise.all(
+      cookies
+        .filter((c) => c.domain.replace(/^\./, '') === base || c.domain.endsWith('.' + base))
+        .map((c) => ses.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name)),
+    );
+    await ses.clearStorageData({ origin: new URL(service.home).origin });
   }
 
   emitState() {
@@ -178,6 +217,7 @@ class ServiceViews {
     const wc = active?.view.webContents;
     this.onState({
       activeId: this.activeId,
+      activeTab: wc ? wc.id : null, // dla paska dodatków (atrybut tab)
       open: [...this.views.keys()],
       title: wc ? wc.getTitle() : null,
       loading: wc ? wc.isLoading() : false,
@@ -187,4 +227,4 @@ class ServiceViews {
   }
 }
 
-module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, partitionFor };
+module.exports = { ServiceViews, BAR_HEIGHT, chromeUserAgent, SERVICES_PARTITION, baseDomain };

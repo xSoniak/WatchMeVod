@@ -2,6 +2,10 @@
 'use strict';
 
 const { contextBridge, ipcRenderer } = require('electron');
+const { injectBrowserAction } = require('electron-chrome-extensions/browser-action');
+
+// Element <browser-action-list> (ikony dodatków Chrome) tylko w naszym lokalnym interfejsie.
+if (location.protocol === 'file:') injectBrowserAction();
 
 const invoke = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 const on = (ch) => (fn) => {
@@ -16,6 +20,11 @@ contextBridge.exposeInMainWorld('wmv', {
   settings: { get: () => invoke('settings:get'), update: (p) => invoke('settings:update', p) },
   search: (q) => invoke('search', q),
   logos: { get: () => invoke('logos:get'), refresh: () => invoke('logos:refresh') },
+  adblock: {
+    status: () => invoke('adblock:status'),
+    set: (id, on) => invoke('adblock:set', { id, on }),
+    refresh: () => invoke('adblock:refresh'),
+  },
   svc: {
     open: (id, query, url) => invoke('svc:open', { id, query, url }),
     show: (id) => invoke('svc:show', id),
@@ -30,6 +39,12 @@ contextBridge.exposeInMainWorld('wmv', {
     set: (on) => invoke('sync:set', on),
     pair: () => invoke('sync:pair'),
     remove: (id) => invoke('sync:remove', id),
+  },
+  ext: {
+    list: () => invoke('ext:list'),
+    store: () => invoke('ext:store'),
+    install: (idOrUrl) => invoke('ext:install', idOrUrl),
+    remove: (id) => invoke('ext:remove', id),
   },
   openExternal: (url) => invoke('open:external', url),
   on: {

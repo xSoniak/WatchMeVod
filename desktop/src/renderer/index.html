@@ -4,7 +4,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'self'; img-src 'self' data: https://images.justwatch.com; style-src 'self'; script-src 'self'">
+        content="default-src 'self'; img-src 'self' data: crx: https://images.justwatch.com; style-src 'self' 'unsafe-inline'; script-src 'self'">
   <title>WatchMeVod</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -19,6 +19,7 @@
     <span id="svc-name"></span>
     <span id="svc-title"></span>
     <div id="svc-tabs"></div>
+    <browser-action-list id="ext-actions" partition="persist:wmv-services" alignment="bottom left"></browser-action-list>
     <button id="svc-close" class="svcbtn" title="Zamknij serwis">✕</button>
   </div>
 
@@ -87,6 +88,34 @@
           <label class="switch"><input type="checkbox" id="sync-on"> Włącz synchronizację w sieci lokalnej</label>
         </div>
         <div id="sync-info"></div>
+      </div>
+
+      <div class="card">
+        <h3>Blokowanie reklam</h3>
+        <p class="muted">Filtry uBlock Origin i EasyList (silnik Ghostery), odświeżane co 24 h. Na YouTube dodatkowo
+          pomijacz: jeśli reklama mimo to się pojawi, zostaje wyciszona i przewinięta. Serwisów płatnych
+          (Netflix, Disney+ itd.) lepiej nie włączać – mogą przestać odtwarzać.</p>
+        <div id="adblock-checks" class="checks"></div>
+        <div class="row" style="margin-top:10px">
+          <span id="adblock-status" class="muted"></span>
+          <button id="adblock-refresh" class="ghost small">Odśwież listy filtrów</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Dodatki Chrome</h3>
+        <p class="muted">Rozszerzenia ze sklepu Chrome (np. Bitwarden do haseł, uBlock Origin Lite) działają we wszystkich
+          serwisach. Ich ikony są na pasku serwisu w trybie desktop. Obsługiwane są dodatki Manifest V3; niektóre
+          funkcje przeglądarki mogą działać częściowo.</p>
+        <div class="row">
+          <button id="ext-store">Otwórz sklep Chrome</button>
+          <button id="ext-reload" class="ghost small">Odśwież listę</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <input id="ext-id" type="text" spellcheck="false" placeholder="albo wklej link do dodatku ze sklepu Chrome / jego ID">
+          <button id="ext-install">Zainstaluj</button>
+        </div>
+        <ul id="ext-list" class="ext-list"></ul>
       </div>
 
       <div class="card">

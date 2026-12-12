@@ -12,6 +12,7 @@ const DEFAULTS = Object.freeze({
   logoCustom: '', // folder albo adres z {id}
   myPlatforms: [],
   uiMode: 'desktop', // 'desktop' | 'tv'
+  adblock: { youtube: true }, // serviceId -> blokowanie reklam
   updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
   sync: { enabled: false, port: 47800, devices: [] },
 });
@@ -26,6 +27,7 @@ class Settings {
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       this.data = { ...this.data, ...saved, sync: { ...this.data.sync, ...(saved.sync || {}) } };
+      this.data.adblock = { ...DEFAULTS.adblock, ...(saved.adblock || {}) };
       delete this.data.tmdbKey; // pozostałość po wersji próbnej
       delete this.data.sync.shareTmdbKey;
     } catch {

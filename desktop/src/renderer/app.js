@@ -213,6 +213,19 @@ function renderSettings() {
         x.name),
     ),
   );
+  $('#adblock-checks').replaceChildren(
+    ...[...state.services].sort((a, b) => a.drm - b.drm).map((x) =>
+      h('label', { class: 'check', style: { '--c': x.color } },
+        h('input', {
+          type: 'checkbox',
+          checked: !!s.adblock[x.id],
+          onchange: async (e) => renderAdblock(await wmv.adblock.set(x.id, e.target.checked)),
+        }),
+        x.name, x.drm ? h('small', { class: 'muted' }, ' (DRM)') : null),
+    ),
+  );
+  renderAdblock();
+  renderExtensions();
   $('#svc-data').replaceChildren(
     ...state.services.map((x) =>
       h('div', { class: 'check' }, x.name,
@@ -231,6 +244,39 @@ function renderSettings() {
     const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
     $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · licencja GPL-3.0`;
   });
+}
+
+async function renderAdblock(st) {
+  st = st || (await wmv.adblock.status());
+  const when = st.updatedAt ? new Date(st.updatedAt).toLocaleString('pl-PL') : '—';
+  const label = { idle: 'nieużywane', loading: 'pobieranie list…', ready: `listy z ${when}`, error: 'błąd' }[st.status];
+  $('#adblock-status').textContent = `Filtry: ${label}` + (st.error ? ` (${st.error})` : '') +
+    (st.active.length ? ` · aktywne w: ${st.active.map((id) => svc(id)?.name || id).join(', ')}` : '');
+}
+
+async function renderExtensions(list) {
+  const box = $('#ext-list');
+  try {
+    list = list || (await wmv.ext.list());
+  } catch (e) {
+    box.replaceChildren(h('li', { class: 'muted' }, `Dodatki niedostępne: ${e.message}`));
+    return;
+  }
+  box.replaceChildren(
+    ...(list.length
+      ? list.map((x) =>
+          h('li', {},
+            x.icon ? h('img', { src: x.icon, alt: '' }) : null,
+            h('span', {}, x.name, h('small', { class: 'muted' }, ` ${x.version}`)),
+            h('button', {
+              class: 'ghost small',
+              onclick: async () => {
+                renderExtensions(await wmv.ext.remove(x.id));
+                toast(`Usunięto: ${x.name}`);
+              },
+            }, 'Usuń')))
+      : [h('li', { class: 'muted' }, 'Brak zainstalowanych dodatków.')]),
+  );
 }
 
 async function renderSync(status) {
@@ -270,6 +316,7 @@ function renderViews(v) {
     $('#svc-title').textContent = v.loading ? 'Wczytywanie…' : v.title || '';
     $('[data-nav-act=back]').disabled = !v.canGoBack;
     $('[data-nav-act=forward]').disabled = !v.canGoForward;
+    if (v.activeTab) $('#ext-actions').setAttribute('tab', String(v.activeTab));
     $('#svc-tabs').replaceChildren(
       ...v.open.filter((id) => id !== v.activeId).map((id) =>
         h('button', { class: 'svcbtn mini', style: { '--c': svc(id).color }, title: `Przełącz na ${svc(id).name}`, onclick: () => wmv.svc.show(id) }, svc(id).name)),
@@ -299,6 +346,27 @@ async function init() {
   $('#only-mine').addEventListener('change', renderResults);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
 
+  $('#ext-store').addEventListener('click', () => wmv.ext.store());
+  $('#ext-reload').addEventListener('click', () => renderExtensions());
+  $('#ext-install').addEventListener('click', async () => {
+    const btn = $('#ext-install');
+    btn.disabled = true;
+    btn.textContent = 'Instaluję…';
+    const r = await wmv.ext.install($('#ext-id').value.trim());
+    btn.disabled = false;
+    btn.textContent = 'Zainstaluj';
+    renderExtensions(r.list);
+    if (r.error) toast(r.error, 6000);
+    else {
+      $('#ext-id').value = '';
+      toast('Dodatek zainstalowany – ikona jest na pasku serwisu.');
+    }
+  });
+  window.addEventListener('focus', () => state.screen === 'settings' && renderExtensions());
+  $('#adblock-refresh').addEventListener('click', async () => {
+    $('#adblock-status').textContent = 'Filtry: pobieranie list…';
+    renderAdblock(await wmv.adblock.refresh());
+  });
   $('#logo-source').addEventListener('change', async (e) => {
     await saveSettings({ logoSource: e.target.value });
     renderSettings();

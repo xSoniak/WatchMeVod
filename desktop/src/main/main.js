@@ -8,12 +8,16 @@ const { loadServices, publicService, buildSearchUrl } = require('./services');
 const { Settings } = require('./settings');
 const { JustWatch } = require('./justwatch');
 const { Logos } = require('./logos');
-const { ServiceViews } = require('./views');
+const { AdBlock } = require('./adblock');
+const { ServiceViews, chromeUserAgent } = require('./views');
+const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
 const { SyncServer } = require('./sync-server');
 
 app.setName('WatchMeVod');
 // Wayland/X11 wybierane automatycznie; skróty multimedialne działają też w tle.
 app.commandLine.appendSwitch('ozone-platform-hint', 'auto');
+// Film wybrany w WatchMeVod (także pilotem w trybie TV) ma ruszyć bez dodatkowego kliknięcia w stronę.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -24,6 +28,8 @@ let sync;
 let services;
 let justwatch;
 let logos;
+let adblock;
+let extensions;
 let widevine = { status: 'pending' };
 
 function send(channel, payload) {
@@ -69,12 +75,14 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, '..', 'preload', 'preload.js'),
       contextIsolation: true,
-      sandbox: true,
+      // Preload okna głównego wstrzykuje pasek dodatków (<browser-action-list>) z node_modules,
+      // więc nie może działać w sandboksie. Okno ładuje wyłącznie lokalne pliki programu,
+      // izolacja kontekstu zostaje włączona. Strony serwisów zawsze działają w sandboksie.
+      sandbox: false,
       nodeIntegration: false,
     },
   });
   Menu.setApplicationMenu(null);
-  win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html'));
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
@@ -83,7 +91,29 @@ function createWindow() {
     win,
     getMode: () => settings.get().uiMode,
     onState: (st) => send('views', st),
+    hooks: {
+      prepare: async (ses) => {
+        adblock.install(ses);
+        extensions = new Extensions({ session: ses, win, extensionsPath: extensionsPathFor(app.getPath('userData')), userAgent: chromeUserAgent() });
+        await extensions.init().catch((e) => console.error('Dodatki:', e));
+        // Listy filtrów w tle – na nie czeka dopiero otwarcie serwisu z blokadą (beforeOpen).
+        if (Object.values(settings.get().adblock).some(Boolean)) {
+          adblock.load().then(() => adblock.setNetwork(true), () => {});
+        }
+      },
+      beforeOpen: async (id) => {
+        if (!settings.get().adblock[id]) return;
+        // Pierwsze pobranie list może potrwać – nie czekamy w nieskończoność.
+        await Promise.race([adblock.load().catch(() => {}), new Promise((r) => setTimeout(r, 15000))]);
+        adblock.setNetwork(true);
+      },
+      created: (wc) => extensions?.addTab(wc),
+      shown: (wc) => extensions?.selectTab(wc),
+      closed: (wc) => extensions?.removeTab(wc),
+    },
   });
+  // Interfejs po przygotowaniu sesji serwisów (pasek dodatków potrzebuje gotowej obsługi dodatków).
+  views.prepareSession().finally(() => win.loadFile(path.join(__dirname, '..', 'renderer', 'index.html')));
   win.once('ready-to-show', () => applyMode(settings.get().uiMode));
   win.on('leave-full-screen', () => {
     // F11/Esc w trybie TV kończy pełny ekran – traktujemy to jako przejście do trybu desktop.
@@ -110,6 +140,19 @@ function registerIpc() {
     return out;
   });
 
+  ipcMain.handle('adblock:status', () => adblock.status());
+  ipcMain.handle('adblock:set', async (_e, { id, on }) => {
+    serviceById(id);
+    settings.update({ adblock: { ...settings.get().adblock, [id]: !!on } });
+    if (on) await adblock.load().catch(() => {});
+    adblock.setNetwork(Object.values(settings.get().adblock).some(Boolean));
+    if (views.views.has(id)) views.reload(id);
+    return adblock.status();
+  });
+  ipcMain.handle('adblock:refresh', async () => {
+    await adblock.load({ force: true }).catch(() => {});
+    return adblock.status();
+  });
   ipcMain.handle('logos:get', () => logos.all());
   ipcMain.handle('logos:refresh', () => {
     logos.clearCache();
@@ -140,7 +183,28 @@ function registerIpc() {
   ipcMain.handle('svc:hide', () => views.hide());
   ipcMain.handle('svc:close', (_e, id) => views.close(id));
   ipcMain.handle('svc:nav', (_e, action) => views.nav(action));
-  ipcMain.handle('svc:clear', (_e, id) => views.clearData(id));
+  ipcMain.handle('svc:clear', (_e, id) => views.clearData(serviceById(id)));
+
+  ipcMain.handle('ext:list', async () => {
+    await views.prepareSession();
+    return extensions.list();
+  });
+  ipcMain.handle('ext:store', async () => {
+    await views.prepareSession();
+    await extensions.openStore();
+  });
+  ipcMain.handle('ext:install', async (_e, idOrUrl) => {
+    await views.prepareSession();
+    try {
+      return { list: await extensions.install(idOrUrl) };
+    } catch (e) {
+      return { error: e.message, list: extensions.list() };
+    }
+  });
+  ipcMain.handle('ext:remove', async (_e, id) => {
+    await views.prepareSession();
+    return extensions.remove(String(id));
+  });
   ipcMain.handle('svc:state', () => views.emitState());
 
   ipcMain.handle('sync:status', () => sync.status());
@@ -178,6 +242,13 @@ app.whenReady().then(async () => {
   services = loadServices();
   settings = new Settings(app.getPath('userData'));
   justwatch = new JustWatch({ getSettings: () => settings.get(), services });
+  adblock = new AdBlock({
+    dir: app.getPath('userData'),
+    isEnabledFor: (wc) => {
+      const id = views?.serviceOf(wc);
+      return !!(id && settings.get().adblock[id]);
+    },
+  });
   logos = new Logos({ dir: path.join(app.getPath('userData'), 'logos'), getSettings: () => settings.get(), justwatch, services });
   sync = new SyncServer({
     settings,
@@ -188,6 +259,7 @@ app.whenReady().then(async () => {
   registerIpc();
   createWindow();
   initWidevine();
+  if (Object.values(settings.get().adblock).some(Boolean)) adblock.load().catch(() => {});
   if (settings.get().sync.enabled) sync.start().catch(() => settings.update({ sync: { enabled: false } }));
 });
 
