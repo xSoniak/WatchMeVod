@@ -43,6 +43,7 @@ dependencies {
     api(libs.androidx.lifecycle.viewmodel.compose)
     api(libs.androidx.datastore.preferences)
     api(libs.okhttp)
+    implementation(libs.androidx.activity.compose)
     api(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)

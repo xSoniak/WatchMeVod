@@ -19,6 +19,7 @@ interfejs (Material 3 zamiast Compose for TV).
 - **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
   serwisu (1–5), parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): logowanie nazwą konta i hasłem.
+  Android 17+: przy pierwszym połączeniu z adresem w sieci domowej (serwer, komputer) aplikacja prosi o zgodę „Urządzenia w pobliżu” (`ACCESS_LOCAL_NETWORK`); bez niej działa tylko adres z domeną.
   Ustawienia i „Oglądaj dalej” są wspólne z komputerami i telewizorami. Telefon zatwierdza też kod
   z telewizora (pole „Połącz telewizor”). Bez połączenia aplikacja działa na zapisanej kopii.
 - **Synchronizacja z komputerem bez serwera:** jak na TV, ten sam protokół i ten sam kod parowania

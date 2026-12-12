@@ -84,7 +84,7 @@ data class CloudView(
 data class LinkView(val code: String, val qrUrl: String, val expiresAt: Long)
 
 /** Akcje serwera synchronizacji dla ekranów ustawień (TV i telefon). */
-class CloudActions(
+data class CloudActions(
     val login: (address: String, username: String, password: String) -> Unit,
     val linkStart: (address: String) -> Unit,
     val linkCancel: () -> Unit,
@@ -485,6 +485,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun cloudLogout() = viewModelScope.launch {
         cloud.logout()
         _state.update { it.copy(cloud = null, cloudMessage = "Wylogowano z serwera. Ustawienia zostały na tym urządzeniu.") }
+    }
+
+    /** Adresy, z którymi łączy się synchronizacja (serwer i komputer) – do zgody na sieć lokalną. */
+    fun localNetworkUrls(): List<String> =
+        cloud.data.urls + listOfNotNull(_state.value.settings?.sync?.let { "http://${it.host}:${it.port}" })
+
+    fun localNetworkDenied() {
+        val text = "Bez zgody „Urządzenia w pobliżu” (sieć lokalna) to urządzenie nie połączy się z adresem w sieci domowej – " +
+            "zostaje tylko adres z domeną. Zgodę włączysz w ustawieniach systemu: Aplikacje → WatchMeVod → Uprawnienia."
+        _state.update { it.copy(cloudMessage = text, syncMessage = text) }
     }
 
     fun cloudActions() = CloudActions(

@@ -3,6 +3,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 17+: połączenie z serwerem/komputerem w sieci domowej (zgoda „Urządzenia w pobliżu”). -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
 
     <!-- Aplikacja na telewizor: pilot zamiast ekranu dotykowego. -->
     <uses-feature android:name="android.software.leanback" android:required="true" />

@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watchmevod.core.AppState
+import app.watchmevod.core.LocalNetworkGate
 import app.watchmevod.core.Screen
 import app.watchmevod.tv.ui.MessageBar
 import app.watchmevod.tv.ui.SearchScreen
@@ -23,9 +24,11 @@ import app.watchmevod.tv.ui.WmvTheme
 
 class MainActivity : ComponentActivity() {
     private val app: AppState by viewModels()
+    private val lan = LocalNetworkGate(this) { app }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) lan.checkOnStart()
         setContent {
             WmvTheme {
                 val state by app.state.collectAsStateWithLifecycle()
@@ -54,10 +57,10 @@ class MainActivity : ComponentActivity() {
                             onRegion = { app.setRegion(it) },
                             onLanguage = { app.setLanguage(it) },
                             onPerService = { app.setContinuePerService(it) },
-                            onPair = app::pair,
-                            onSyncNow = { app.syncNowAsync() },
+                            onPair = lan::pair,
+                            onSyncNow = { lan.syncNow() },
                             onUnpair = { app.unpair() },
-                            cloud = app.cloudActions(),
+                            cloud = lan.wrap(app.cloudActions()),
                             onNav = app::show,
                         )
                     }
