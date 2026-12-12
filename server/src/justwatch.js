@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Wyszukiwarka „gdzie obejrzeć” dla wersji w przeglądarce. Przeglądarka nie może pytać JustWatch
+// bezpośrednio (CORS), więc serwer pośredniczy – tylko dla zalogowanych, z pamięcią podręczną.
+// Ta sama logika co w aplikacji na komputer (desktop/src/main/justwatch.js i services.js).
+// To nieoficjalne API strony justwatch.com: może się zmienić.
+'use strict';
+
+const fs = require('node:fs');
+
+const API = 'https://apis.justwatch.com/graphql';
+const IMG = 'https://images.justwatch.com';
+const TTL = 6 * 3600e3;
+const MAX_CACHE = 500;
+
+const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $language: Language!, $first: Int!, $offers: OfferFilter!) {
+  popularTitles(country: $country, filter: $filter, first: $first, sortBy: POPULAR, sortRandomSeed: 0) {
+    edges { node {
+      id objectType
+      content(country: $country, language: $language) {
+        title originalTitle originalReleaseYear fullPath posterUrl shortDescription
+      }
+      offers(country: $country, platform: WEB, filter: $offers) {
+        monetizationType presentationType standardWebURL
+        package { technicalName clearName icon }
+      }
+    } }
+  }
+}`;
+
+const PACKAGES = `query WmvPackages($country: Country!) {
+  packages(country: $country, platform: WEB) { technicalName clearName icon }
+}`;
+
+const KIND_OF = { FLATRATE: 'flatrate', FREE: 'free', ADS: 'ads', RENT: 'rent', BUY: 'buy', CINEMA: 'cinema' };
+const KINDS = ['flatrate', 'free', 'ads', 'rent', 'buy', 'cinema'];
+const QUALITY_RANK = { _8K: 5, _4K: 4, HDR: 4, DOLBY_VISION: 4, HD: 3, SD: 2, CANVAS: 1 };
+const QUALITY_LABEL = { _8K: '8K', _4K: '4K', HDR: 'HDR', DOLBY_VISION: 'Dolby Vision', HD: 'HD', SD: 'SD' };
+
+class JustWatchError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
+function imageUrl(pathTemplate, profile, format = 'webp') {
+  if (!pathTemplate) return null;
+  return IMG + pathTemplate.replace('{profile}', profile).replace('{format}', format);
+}
+
+function loadServices(file) {
+  if (!file) return [];
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8')).services.map((s) => ({
+      id: s.id,
+      justwatch: s.justwatch || [],
+      match: (s.match || []).map((re) => new RegExp(re, 'i')),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// Najpierw dokładny identyfikator pakietu JustWatch, potem zapasowo nazwa.
+function matchProvider(services, technicalName, clearName) {
+  if (technicalName) {
+    const exact = services.find((s) => s.justwatch.includes(technicalName));
+    if (exact) return exact.id;
+  }
+  const name = String(clearName || '').trim();
+  if (!name) return null;
+  for (const s of services) if (s.match.some((re) => re.test(name))) return s.id;
+  return null;
+}
+
+// Jedna pozycja na pakiet i rodzaj oferty (z najlepszą jakością).
+function groupOffers(services, offers) {
+  const out = Object.fromEntries(KINDS.map((k) => [k, []]));
+  const index = new Map();
+  for (const o of offers || []) {
+    const kind = KIND_OF[o.monetizationType];
+    const pkg = o.package;
+    if (!kind || !pkg) continue;
+    const key = `${kind}:${pkg.technicalName}`;
+    const entry = {
+      serviceId: matchProvider(services, pkg.technicalName, pkg.clearName),
+      name: pkg.clearName,
+      url: /^https:\/\//i.test(o.standardWebURL || '') ? o.standardWebURL : null,
+      icon: imageUrl(pkg.icon, 's100', 'png'),
+      quality: QUALITY_LABEL[o.presentationType] || null,
+      rank: QUALITY_RANK[o.presentationType] || 0,
+    };
+    const prev = index.get(key);
+    if (prev) {
+      if (entry.rank > prev.rank) Object.assign(prev, entry);
+      continue;
+    }
+    index.set(key, entry);
+    out[kind].push(entry);
+  }
+  for (const k of KINDS) for (const e of out[k]) delete e.rank;
+  return out;
+}
+
+const COUNTRY_RE = /^[A-Z]{2}$/;
+const LANG_RE = /^[a-z]{2}$/;
+
+class JustWatch {
+  constructor({ servicesFile, fetchImpl = globalThis.fetch, now = Date.now }) {
+    this.services = loadServices(servicesFile);
+    this.fetch = fetchImpl;
+    this.now = now;
+    this.cache = new Map();
+  }
+
+  async gql(query, variables) {
+    let res;
+    try {
+      res = await this.fetch(API, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', accept: 'application/json' },
+        body: JSON.stringify({ query, variables }),
+        signal: AbortSignal.timeout(10e3),
+      });
+    } catch {
+      throw new JustWatchError('justwatch_network');
+    }
+    if (res.status === 429) throw new JustWatchError('justwatch_rate');
+    if (!res.ok) throw new JustWatchError('justwatch_http');
+    const json = await res.json().catch(() => null);
+    if (!json || json.errors?.length) throw new JustWatchError('justwatch_schema');
+    return json.data;
+  }
+
+  async cached(key, fn) {
+    const hit = this.cache.get(key);
+    if (hit && this.now() - hit.at < TTL) return hit.data;
+    const data = await fn();
+    if (this.cache.size >= MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
+    this.cache.set(key, { at: this.now(), data });
+    return data;
+  }
+
+  static locale(country, language) {
+    const c = String(country || 'PL').toUpperCase();
+    const l = String(language || 'pl').split('-')[0].toLowerCase();
+    return { country: COUNTRY_RE.test(c) ? c : 'PL', language: LANG_RE.test(l) ? l : 'pl' };
+  }
+
+  async search(query, country, language) {
+    const q = String(query || '').trim().slice(0, 100);
+    if (!q) return [];
+    const loc = JustWatch.locale(country, language);
+    return this.cached(`s:${loc.country}:${loc.language}:${q.toLowerCase()}`, async () => {
+      const data = await this.gql(SEARCH, { filter: { searchQuery: q }, ...loc, first: 20, offers: { bestOnly: false } });
+      return (data?.popularTitles?.edges || [])
+        .map((e) => e.node)
+        .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
+        .map((n) => ({
+          id: n.id,
+          type: n.objectType === 'SHOW' ? 'tv' : 'movie',
+          title: n.content.title,
+          originalTitle: n.content.originalTitle,
+          year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
+          overview: n.content.shortDescription || '',
+          poster: imageUrl(n.content.posterUrl, 's332'),
+          link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
+          providers: groupOffers(this.services, n.offers),
+        }));
+    });
+  }
+
+  // serviceId -> adres ikony (katalog regionu, zapasowo PL – serwisy z services.json – i US: YouTube, Twitch).
+  async icons(country) {
+    const { country: c } = JustWatch.locale(country);
+    return this.cached(`p:${c}`, async () => {
+      const out = {};
+      for (const cc of [...new Set([c, 'PL', 'US'])]) {
+        const data = await this.gql(PACKAGES, { country: cc });
+        for (const p of data?.packages || []) {
+          const id = matchProvider(this.services, p.technicalName, null);
+          if (id && !out[id] && p.icon) out[id] = imageUrl(p.icon, 's100', 'png');
+        }
+      }
+      return out;
+    });
+  }
+}
+
+module.exports = { JustWatch, JustWatchError, groupOffers, matchProvider, imageUrl };

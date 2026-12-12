@@ -9,6 +9,16 @@ Korzystają z niego komputery, telefony i telewizory z WatchMeVod.
 
 Serwer **tylko przechowuje dane**. Filmy dalej odtwarzają urządzenia: program na PC, a na telefonie i TV aplikacje serwisów.
 
+## WatchMeVod w przeglądarce
+
+Pod adresem serwera (np. `http://192.168.1.20:47800`) działa też WatchMeVod w przeglądarce – na dowolnym komputerze, laptopie czy tablecie, bez instalowania:
+- **Start:** „Oglądaj dalej” z Twojego konta (krzyżyk usuwa pozycję na wszystkich urządzeniach) i kafelki Twoich platform;
+- **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy” i szybkie wyszukiwanie bezpośrednio w serwisach;
+- **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami;
+- dotychczasowy panel: urządzenia, łączenie telewizora kodem, konto, konta domowników.
+
+Film otwiera się w nowej karcie na stronie serwisu i odtwarza go przeglądarka (z DRM serwisu). Serwer niczego nie przesyła ani nie nagrywa – przy DRM (Netflix, Max, Disney+…) nie jest to możliwe, a przekazywanie obrazu łamałoby regulaminy. Do każdego serwisu logujesz się w danej przeglądarce raz. Synchronizacja zalogowanych sesji, blokowanie reklam YouTube i dodatki Chrome są tylko w programie na PC. Plex i Jellyfin otwierają się pod adresem serwera ustawionym w programie na PC (w domu lokalny, przez domenę – publiczny).
+
 Każde urządzenie ma u siebie pełną kopię danych. Gdy serwer jest wyłączony albo poza zasięgiem, wszystko działa dalej, a zmiany wymienią się po ponownym połączeniu.
 
 - Node.js 22, **bez zależności** (tylko moduły wbudowane).

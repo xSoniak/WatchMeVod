@@ -124,6 +124,20 @@ Lista „Oglądaj dalej” powstaje na każdym urządzeniu tym samym algorytmem 
 
 Nieznane klucze klient przechowuje i odsyła bez zmian, żeby starsza wersja nie gubiła danych nowszej.
 
+## Wersja w przeglądarce (pomocnicze, tylko z tokenem)
+
+Przeglądarka nie może pytać JustWatch bezpośrednio (CORS), więc serwer pośredniczy:
+
+```
+GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, poster, link, providers: { flatrate, free, ads, rent, buy, cinema } }] }
+GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
+```
+
+- Element `providers.*`: `{ serviceId | null, name, url | null (tylko https), icon, quality }` – jedna pozycja na pakiet i rodzaj oferty.
+- Najwyżej 30 zapytań na minutę na konto (429 `too_many_requests`), wyniki w pamięci serwera 6 h.
+- Błędy JustWatch: 502 `justwatch_network` | `justwatch_rate` | `justwatch_http` | `justwatch_schema`.
+- Ustawienia i „Oglądaj dalej” przeglądarka czyta i zapisuje zwykłym `/v2/sync` (urządzenie rodzaju `web`).
+
 ## Logowania do serwisów (`x:`), szyfrowane na urządzeniu
 
 Serwer nie widzi ciasteczek serwisów. Każde konto ma losowy klucz danych (32 bajty). Jest on zapakowany hasłem i zapisany na serwerze:

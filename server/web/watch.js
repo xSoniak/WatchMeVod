@@ -1,0 +1,455 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// WatchMeVod w przeglądarce: Start (Oglądaj dalej + moje platformy), wyszukiwarka „gdzie obejrzeć”
+// i ustawienia wspólne z aplikacjami. Dane to te same rekordy synchronizacji co na komputerze,
+// telefonie i telewizorze (shared/sync-protocol-v2.md). Filmy otwierają się na stronach serwisów
+// w nowej karcie – odtwarza je przeglądarka (DRM serwisu), serwer niczego nie przesyła.
+// Korzysta z funkcji panelu z app.js ($, api, errText, toast, services, loadServices, currentTab).
+'use strict';
+
+Object.assign(ERRORS, {
+  justwatch_network: 'Serwer nie może połączyć się z JustWatch – sprawdź internet na serwerze.',
+  justwatch_rate: 'JustWatch chwilowo ogranicza zapytania – spróbuj za minutę.',
+  justwatch_http: 'JustWatch nie odpowiedział poprawnie – spróbuj za chwilę.',
+  justwatch_schema: 'JustWatch zmienił format danych – wyszukiwarka wymaga aktualizacji serwera.',
+  too_many_requests: 'Za dużo wyszukiwań naraz – spróbuj za minutę.',
+});
+
+const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '' };
+const ONLY_MINE = 'wmv.onlyMine';
+
+function watchReset() {
+  Object.assign(W, { recs: {}, cursor: 0, offset: 0, loaded: false, results: null, query: '' });
+}
+
+// --- rekordy synchronizacji ---
+async function syncRecs(changes = []) {
+  const d = await api('POST', '/v2/sync', { cursor: W.loaded ? W.cursor : 0, changes });
+  if (d.full || !W.loaded) W.recs = {};
+  for (const r of d.changes) W.recs[r.k] = r;
+  W.cursor = d.cursor;
+  W.offset = d.time - Date.now();
+  W.loaded = true;
+}
+
+// Ostatni zapis wygrywa: czas z poprawką na zegar serwera.
+async function putRecs(list) {
+  const t = Date.now() + W.offset;
+  const changes = list.map((x) => (x.del ? { k: x.k, del: true, t } : { k: x.k, v: x.v, t }));
+  for (const c of changes) W.recs[c.k] = { ...c, d: 'local' };
+  try {
+    await syncRecs(changes);
+  } catch (e) {
+    toast(errText(e.message));
+    W.loaded = false;
+  }
+}
+
+const val = (k, d) => (W.recs[k] && !W.recs[k].del ? W.recs[k].v : d);
+
+function prefs() {
+  const mine = val('s:myPlatforms');
+  const region = val('s:region');
+  const language = val('s:language');
+  const per = Number(val('s:continuePerService', 3));
+  return {
+    mine: Array.isArray(mine) ? mine.filter((x) => typeof x === 'string') : [],
+    region: typeof region === 'string' && /^[A-Z]{2}$/.test(region) ? region : 'PL',
+    language: typeof language === 'string' && language ? language : 'pl-PL',
+    per: Number.isInteger(per) && per >= 1 && per <= 5 ? per : 3,
+  };
+}
+
+const serviceList = () => Object.values(services);
+
+// --- adresy serwisów (Plex/Jellyfin z adresem własnego serwera, jak w aplikacji) ---
+const LOCAL_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(local|lan)$/;
+
+function normalizeServerUrl(text) {
+  let t = String(text || '').trim();
+  if (!t) return null;
+  if (!/^https?:\/\//i.test(t)) t = `http://${t}`;
+  try {
+    const u = new URL(t);
+    const p = u.pathname.replace(/\/web(\/.*)?$/i, '').replace(/\/+$/, '');
+    return `${u.protocol}//${u.host}${p}`;
+  } catch {
+    return null;
+  }
+}
+
+function serverBase(svc) {
+  const v = val('s:serviceUrl:' + svc.id);
+  const o = typeof v === 'string' ? { local: v } : v || {};
+  const local = normalizeServerUrl(o.local);
+  const remote = normalizeServerUrl(o.remote);
+  // Panel otwarty w domu: najpierw adres lokalny; przez domenę: najpierw publiczny.
+  return LOCAL_HOST.test(location.hostname) ? local || remote : remote || local;
+}
+
+function homeOf(svc) {
+  if (svc.server) {
+    const base = serverBase(svc);
+    if (base) return base + svc.server.webPath;
+    if (svc.needsUrl) return null;
+  }
+  return /^https?:\/\//.test(svc.home || '') ? svc.home : null;
+}
+
+function searchUrlOf(svc, q) {
+  let tpl = svc.searchUrl;
+  if (svc.server) {
+    const base = serverBase(svc);
+    if (base) tpl = base + svc.server.searchPath;
+    else if (svc.needsUrl) return null;
+  }
+  if (!tpl) return null;
+  return tpl.replace('{home}', String(svc.home || '').replace(/\/+$/, '')).replace('{q}', encodeURIComponent(q.trim()));
+}
+
+// --- logotypy: ikony z katalogu JustWatch (przez serwer), zapasowo logoUrl z services.json ---
+async function loadIcons(region) {
+  if (W.icons && W.iconsRegion === region) return;
+  try {
+    W.icons = (await api('GET', `/v2/web/icons?country=${encodeURIComponent(region)}`)).icons || {};
+    W.iconsRegion = region;
+  } catch {
+    W.icons ||= {};
+  }
+}
+
+function logoEl(svc, cls = 'logo') {
+  const url = W.icons?.[svc.id] || svc.logoUrl;
+  const box = document.createElement('div');
+  box.className = cls;
+  if (/^https:\/\//.test(url || '')) {
+    const img = document.createElement('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    box.append(img);
+  } else {
+    box.textContent = (svc.name || svc.id).slice(0, 2);
+    if (/^#[0-9a-f]{6}$/i.test(svc.color || '')) box.style.background = svc.color;
+  }
+  return box;
+}
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function extLink(a, url) {
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  return a;
+}
+
+// --- Oglądaj dalej: ten sam algorytm co w aplikacjach (desktop/src/main/continue.js) ---
+function continueList(recs, perServiceMax, limit = 30) {
+  const v = (k, d) => (recs[k] && !recs[k].del ? recs[k].v : d);
+  const all = [];
+  const hidden = {};
+  for (const r of Object.values(recs)) {
+    if (r.del) continue;
+    if (r.k.startsWith('c:') && v('s:continueHistory', true) !== false) all.push({ ...r.v, key: r.k.slice(2), source: 'history' });
+    if (r.k.startsWith('i:') && v('s:continueAccount:' + r.k.slice(2), true) !== false) {
+      for (const it of r.v.items || []) all.push({ ...it, source: 'account' });
+    }
+    if (r.k.startsWith('h:')) hidden[r.k.slice(2)] = r.v;
+  }
+  all.sort((a, b) => b.updatedAt - a.updatedAt);
+  const titleKey = (it) => `${it.serviceId}|${String(it.title || '').trim().toLowerCase()}`;
+  const seenKey = new Set();
+  const seenTitle = new Set();
+  const per = {};
+  const out = [];
+  for (const it of all) {
+    const h = hidden[it.key];
+    if (h && (it.source === 'account' || it.updatedAt <= h)) continue;
+    if (seenKey.has(it.key) || (it.title && seenTitle.has(titleKey(it)))) continue;
+    if ((per[it.serviceId] || 0) >= perServiceMax) continue;
+    per[it.serviceId] = (per[it.serviceId] || 0) + 1;
+    seenKey.add(it.key);
+    if (it.title) seenTitle.add(titleKey(it));
+    const progress = it.progress ?? (it.duration ? Math.min(1, (it.position || 0) / it.duration) : null);
+    out.push({ ...it, progress });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+// Usunięcie z listy jak w aplikacji: pozycja nie wróci z importu, dopóki nie obejrzysz jej znowu.
+async function hideItem(it) {
+  const list = [{ k: 'h:' + it.key, v: Date.now() + W.offset }];
+  if (it.source === 'history') list.push({ k: 'c:' + it.key, del: true });
+  await putRecs(list);
+  renderStart();
+}
+
+function renderContinue(p) {
+  const box = $('#continue');
+  box.textContent = '';
+  const items = continueList(W.recs, p.per);
+  if (!items.length) {
+    box.append(el('p', 'muted', 'Pusto. Lista pojawi się, gdy któreś urządzenie wyśle to, co oglądasz.'));
+    return;
+  }
+  for (const it of items) {
+    const svc = services[it.serviceId] || { id: it.serviceId, name: it.serviceId };
+    const tile = el('div', 'tile');
+    const a = el('a', 'open');
+    const url = /^https:\/\//.test(it.url || '') ? it.url : homeOf(svc);
+    if (url) extLink(a, url);
+    const img = el('div', 'img');
+    if (/^https:\/\//.test(it.image || '')) img.style.backgroundImage = `url("${it.image.replace(/["\\]/g, '')}")`;
+    else img.append(logoEl(svc));
+    const bar = el('div', 'bar');
+    if (it.progress != null) {
+      const i = el('i');
+      i.style.width = `${Math.round(it.progress * 100)}%`;
+      bar.append(i);
+    }
+    const meta = el('div', 'meta');
+    meta.append(el('div', 't', it.title || svc.name), el('div', 's', [svc.name, it.subtitle].filter(Boolean).join(' · ')));
+    a.append(img, bar, meta);
+    const x = el('button', 'hide', '×');
+    x.title = 'Usuń z listy';
+    x.setAttribute('aria-label', `Usuń z listy: ${it.title || svc.name}`);
+    x.onclick = () => hideItem(it);
+    tile.append(a, x);
+    box.append(tile);
+  }
+}
+
+function renderPlatforms(p) {
+  const box = $('#platforms');
+  box.textContent = '';
+  const mine = serviceList().filter((s) => p.mine.includes(s.id));
+  if (!mine.length) {
+    const msg = el('p', 'muted', 'Nie wybrano platform. ');
+    const go = el('button', 'ghost', 'Wybierz w Ustawieniach');
+    go.onclick = () => renderTab('settings');
+    msg.append(go);
+    box.append(msg);
+    return;
+  }
+  for (const svc of mine) {
+    const home = homeOf(svc);
+    const a = el(home ? 'a' : 'div', 'svc' + (home ? '' : ' off'));
+    if (home) extLink(a, home);
+    else a.title = 'Ustaw adres serwera w aplikacji na komputerze (Ustawienia → serwisy).';
+    a.append(logoEl(svc), el('span', null, svc.name));
+    box.append(a);
+  }
+}
+
+async function renderStart() {
+  const p = prefs();
+  await loadIcons(p.region);
+  if (currentTab !== 'start') return;
+  renderContinue(p);
+  renderPlatforms(p);
+}
+
+// --- wyszukiwarka ---
+const GROUPS = [
+  ['W abonamencie i za darmo', ['flatrate', 'free', 'ads']],
+  ['Wypożyczenie i zakup', ['rent', 'buy']],
+];
+
+function onMine(r, mine) {
+  return ['flatrate', 'free', 'ads'].some((k) => r.providers[k].some((x) => x.serviceId && mine.includes(x.serviceId)));
+}
+
+function chip(prov, title, mine) {
+  const svc = services[prov.serviceId];
+  const url = prov.url || (svc && searchUrlOf(svc, title));
+  const a = el(url ? 'a' : 'span', 'chip' + (prov.serviceId && mine.includes(prov.serviceId) ? ' mine' : ''));
+  if (url) extLink(a, url);
+  if (/^https:\/\//.test(prov.icon || '')) {
+    const img = el('img');
+    img.src = prov.icon;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    a.append(img);
+  }
+  a.append(el('span', null, prov.name + (prov.quality ? ` · ${prov.quality}` : '')));
+  return a;
+}
+
+function renderDirect(p) {
+  const box = $('#direct');
+  box.textContent = '';
+  const q = W.query;
+  const list = q ? serviceList().filter((s) => p.mine.includes(s.id)).map((s) => [s, searchUrlOf(s, q)]).filter(([, u]) => u) : [];
+  box.hidden = !list.length;
+  if (!list.length) return;
+  box.append(el('span', 'muted', 'Szukaj bezpośrednio w:'));
+  for (const [s, u] of list) {
+    const a = extLink(el('a', 'chip mine'), u);
+    a.append(logoEl(s, 'logo xs'), el('span', null, s.name));
+    box.append(a);
+  }
+}
+
+function renderResults() {
+  const p = prefs();
+  renderDirect(p);
+  const box = $('#results');
+  box.textContent = '';
+  if (!W.results) return;
+  const only = $('#only-mine').checked;
+  const list = only ? W.results.filter((r) => onMine(r, p.mine)) : W.results;
+  if (!list.length) {
+    box.append(el('p', 'muted', only && W.results.length ? 'Brak na Twoich platformach – odznacz „tylko moje platformy”, żeby zobaczyć wszystkie oferty.' : 'Nic nie znaleziono.'));
+    return;
+  }
+  for (const r of list) {
+    const card = el('article', 'result');
+    const poster = el('div', 'poster');
+    if (/^https:\/\//.test(r.poster || '')) {
+      const img = el('img');
+      img.src = r.poster;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.referrerPolicy = 'no-referrer';
+      poster.append(img);
+    }
+    const body = el('div', 'body');
+    const h = el('h3', null, r.title);
+    body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? 'serial' : 'film', r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
+    if (r.overview) body.append(el('p', 'overview', r.overview));
+    let any = false;
+    for (const [label, kinds] of GROUPS) {
+      const provs = kinds.flatMap((k) => r.providers[k]);
+      if (!provs.length) continue;
+      any = true;
+      provs.sort((a, b) => Number(p.mine.includes(b.serviceId)) - Number(p.mine.includes(a.serviceId)));
+      const row = el('div', 'chips');
+      row.append(el('span', 'label', label));
+      for (const x of provs) row.append(chip(x, r.title, p.mine));
+      body.append(row);
+    }
+    if (!any) body.append(el('p', 'muted', 'Brak ofert w tym regionie.'));
+    if (r.link) {
+      const jw = extLink(el('a', 'jw', 'JustWatch ↗'), r.link);
+      body.append(jw);
+    }
+    card.append(poster, body);
+    box.append(card);
+  }
+}
+
+async function search(q) {
+  const p = prefs();
+  W.query = q.trim();
+  const err = $('#f-search .err') || $('#t-search .err');
+  err.textContent = '';
+  $('#results').textContent = 'Szukam…';
+  try {
+    const d = await api('GET', `/v2/web/search?q=${encodeURIComponent(W.query)}&country=${p.region}&language=${encodeURIComponent(p.language)}`);
+    W.results = d.results;
+  } catch (e) {
+    W.results = null;
+    $('#results').textContent = '';
+    err.textContent = errText(e.message);
+    return;
+  }
+  renderResults();
+}
+
+// --- ustawienia wspólne z aplikacjami ---
+function renderSettings() {
+  const p = prefs();
+  const pick = $('#mine-pick');
+  pick.textContent = '';
+  for (const svc of serviceList()) {
+    const on = p.mine.includes(svc.id);
+    const b = el('button', 'svc' + (on ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(on));
+    b.append(logoEl(svc), el('span', null, svc.name));
+    b.onclick = async () => {
+      const set = new Set(prefs().mine);
+      if (set.has(svc.id)) set.delete(svc.id);
+      else set.add(svc.id);
+      await putRecs([{ k: 's:myPlatforms', v: serviceList().map((s) => s.id).filter((id) => set.has(id)) }]);
+      renderSettings();
+    };
+    pick.append(b);
+  }
+  const region = $('#region');
+  const lang = $('#language');
+  region.value = p.region;
+  if (!region.value) region.value = 'PL';
+  lang.value = p.language;
+  if (!lang.value) lang.value = 'pl-PL';
+  const seg = $('#per-service');
+  seg.textContent = '';
+  for (let n = 1; n <= 5; n++) {
+    const b = el('button', n === p.per ? 'on' : '', String(n));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(n === p.per));
+    b.onclick = async () => {
+      await putRecs([{ k: 's:continuePerService', v: n }]);
+      renderSettings();
+    };
+    seg.append(b);
+  }
+}
+
+$('#region').onchange = async (e) => {
+  await putRecs([{ k: 's:region', v: e.target.value }]);
+  W.results = null;
+  toast('Region zapisany');
+};
+$('#language').onchange = async (e) => {
+  await putRecs([{ k: 's:language', v: e.target.value }]);
+  W.results = null;
+  toast('Język zapisany');
+};
+
+$('#f-search').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const q = new FormData(ev.target).get('q');
+  if (String(q || '').trim()) search(String(q));
+});
+$('#only-mine').checked = localStorage.getItem(ONLY_MINE) === '1';
+$('#only-mine').onchange = (e) => {
+  localStorage.setItem(ONLY_MINE, e.target.checked ? '1' : '0');
+  renderResults();
+};
+
+// Wejście na zakładkę: dociągnięcie zmian z innych urządzeń, potem widok.
+async function watchRender(tab) {
+  await loadServices();
+  try {
+    await syncRecs();
+  } catch (e) {
+    if (!W.loaded) {
+      const box = tab === 'start' ? $('#continue') : tab === 'search' ? $('#results') : $('#mine-pick');
+      box.textContent = errText(e.message);
+      return;
+    }
+  }
+  if (currentTab !== tab) return;
+  if (tab === 'start') return renderStart();
+  if (tab === 'search') {
+    await loadIcons(prefs().region);
+    renderResults();
+    $('#f-search input[name=q]').focus();
+    return;
+  }
+  renderSettings();
+}
+
+// Powrót do karty (np. po obejrzeniu odcinka na innym urządzeniu): odśwież Start.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && token && currentTab === 'start' && !$('#v-main').hidden) watchRender('start');
+});

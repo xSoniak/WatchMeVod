@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Panel serwera synchronizacji: konto, urządzenia, łączenie telewizora, podgląd „Oglądaj dalej”.
+// Panel serwera synchronizacji: konto, urządzenia, łączenie telewizora, konta domowników.
+// Start, wyszukiwarka i ustawienia (WatchMeVod w przeglądarce): watch.js.
 'use strict';
 
 const $ = (s) => document.querySelector(s);
@@ -45,6 +46,7 @@ function setToken(t) {
   token = t;
   if (t) localStorage.setItem(TOKEN, t);
   else localStorage.removeItem(TOKEN);
+  watchReset();
 }
 
 function toast(text) {
@@ -94,7 +96,7 @@ async function route() {
     $('#f-login .err').textContent = errText('network');
     return;
   }
-  document.title = info.name && info.name !== 'WatchMeVod' ? `${info.name} – WatchMeVod Sync` : 'WatchMeVod Sync';
+  document.title = info.name && info.name !== 'WatchMeVod' ? `${info.name} – WatchMeVod` : 'WatchMeVod';
   if (info.setup) return show('v-setup');
   if (!token) {
     $('#login-link-hint').hidden = !pendingLink;
@@ -120,12 +122,12 @@ async function route() {
   }
 }
 
-let currentTab = 'continue';
+let currentTab = 'start';
 function renderTab(tab) {
   currentTab = tab;
   for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === tab);
-  for (const t of ['continue', 'devices', 'account', 'users']) $('#t-' + t).hidden = t !== tab;
-  if (tab === 'continue') renderContinue();
+  for (const t of ['start', 'search', 'settings', 'devices', 'account', 'users']) $('#t-' + t).hidden = t !== tab;
+  if (tab === 'start' || tab === 'search' || tab === 'settings') watchRender(tab);
   if (tab === 'devices') renderDevices();
   if (tab === 'users') renderUsers();
 }
@@ -136,92 +138,6 @@ async function loadServices() {
     const d = await (await fetch('/services.json')).json();
     services = Object.fromEntries(d.services.map((s) => [s.id, s]));
   } catch { /* nazwy serwisów zostaną jako identyfikatory */ }
-}
-
-// --- Oglądaj dalej: ten sam algorytm co w aplikacjach (desktop/src/main/continue.js) ---
-function continueList(recs, limit = 30) {
-  const val = (k, d) => (recs[k] && !recs[k].del ? recs[k].v : d);
-  const n = Number(val('s:continuePerService', 3));
-  const perServiceMax = Number.isInteger(n) && n >= 1 && n <= 5 ? n : 3;
-  const all = [];
-  const hidden = {};
-  for (const r of Object.values(recs)) {
-    if (r.del) continue;
-    if (r.k.startsWith('c:') && val('s:continueHistory', true) !== false) all.push({ ...r.v, key: r.k.slice(2), source: 'history' });
-    if (r.k.startsWith('i:') && val('s:continueAccount:' + r.k.slice(2), true) !== false) {
-      for (const it of r.v.items || []) all.push({ ...it, source: 'account' });
-    }
-    if (r.k.startsWith('h:')) hidden[r.k.slice(2)] = r.v;
-  }
-  all.sort((a, b) => b.updatedAt - a.updatedAt);
-  const titleKey = (it) => `${it.serviceId}|${String(it.title || '').trim().toLowerCase()}`;
-  const seenKey = new Set();
-  const seenTitle = new Set();
-  const per = {};
-  const out = [];
-  for (const it of all) {
-    const h = hidden[it.key];
-    if (h && (it.source === 'account' || it.updatedAt <= h)) continue;
-    if (seenKey.has(it.key) || (it.title && seenTitle.has(titleKey(it)))) continue;
-    if ((per[it.serviceId] || 0) >= perServiceMax) continue;
-    per[it.serviceId] = (per[it.serviceId] || 0) + 1;
-    seenKey.add(it.key);
-    if (it.title) seenTitle.add(titleKey(it));
-    const progress = it.progress ?? (it.duration ? Math.min(1, (it.position || 0) / it.duration) : null);
-    out.push({ ...it, progress });
-    if (out.length >= limit) break;
-  }
-  return out;
-}
-
-async function renderContinue() {
-  const box = $('#continue');
-  box.textContent = 'Wczytywanie…';
-  let data;
-  try {
-    data = await api('POST', '/v2/sync', { cursor: 0, changes: [] });
-  } catch (e) {
-    box.textContent = errText(e.message);
-    return;
-  }
-  await loadServices();
-  const recs = Object.fromEntries(data.changes.map((r) => [r.k, r]));
-  const items = continueList(recs);
-  box.textContent = '';
-  if (!items.length) {
-    box.textContent = 'Pusto. Lista pojawi się, gdy komputer z WatchMeVod wyśle to, co oglądasz.';
-    return;
-  }
-  for (const it of items) {
-    const a = document.createElement('a');
-    a.className = 'tile';
-    a.href = /^https:\/\//.test(it.url) ? it.url : '#';
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    const img = document.createElement('div');
-    img.className = 'img';
-    const svc = services[it.serviceId];
-    if (/^https:\/\//.test(it.image || '')) img.style.backgroundImage = `url("${it.image.replace(/["\\]/g, '')}")`;
-    else img.textContent = svc?.name || it.serviceId;
-    const bar = document.createElement('div');
-    bar.className = 'bar';
-    if (it.progress != null) {
-      const i = document.createElement('i');
-      i.style.width = `${Math.round(it.progress * 100)}%`;
-      bar.append(i);
-    }
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    const t = document.createElement('div');
-    t.className = 't';
-    t.textContent = it.title || svc?.name || it.serviceId;
-    const s = document.createElement('div');
-    s.className = 's';
-    s.textContent = [svc?.name || it.serviceId, it.subtitle].filter(Boolean).join(' · ');
-    meta.append(t, s);
-    a.append(img, bar, meta);
-    box.append(a);
-  }
 }
 
 // --- urządzenia ---

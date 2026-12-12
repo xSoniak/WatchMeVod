@@ -44,6 +44,8 @@ bez przeklikiwania kolejnych platform.
   poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię
   i działa bez serwera. Szczegóły: [server/README.md](server/README.md), [protokół 2](shared/sync-protocol-v2.md),
   obrazkowa [mapa synchronizacji](docs/sync-map.html) (otwórz w przeglądarce).
+- **WatchMeVod w przeglądarce** (z serwera synchronizacji): „Oglądaj dalej”, moje platformy, wyszukiwarka
+  „gdzie obejrzeć” i ustawienia na dowolnym komputerze lub tablecie – filmy otwierają się na stronach serwisów.
 - **Synchronizacja PC ↔ Android TV / telefon bez serwera** w sieci domowej ([protokół 1](shared/sync-protocol.md)).
 - **Android TV / Google TV:** launcher natywnych aplikacji serwisów z tą samą wyszukiwarką „gdzie obejrzę”
   (oferta otwiera film w aplikacji serwisu), wyszukiwanie głosowe, parowanie z komputerem kodem

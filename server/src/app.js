@@ -10,6 +10,7 @@ const crypto = require('node:crypto');
 const { Db } = require('./db');
 const records = require('./records');
 const A = require('./auth');
+const { JustWatch, JustWatchError } = require('./justwatch');
 
 const MAX_BODY = 4 * 1024 * 1024;
 const KINDS = new Set(['pc', 'tv', 'phone', 'web']);
@@ -22,6 +23,7 @@ const STATIC = {
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
   '/style.css': ['style.css', 'text/css; charset=utf-8'],
   '/icon.svg': ['icon.svg', 'image/svg+xml'],
+  '/watch.js': ['watch.js', 'text/javascript; charset=utf-8'],
 };
 
 class HttpError extends Error {
@@ -32,7 +34,7 @@ class HttpError extends Error {
   }
 }
 
-function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now }) {
+function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now, fetchImpl = globalThis.fetch }) {
   const db = new Db(dataDir);
   const limiter = new A.Limiter({ now });
   const links = new A.Links({ now });
@@ -42,6 +44,24 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     .map((d) => path.join(d, 'services.json'))
     .find((f) => fs.existsSync(f));
   let lastGc = 0;
+  const jw = new JustWatch({ servicesFile, fetchImpl, now });
+  const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
+
+  // Wersja w przeglądarce: zapytania do JustWatch tylko dla zalogowanych, najwyżej 30 na minutę.
+  async function viaJustWatch(req, fn) {
+    const { user } = auth(req);
+    const t = now();
+    const recent = (webCalls.get(user.id) || []).filter((x) => t - x < 60e3);
+    if (recent.length >= 30) throw new HttpError(429, 'too_many_requests');
+    recent.push(t);
+    webCalls.set(user.id, recent);
+    try {
+      return await fn(new URL(req.url, 'http://x').searchParams);
+    } catch (e) {
+      if (e instanceof JustWatchError) throw new HttpError(502, e.code);
+      throw e;
+    }
+  }
 
   const clientIp = (req) => {
     if (trustProxy) {
@@ -251,6 +271,12 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       dropEncrypted(id);
       return { ok: true };
     }],
+
+    ['GET', /^\/v2\/web\/search$/, (req) => viaJustWatch(req, async (q) => ({
+      results: await jw.search(q.get('q'), q.get('country'), q.get('language')),
+    }))],
+
+    ['GET', /^\/v2\/web\/icons$/, (req) => viaJustWatch(req, async (q) => ({ icons: await jw.icons(q.get('country')) }))],
 
     ['DELETE', /^\/v2\/admin\/users\/([0-9a-f-]{36})$/, (req, _b, [id]) => {
       const { user } = admin(req);

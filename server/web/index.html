@@ -5,15 +5,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
-  <title>WatchMeVod Sync</title>
+  <title>WatchMeVod</title>
   <link rel="icon" href="/icon.svg">
   <link rel="stylesheet" href="/style.css">
   <script src="/app.js" defer></script>
+  <script src="/watch.js" defer></script>
 </head>
 <body>
   <header class="top">
     <img src="/icon.svg" alt="" width="32" height="32">
-    <h1>WatchMeVod <span>Sync</span></h1>
+    <h1>WatchMeVod <span>w przeglądarce</span></h1>
     <div id="who" class="who" hidden>
       <span id="who-name"></span>
       <button id="logout" class="ghost">Wyloguj</button>
@@ -49,16 +50,70 @@
     <!-- Po zalogowaniu -->
     <div id="v-main" hidden>
       <nav class="tabs" role="tablist">
-        <button data-tab="continue" class="on">Oglądaj dalej</button>
+        <button data-tab="start" class="on">Start</button>
+        <button data-tab="search">Szukaj</button>
+        <button data-tab="settings">Ustawienia</button>
         <button data-tab="devices">Urządzenia</button>
         <button data-tab="account">Konto</button>
         <button data-tab="users" id="tab-users" hidden>Konta domowników</button>
       </nav>
 
-      <section id="t-continue" class="card">
-        <h2>Oglądaj dalej</h2>
-        <p class="muted">Lista z wszystkich urządzeń. Odtwarzanie zostaje na urządzeniach – tu tylko podgląd, link otwiera stronę serwisu.</p>
-        <div id="continue" class="grid"></div>
+      <div id="t-start">
+        <section class="card">
+          <h2>Oglądaj dalej</h2>
+          <p class="muted">Wspólne z komputerem, telefonem i telewizorem. Film otwiera się w nowej karcie na stronie serwisu – do każdego serwisu logujesz się w tej przeglądarce raz.</p>
+          <div id="continue" class="grid"></div>
+        </section>
+        <section class="card">
+          <h2>Moje platformy</h2>
+          <div id="platforms" class="grid logos"></div>
+        </section>
+      </div>
+
+      <section id="t-search" class="card" hidden>
+        <h2>Gdzie obejrzeć?</h2>
+        <form id="f-search" class="row wrap">
+          <input name="q" type="search" placeholder="Tytuł filmu albo serialu" autocomplete="off" maxlength="100" required>
+          <label class="check"><input type="checkbox" name="mine" id="only-mine"> tylko moje platformy</label>
+          <button class="primary">Szukaj</button>
+        </form>
+        <p class="err" role="alert"></p>
+        <div id="direct" class="direct" hidden></div>
+        <div id="results" class="results"></div>
+        <p class="muted small">Dane o dostępności: JustWatch.</p>
+      </section>
+
+      <section id="t-settings" hidden>
+        <div class="card">
+          <h2>Moje platformy</h2>
+          <p class="muted">Serwisy, z których korzystasz – kafelki na Starcie i filtr wyszukiwarki. Zmiana trafia na wszystkie urządzenia.</p>
+          <div id="mine-pick" class="pick"></div>
+        </div>
+        <div class="card">
+          <h2>Region i język</h2>
+          <div class="row wrap">
+            <label>Region dostępności
+              <select id="region">
+                <option value="PL">Polska</option><option value="CZ">Czechy</option><option value="SK">Słowacja</option>
+                <option value="DE">Niemcy</option><option value="AT">Austria</option><option value="GB">Wielka Brytania</option>
+                <option value="IE">Irlandia</option><option value="NL">Holandia</option><option value="FR">Francja</option>
+                <option value="ES">Hiszpania</option><option value="IT">Włochy</option><option value="SE">Szwecja</option>
+                <option value="NO">Norwegia</option><option value="DK">Dania</option><option value="US">USA</option>
+                <option value="CA">Kanada</option>
+              </select>
+            </label>
+            <label>Język opisów
+              <select id="language">
+                <option value="pl-PL">polski</option><option value="en-US">angielski</option><option value="de-DE">niemiecki</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Oglądaj dalej</h2>
+          <p class="muted">Ile pozycji pokazać z jednego serwisu (wspólne z innymi urządzeniami):</p>
+          <div id="per-service" class="seg"></div>
+        </div>
       </section>
 
       <section id="t-devices" class="card" hidden>

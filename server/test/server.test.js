@@ -181,3 +181,50 @@ test('rekordy: sprzątanie usuniętych i pełna synchronizacja', () => {
   assert.equal(records.wins({ t: 5, d: 'b' }, { t: 5, d: 'a' }), true);
   assert.equal(records.wins({ t: 5, d: 'a' }, { t: 5, d: 'b' }), false);
 });
+
+test('wersja w przeglądarce: wyszukiwarka i ikony przez serwer', async (t) => {
+  const calls = [];
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body.variables);
+    const data = body.query.includes('WmvPackages')
+      ? { packages: [{ technicalName: 'netflix', clearName: 'Netflix', icon: '/icon/1/{profile}/netflix.{format}' }] }
+      : { popularTitles: { edges: [{ node: {
+        id: 'tm1', objectType: 'MOVIE',
+        content: { title: 'Film', originalTitle: 'Film', originalReleaseYear: 2020, fullPath: '/pl/film/film', posterUrl: '/poster/1/{profile}/film.{format}', shortDescription: 'Opis' },
+        offers: [
+          { monetizationType: 'FLATRATE', presentationType: 'HD', standardWebURL: 'https://www.netflix.com/title/1', package: { technicalName: 'netflix', clearName: 'Netflix', icon: '/icon/1/{profile}/n.{format}' } },
+          { monetizationType: 'FLATRATE', presentationType: '_4K', standardWebURL: 'https://www.netflix.com/title/1', package: { technicalName: 'netflix', clearName: 'Netflix', icon: '/icon/1/{profile}/n.{format}' } },
+          { monetizationType: 'RENT', presentationType: 'SD', standardWebURL: 'javascript:alert(1)', package: { technicalName: 'xyz', clearName: 'Inny', icon: null } },
+        ],
+      } }, { node: { id: 'p1', objectType: 'SHOW_SEASON', content: { title: 'x' }, offers: [] } }] } };
+    return new Response(JSON.stringify({ data }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const s = await start(t, { fetchImpl: fakeFetch, sharedDir: path.join(__dirname, '..', '..', 'shared') });
+  const { body: { token } } = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', kind: 'web' });
+
+  assert.equal((await s.call('GET', '/v2/web/search?q=film')).status, 401, 'tylko dla zalogowanych');
+  const r = await s.call('GET', '/v2/web/search?q=film&country=pl&language=pl-PL', undefined, token);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.results.length, 1, 'tylko filmy i seriale');
+  const f = r.body.results[0];
+  assert.equal(f.year, '2020');
+  assert.equal(f.poster, 'https://images.justwatch.com/poster/1/s332/film.webp');
+  assert.equal(f.providers.flatrate.length, 1, 'jedna pozycja na pakiet');
+  assert.equal(f.providers.flatrate[0].serviceId, 'netflix');
+  assert.equal(f.providers.flatrate[0].quality, '4K', 'najlepsza jakość');
+  assert.equal(f.providers.rent[0].url, null, 'tylko adresy https');
+  assert.deepEqual(calls[0], { filter: { searchQuery: 'film' }, country: 'PL', language: 'pl', first: 20, offers: { bestOnly: false } });
+
+  await s.call('GET', '/v2/web/search?q=FILM&country=PL', undefined, token);
+  assert.equal(calls.length, 1, 'pamięć podręczna');
+  const bad = await s.call('GET', '/v2/web/search?q=a&country=%27x&language=..', undefined, token);
+  assert.equal(bad.status, 200);
+  assert.equal(calls[1].country, 'PL', 'niepoprawny region -> PL');
+
+  const icons = await s.call('GET', '/v2/web/icons?country=PL', undefined, token);
+  assert.equal(icons.body.icons.netflix, 'https://images.justwatch.com/icon/1/s100/netflix.png');
+
+  for (let i = 0; i < 30; i++) await s.call('GET', `/v2/web/search?q=q${i}`, undefined, token);
+  assert.equal((await s.call('GET', '/v2/web/search?q=jeszcze', undefined, token)).status, 429, 'limit na minutę');
+});
