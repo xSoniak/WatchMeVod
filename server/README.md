@@ -55,6 +55,7 @@ Najprostszy wariant nie wymaga budowania obrazu: oficjalny `node:22-alpine` uruc
    - `WMV_PUBLIC_URLS`: adres NAS-a w sieci domowej i, jeśli chcesz, domenę z zewnątrz.
 4. Otwórz panel serwera `http://<adres-NAS>:47800` i utwórz konto administratora.
 5. Zaloguj urządzenia:
+   - Adres podajesz w dwóch polach: **Adres lokalny** (w domu, np. `192.168.1.20`) i **Adres zewnętrzny** (poza domem, np. `wmv.twojadomena.pl`) – wystarczy jedno. Port dopiszesz po dwukropku, np. `192.168.1.20:48000` albo `wmv.twojadomena.pl:8443`. Bez portu adres lokalny używa 47800 (http), a zewnętrzny 443 (https). Gdy w kontenerze zmienisz port, wpisz go w aplikacjach.
    - **Komputer:** WatchMeVod → Ustawienia → Synchronizacja → Serwer synchronizacji. Wpisz adres, nazwę konta i hasło.
    - **Telefon:** Ustawienia → Serwer synchronizacji. Wpisz adres, nazwę konta i hasło.
    - **Telewizor:** Ustawienia → Serwer synchronizacji → wpisz adres → **Połącz kodem**. Na ekranie pojawi się kod i QR. Zatwierdź kod:

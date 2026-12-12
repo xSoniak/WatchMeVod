@@ -582,10 +582,12 @@ async function renderCloud(st) {
     const msg = h('p', { class: 'muted small-note', id: 'cloud-msg' }, st.error ? cloudErr(st.error) : '');
     const login = async () => {
       msg.textContent = 'Łączenie…';
-      const r = await wmv.cloud.login($('#cloud-addr').value, $('#cloud-user').value, $('#cloud-pass').value);
+      const addr = readAddrFields();
+      if (addr == null) return (msg.textContent = 'Popraw adres serwera – przykład: 192.168.1.20:47800 albo wmv.twojadomena.pl.');
+      const r = await wmv.cloud.login(addr, $('#cloud-user').value, $('#cloud-pass').value);
       if (r.error) {
         msg.textContent = cloudErr(r.error);
-        if (r.error === 'needs_setup') msg.append(' ', h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel(normalizeAddr($('#cloud-addr').value)) }, 'Otwórz panel'));
+        if (r.error === 'needs_setup') msg.append(' ', h('button', { class: 'ghost small', onclick: () => wmv.cloud.panel(normalizeAddr(readAddrFields() || '')) }, 'Otwórz panel'));
         return;
       }
       $('#cloud-pass').value = '';
@@ -593,9 +595,7 @@ async function renderCloud(st) {
       renderCloud(r);
     };
     box.replaceChildren(
-      h('div', { class: 'row' },
-        h('label', { class: 'grow' }, 'Adres serwera (w domu i/lub poza domem, po przecinku)',
-          h('input', { id: 'cloud-addr', type: 'text', spellcheck: 'false', placeholder: '192.168.1.20:47800, https://wmv.twojadomena.pl', value: st.urls.join(', ') }))),
+      addrFields(st.urls),
       h('div', { class: 'row', style: { 'margin-top': '10px' } },
         h('label', { class: 'grow' }, 'Nazwa konta', h('input', { id: 'cloud-user', type: 'text', spellcheck: 'false', autocomplete: 'username', value: st.user?.name || '' })),
         h('label', { class: 'grow' }, 'Hasło', h('input', { id: 'cloud-pass', type: 'password', autocomplete: 'current-password', onkeydown: (e) => e.key === 'Enter' && login() }))),
@@ -622,12 +622,12 @@ async function renderCloud(st) {
         st.syncing ? 'Synchronizacja…' : `Ostatnia synchronizacja: ${when}`,
         st.usingUrl ? ` · adres: ${st.usingUrl}` : ''),
       st.error ? h('p', { class: 'small-note warn' }, cloudErr(st.error)) : '',
-      h('div', { class: 'row', style: { 'margin-top': '12px' } },
-        h('label', { class: 'grow' }, 'Adresy serwera (najpierw próbowany lokalny, potem pozostałe)',
-          h('input', { id: 'cloud-urls', type: 'text', spellcheck: 'false', value: st.urls.join(', ') }))),
+      addrFields(st.urls, { 'margin-top': '12px' }),
       h('div', { class: 'row-btns' },
         h('button', { class: 'ghost small', onclick: async () => {
-          const r = await wmv.cloud.setUrls($('#cloud-urls').value);
+          const addr = readAddrFields();
+          if (addr == null) return toast('Popraw adres serwera – przykład: 192.168.1.20:47800 albo wmv.twojadomena.pl.', 5000);
+          const r = await wmv.cloud.setUrls(addr);
           if (r.error) return toast(cloudErr(r.error), 5000);
           toast('Adresy zapisane.');
           renderCloud(r);
@@ -653,6 +653,54 @@ async function renderCloud(st) {
     );
   }
   if (focused && $('#' + focused)) $('#' + focused).focus();
+}
+
+// Dwa pola: adres lokalny (w domu) i zewnętrzny (np. domena). Port po dwukropku – np. 192.168.1.20:48000.
+// Bez schematu: lokalny dostaje http:// (i domyślny port 47800), zewnętrzny https://.
+const LOCAL_HOST = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|127\.|169\.254\.)|\.(local|lan)$|^localhost$|^[^.]+$/;
+
+function isLocalAddr(u) {
+  try {
+    return LOCAL_HOST.test(new URL(u).hostname);
+  } catch {
+    return false;
+  }
+}
+
+function addrField(text, external) {
+  const t = String(text || '').trim();
+  if (!t || /^https?:\/\//i.test(t)) return t;
+  return (external ? 'https://' : 'http://') + t;
+}
+
+function validAddr(u) {
+  try {
+    const x = new URL(u);
+    return /^https?:$/.test(x.protocol) && !!x.hostname && (x.pathname === '/' || x.pathname === '') && !x.search && !x.hash;
+  } catch {
+    return false;
+  }
+}
+
+function addrFields(urls, style) {
+  const local = urls.find(isLocalAddr) || '';
+  const external = urls.find((u) => !isLocalAddr(u)) || '';
+  const check = (e) => {
+    const v = addrField(e.target.value, e.target.id === 'cloud-ext');
+    e.target.classList.toggle('bad', !!v && !validAddr(v));
+  };
+  return h('div', { class: 'row', style: style || {} },
+    h('label', { class: 'grow' }, 'Adres lokalny (w domu)',
+      h('input', { id: 'cloud-local', type: 'text', spellcheck: 'false', placeholder: '192.168.1.20 (port domyślnie 47800)', value: local.replace(/^http:\/\//, ''), oninput: check })),
+    h('label', { class: 'grow' }, 'Adres zewnętrzny (poza domem, opcjonalnie)',
+      h('input', { id: 'cloud-ext', type: 'text', spellcheck: 'false', placeholder: 'wmv.twojadomena.pl', value: external.replace(/^https:\/\//, ''), oninput: check })));
+}
+
+// Adresy z obu pól (najpierw lokalny) albo null, gdy któryś jest niepoprawny.
+function readAddrFields() {
+  const list = [addrField($('#cloud-local').value, false), addrField($('#cloud-ext').value, true)].filter(Boolean);
+  if (list.some((u) => !validAddr(u))) return null;
+  return list.join(', ');
 }
 
 function normalizeAddr(text) {

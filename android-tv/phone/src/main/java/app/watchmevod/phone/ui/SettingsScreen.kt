@@ -41,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +58,7 @@ import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
 import app.watchmevod.core.CloudActions
+import app.watchmevod.core.data.CloudRecords
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import java.text.DateFormat
 import java.util.Date
@@ -254,7 +256,11 @@ private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, sele
 @Composable
 private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Unit) {
     val keyboard = LocalSoftwareKeyboardController.current
-    var address by rememberSaveable { mutableStateOf(cloud.savedUrls) }
+    val saved = remember(cloud.savedUrls) { CloudRecords.splitFields(cloud.savedUrls) }
+    var local by rememberSaveable { mutableStateOf(saved.first) }
+    var external by rememberSaveable { mutableStateOf(saved.second) }
+    val address = CloudRecords.joinFields(local, external)
+    val badAddress = CloudRecords.badField(local, false) || CloudRecords.badField(external, true)
     var user by rememberSaveable { mutableStateOf("") }
     var pass by rememberSaveable { mutableStateOf("") }
     var code by rememberSaveable { mutableStateOf("") }
@@ -295,34 +301,27 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                 Button(onClick = { keyboard?.hide(); cloud.approve(code); code = "" }, enabled = code.length >= 8, colors = violet) { Text("Połącz") }
             }
             if (editUrls) {
-                OutlinedTextField(
-                    value = address, onValueChange = { address = it },
-                    modifier = Modifier.fillMaxWidth(), label = { Text("Adresy serwera (po przecinku)") },
-                    shape = RoundedCornerShape(14.dp), colors = fieldColors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                )
+                AddressFields(local, { local = it }, external, { external = it }, fieldColors)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { cloud.setUrls(address); editUrls = false }, colors = violet) { Text("Zapisz adresy") }
+                    Button(onClick = { cloud.setUrls(address); editUrls = false }, enabled = !badAddress && address.isNotEmpty(), colors = violet) { Text("Zapisz adresy") }
                     TextButton(onClick = { editUrls = false }) { Text("Anuluj") }
                 }
             } else {
-                TextButton(onClick = { address = c.urls.joinToString(", "); editUrls = true }) {
-                    Text("Adresy: " + c.urls.joinToString(", "), fontSize = 12.sp, color = Wmv.muted)
+                val (l, e) = CloudRecords.splitFields(c.urls)
+                TextButton(onClick = { local = l; external = e; editUrls = true }) {
+                    Text(
+                        "Adres lokalny: ${l.ifEmpty { "–" }} · zewnętrzny: ${e.ifEmpty { "–" }} (zmień)",
+                        fontSize = 12.sp, color = Wmv.muted,
+                    )
                 }
             }
         } else {
             Text(
                 "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
-                    "Podaj adres w domu i – jeśli masz – poza domem, po przecinku.",
+                    "Adres lokalny działa w domu, zewnętrzny (np. domena) – poza domem. Wystarczy jeden z nich.",
                 fontSize = 13.sp, color = Wmv.muted,
             )
-            OutlinedTextField(
-                value = address, onValueChange = { address = it },
-                modifier = Modifier.fillMaxWidth(), singleLine = true,
-                label = { Text("Adres serwera, np. 192.168.1.20") },
-                shape = RoundedCornerShape(14.dp), colors = fieldColors,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
-            )
+            AddressFields(local, { local = it }, external, { external = it }, fieldColors)
             OutlinedTextField(
                 value = user, onValueChange = { user = it.trim() },
                 modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nazwa konta") },
@@ -335,12 +334,43 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                 visualTransformation = PasswordVisualTransformation(),
                 shape = RoundedCornerShape(14.dp), colors = fieldColors,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { keyboard?.hide(); cloud.login(address, user, pass) }),
+                keyboardActions = KeyboardActions(onDone = { if (!badAddress) { keyboard?.hide(); cloud.login(address, user, pass) } }),
             )
-            Button(onClick = { keyboard?.hide(); cloud.login(address, user, pass) }, enabled = !state.syncBusy, colors = violet) {
+            Button(onClick = { keyboard?.hide(); cloud.login(address, user, pass) }, enabled = !state.syncBusy && !badAddress, colors = violet) {
                 Text(if (state.syncBusy) "Łączę…" else "Zaloguj")
             }
         }
         state.cloudMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
     }
+}
+
+/** Dwa pola adresu serwera. Port można dopisać po dwukropku (np. 192.168.1.20:48000). */
+@Composable
+private fun AddressFields(
+    local: String, onLocal: (String) -> Unit,
+    external: String, onExternal: (String) -> Unit,
+    colors: androidx.compose.material3.TextFieldColors,
+) {
+    val badLocal = CloudRecords.badField(local, false)
+    val badExternal = CloudRecords.badField(external, true)
+    OutlinedTextField(
+        value = local, onValueChange = { onLocal(it.trim()) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("Adres lokalny") },
+        placeholder = { Text("192.168.1.20  (port domyślnie 47800)") },
+        isError = badLocal,
+        supportingText = if (badLocal) ({ Text("Niepoprawny adres. Przykład: 192.168.1.20 albo 192.168.1.20:48000") }) else null,
+        shape = RoundedCornerShape(14.dp), colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+    )
+    OutlinedTextField(
+        value = external, onValueChange = { onExternal(it.trim()) },
+        modifier = Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("Adres zewnętrzny") },
+        placeholder = { Text("wmv.twojadomena.pl  (opcjonalnie)") },
+        isError = badExternal,
+        supportingText = if (badExternal) ({ Text("Niepoprawny adres. Przykład: wmv.domena.pl albo https://wmv.domena.pl:8443") }) else null,
+        shape = RoundedCornerShape(14.dp), colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+    )
 }

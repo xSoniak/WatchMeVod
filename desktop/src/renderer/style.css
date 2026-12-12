@@ -389,4 +389,5 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 .check .picker-btn { min-width: 150px; padding: 4px 10px; font-size: 13px; margin-left: 12px; }
 .check .picker-btn + small { margin-left: auto; }
 .small-note.warn { color: #ff8fb0; }
+#cloud-box input.bad { border-color: #ff6a9a; box-shadow: 0 0 0 1px #ff6a9a; }
 #cloud-code { width: 160px; font-family: ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }

@@ -91,8 +91,8 @@ data class CloudActions(
     val approve: (code: String) -> Unit,
     val setUrls: (text: String) -> Unit,
     val logout: () -> Unit,
-    /** Zapamiętane adresy (podpowiedź w polu po wylogowaniu). */
-    val savedUrls: String,
+    /** Zapamiętane adresy (podpowiedź w polach po wylogowaniu). */
+    val savedUrls: List<String>,
 )
 
 fun limitPerService(items: List<ContinueItem>, max: Int): List<ContinueItem> {
@@ -504,6 +504,6 @@ class AppState(app: Application) : AndroidViewModel(app) {
         approve = { cloudApprove(it) },
         setUrls = ::cloudSetUrls,
         logout = { cloudLogout() },
-        savedUrls = cloud.data.urls.joinToString(", "),
+        savedUrls = cloud.data.urls,
     )
 }

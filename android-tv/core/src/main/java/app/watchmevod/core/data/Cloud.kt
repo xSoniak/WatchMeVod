@@ -301,6 +301,30 @@ object CloudRecords {
     }
 
     fun parseUrls(text: String): List<String> = text.split(Regex("""[\s,]+""")).mapNotNull(::normalizeUrl).distinct()
+
+    // ---------- dwa pola: adres lokalny i zewnętrzny ----------
+
+    /** Wpis z pola: bez schematu lokalny dostaje http:// (port 47800, gdy go nie podano), zewnętrzny https://. */
+    fun field(text: String, external: Boolean): String {
+        val t = text.trim()
+        if (t.isEmpty() || t.startsWith("http://", true) || t.startsWith("https://", true)) return t
+        return (if (external) "https://" else "http://") + t
+    }
+
+    /** Czy pole ma wpis, którego nie da się użyć (np. literówka w porcie). */
+    fun badField(text: String, external: Boolean): Boolean = text.isNotBlank() && normalizeUrl(field(text, external)) == null
+
+    /** Adresy z obu pól (najpierw lokalny) – w formacie, który przyjmują login, linkStart i setUrls. */
+    fun joinFields(local: String, external: String): String =
+        listOf(field(local, false), field(external, true)).filter { it.isNotEmpty() }.joinToString(", ")
+
+    /** Zapisane adresy rozłożone na pola, bez domyślnego schematu (port zostaje). */
+    fun splitFields(urls: List<String>): Pair<String, String> {
+        val u = urls.mapNotNull(::normalizeUrl)
+        val local = u.firstOrNull(::isLocal)?.removePrefix("http://") ?: ""
+        val external = u.firstOrNull { !isLocal(it) }?.removePrefix("https://") ?: ""
+        return local to external
+    }
 }
 
 /** Połączenie z serwerem i zapis kopii rekordów na urządzeniu. */

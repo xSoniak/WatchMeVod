@@ -46,6 +46,7 @@ import app.watchmevod.core.PER_SERVICE
 import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
 import app.watchmevod.core.CloudActions
+import app.watchmevod.core.data.CloudRecords
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -222,7 +223,11 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, width
 /** Serwer synchronizacji (Docker, np. na NAS-ie): jedno miejsce dla komputera, telefonu i telewizora. */
 @Composable
 private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Unit) {
-    var address by rememberSaveable { mutableStateOf(cloud.savedUrls) }
+    val saved = remember(cloud.savedUrls) { CloudRecords.splitFields(cloud.savedUrls) }
+    var local by rememberSaveable { mutableStateOf(saved.first) }
+    var external by rememberSaveable { mutableStateOf(saved.second) }
+    val address = CloudRecords.joinFields(local, external)
+    val badAddress = CloudRecords.badField(local, false) || CloudRecords.badField(external, true)
     var withPassword by rememberSaveable { mutableStateOf(false) }
     var user by rememberSaveable { mutableStateOf("") }
     var pass by rememberSaveable { mutableStateOf("") }
@@ -270,14 +275,31 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
             else -> {
                 Text(
                     "Serwer WatchMeVod Sync (np. w Dockerze na NAS-ie) łączy komputer, telefon i telewizor w jedno konto. " +
-                        "Wpisz adres – w domu i poza domem, po przecinku. Telewizor połączysz kodem, bez wpisywania hasła.",
+                        "Adres lokalny działa w domu, zewnętrzny (np. domena) – poza domem; wystarczy jeden. Port dopiszesz po dwukropku " +
+                        "(bez portu lokalny używa 47800). Telewizor połączysz kodem, bez wpisywania hasła.",
                     fontSize = 14.sp, color = Wmv.muted,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Field(address, { address = it }, "Adres serwera, np. 192.168.1.20", 420, KeyboardType.Uri)
-                    Spacer(Modifier.width(12.dp))
-                    Pill(if (state.syncBusy) "Łączę…" else "Połącz kodem", { cloud.linkStart(address) }, active = true)
+                    Column {
+                        Text("Adres lokalny", fontSize = 13.sp, color = Wmv.muted)
+                        Spacer(Modifier.height(4.dp))
+                        Field(local, { local = it.trim() }, "np. 192.168.1.20 albo 192.168.1.20:48000", 400, KeyboardType.Uri)
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Column {
+                        Text("Adres zewnętrzny (opcjonalnie)", fontSize = 13.sp, color = Wmv.muted)
+                        Spacer(Modifier.height(4.dp))
+                        Field(external, { external = it.trim() }, "np. wmv.twojadomena.pl", 400, KeyboardType.Uri)
+                    }
+                }
+                if (badAddress) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Popraw adres – przykład: 192.168.1.20:47800 albo wmv.domena.pl.", fontSize = 14.sp, color = Wmv.pink)
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Pill(if (state.syncBusy) "Łączę…" else "Połącz kodem", { if (!badAddress) cloud.linkStart(address) }, active = true)
                     Spacer(Modifier.width(12.dp))
                     Pill(if (withPassword) "Ukryj logowanie hasłem" else "Zaloguj hasłem", { withPassword = !withPassword })
                 }
@@ -288,7 +310,7 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                         Spacer(Modifier.width(12.dp))
                         Field(pass, { pass = it }, "Hasło", 240, KeyboardType.Password, password = true)
                         Spacer(Modifier.width(12.dp))
-                        Pill("Zaloguj", { cloud.login(address, user, pass) }, active = true)
+                        Pill("Zaloguj", { if (!badAddress) cloud.login(address, user, pass) }, active = true)
                     }
                 }
             }

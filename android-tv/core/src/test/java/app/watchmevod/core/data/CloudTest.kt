@@ -125,4 +125,20 @@ class CloudTest {
         val arr = json.parseToJsonElement("""{"items":[1]}""").jsonObject["items"] as JsonArray
         assertEquals(1, arr.size)
     }
+
+    @Test fun twoAddressFields() {
+        // Lokalny bez schematu -> http, domyślny port 47800; własny port zostaje.
+        assertEquals("http://192.168.1.20:47800", CloudRecords.parseUrls(CloudRecords.joinFields("192.168.1.20", "")).single())
+        assertEquals("http://192.168.1.20:48000", CloudRecords.parseUrls(CloudRecords.joinFields("192.168.1.20:48000", "")).single())
+        // Zewnętrzny bez schematu -> https bez portu; port też można podać.
+        assertEquals(listOf("http://nas.lan:47800", "https://wmv.example.com"), CloudRecords.parseUrls(CloudRecords.joinFields("nas.lan", "wmv.example.com")))
+        assertEquals("https://wmv.example.com:8443", CloudRecords.parseUrls(CloudRecords.joinFields("", "wmv.example.com:8443")).single())
+        assertEquals("http://wmv.example.com:8080", CloudRecords.parseUrls(CloudRecords.joinFields("", "http://wmv.example.com:8080")).single())
+        assertTrue(CloudRecords.badField("192.168.1.20:99999", false))
+        assertTrue(CloudRecords.badField("wmv example", true))
+        assertTrue(!CloudRecords.badField("", true))
+        // Z zapisanych adresów z powrotem do pól.
+        assertEquals("192.168.1.20:48000" to "wmv.example.com", CloudRecords.splitFields(listOf("https://wmv.example.com", "http://192.168.1.20:48000")))
+        assertEquals("" to "wmv.example.com:8443", CloudRecords.splitFields(listOf("https://wmv.example.com:8443")))
+    }
 }
