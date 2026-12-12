@@ -27,8 +27,30 @@ function publicService(s) {
 }
 
 function buildSearchUrl(service, query) {
-  if (!service.searchUrl) return null;
-  return service.searchUrl.replace('{q}', encodeURIComponent(query.trim()));
+  if (!service.searchUrl || !service.home) return null;
+  return service.searchUrl
+    .replace('{home}', service.home.replace(/\/+$/, ''))
+    .replace('{q}', encodeURIComponent(query.trim()));
+}
+
+// Adres serwera wpisany przez użytkownika (Jellyfin): dopuszczamy http(s), dopisujemy http:// gdy brak.
+function normalizeServerUrl(text) {
+  let t = String(text || '').trim();
+  if (!t) return null;
+  if (!/^https?:\/\//i.test(t)) t = `http://${t}`;
+  try {
+    const u = new URL(t);
+    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+  } catch {
+    return null;
+  }
+}
+
+// Kopia serwisu z adresem z ustawień (dla needsUrl), albo null, gdy adresu brak.
+function resolveService(service, serviceUrls = {}) {
+  if (!service.needsUrl) return service;
+  const home = normalizeServerUrl(serviceUrls[service.id]);
+  return home ? { ...service, home } : { ...service, home: null };
 }
 
 // Najpierw dokładny identyfikator pakietu JustWatch, potem zapasowo nazwa.
@@ -93,5 +115,5 @@ function availableOnMine(grouped, myPlatforms) {
 }
 
 module.exports = {
-  loadServices, publicService, buildSearchUrl, matchProvider, groupOffers, emptyGroups, availableOnMine, servicesFile, KINDS,
+  loadServices, publicService, buildSearchUrl, normalizeServerUrl, resolveService, matchProvider, groupOffers, emptyGroups, availableOnMine, servicesFile, KINDS,
 };

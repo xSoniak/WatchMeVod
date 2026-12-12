@@ -18,6 +18,7 @@ bez przeklikiwania kolejnych platform.
   włączyć też dla innych serwisów.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
+- **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.
 - **Pastylka „Teraz odtwarzane”** na ekranie głównym: co i w którym serwisie gra, z pauzą i powrotem
   jednym kliknięciem. Opcja w Ustawieniach zatrzymuje film przy wyjściu z serwisu (domyślnie włączona).
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
@@ -27,7 +28,8 @@ bez przeklikiwania kolejnych platform.
 ## Obsługiwane serwisy
 
 Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, TVP VOD,
-Canal+, YouTube, Twitch, CDA. Lista jest w [`shared/services.json`](shared/services.json); dodanie
+Canal+, YouTube, Twitch, CDA, Plex oraz **Jellyfin** (własny serwer – adres wpisujesz w Ustawienia →
+Konta serwisów; repozytorium nie zawiera żadnego adresu). Lista jest w [`shared/services.json`](shared/services.json); dodanie
 serwisu to jeden wpis w tym pliku.
 
 ## Ograniczenia, o których warto wiedzieć

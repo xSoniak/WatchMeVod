@@ -14,6 +14,7 @@ const DEFAULTS = Object.freeze({
   uiMode: 'desktop', // 'desktop' | 'tv'
   adblock: { youtube: true }, // serviceId -> blokowanie reklam
   pauseOnLeave: true, // zatrzymaj film po powrocie z serwisu na ekran główny
+  serviceUrls: {}, // serviceId -> adres własnego serwera (Jellyfin)
   updatedAt: 0, // znacznik zmian synchronizowanych (myPlatforms, region, language)
   sync: { enabled: false, port: 47800, devices: [] },
 });

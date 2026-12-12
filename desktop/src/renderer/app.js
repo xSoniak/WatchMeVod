@@ -96,6 +96,13 @@ function renderStart() {
 
 async function openService(id, query, url) {
   const res = await wmv.svc.open(id, query, url);
+  if (res.needsUrl) {
+    toast(`${svc(id).name}: najpierw wpisz adres swojego serwera.`, 5000);
+    state.settingsTab = 'konta';
+    showScreen('settings');
+    setTimeout(() => $(`#url-${id}`)?.focus(), 50);
+    return;
+  }
   if (res.copied) toast(`${svc(id).name}: tytuł „${query}” skopiowany – wklej go w wyszukiwarkę serwisu (Ctrl+V).`, 6000);
 }
 
@@ -237,6 +244,26 @@ function renderSettings() {
   );
   renderAdblock();
   renderExtensions();
+  $('#server-urls').replaceChildren(
+    ...state.services.filter((x) => x.needsUrl).map((x) =>
+      h('div', { class: 'row', style: { 'margin-bottom': '8px' } },
+        h('label', { class: 'grow' }, x.name,
+          h('input', {
+            id: `url-${x.id}`,
+            type: 'text',
+            spellcheck: 'false',
+            placeholder: x.urlHint || 'http://…',
+            value: (s.serviceUrls || {})[x.id] || '',
+          })),
+        h('button', {
+          onclick: async () => {
+            const r = await wmv.svc.setUrl(x.id, $(`#url-${x.id}`).value);
+            if (r.error) return toast(r.error, 5000);
+            $(`#url-${x.id}`).value = r.url;
+            toast(r.url ? `${x.name}: zapisano ${r.url}` : `${x.name}: adres usunięty`);
+          },
+        }, 'Zapisz'))),
+  );
   $('#svc-data').replaceChildren(
     ...state.services.map((x) =>
       h('div', { class: 'check' }, x.name,

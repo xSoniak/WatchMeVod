@@ -4,7 +4,7 @@
 
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu } = require('electron');
-const { loadServices, publicService, buildSearchUrl } = require('./services');
+const { loadServices, publicService, buildSearchUrl, resolveService, normalizeServerUrl } = require('./services');
 const { Settings } = require('./settings');
 const { JustWatch } = require('./justwatch');
 const { Logos } = require('./logos');
@@ -39,7 +39,7 @@ function send(channel, payload) {
 function serviceById(id) {
   const s = services.find((x) => x.id === id);
   if (!s) throw new Error(`Nieznany serwis: ${id}`);
-  return s;
+  return resolveService(s, settings.get().serviceUrls);
 }
 
 function applyMode(mode) {
@@ -188,6 +188,7 @@ function registerIpc() {
 
   ipcMain.handle('svc:open', (_e, { id, query, url: direct }) => {
     const s = serviceById(id);
+    if (!s.home) return { needsUrl: true };
     let url = null;
     let copied = false;
     if (direct && /^https:\/\//i.test(direct)) {
@@ -206,7 +207,18 @@ function registerIpc() {
   ipcMain.handle('svc:hide', () => views.hide());
   ipcMain.handle('svc:close', (_e, id) => views.close(id));
   ipcMain.handle('svc:nav', (_e, action) => views.nav(action));
-  ipcMain.handle('svc:clear', (_e, id) => views.clearData(serviceById(id)));
+  ipcMain.handle('svc:clear', async (_e, id) => {
+    const s = serviceById(id);
+    if (s.home) await views.clearData(s);
+  });
+  ipcMain.handle('svc:set-url', (_e, { id, url }) => {
+    const s = serviceById(id);
+    if (!s.needsUrl) throw new Error('Ten serwis ma stały adres.');
+    const clean = url ? normalizeServerUrl(url) : '';
+    if (url && !clean) return { error: 'To nie wygląda na adres serwera (np. http://192.168.1.10:8096).' };
+    settings.update({ serviceUrls: { ...settings.get().serviceUrls, [id]: clean || '' } });
+    return { url: clean || '' };
+  });
 
   ipcMain.handle('ext:list', async () => {
     await views.prepareSession();

@@ -132,6 +132,8 @@ body.tv .chip-icon { width: 24px; height: 24px; }
 .jwlink { font-size: 12px; display: inline-block; margin-top: 6px; }
 .small-note { font-size: 12px; margin: 8px 0 0; }
 #logo-custom { flex: 1; min-width: 260px; }
+.row label.grow { flex: 1; }
+.row label.grow input { width: 100%; }
 .overview { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin: 8px 0 0; }
 .attrib { color: var(--muted); font-size: 12px; margin-top: 24px; }
 

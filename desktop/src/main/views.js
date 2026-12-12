@@ -18,8 +18,10 @@ const SERVICES_PARTITION = 'persist:wmv-services';
 
 // „Domena główna” do czyszczenia danych jednego serwisu: play.hbomax.com -> hbomax.com, vod.tvp.pl -> tvp.pl
 function baseDomain(url) {
-  const parts = new URL(url).hostname.split('.');
-  return parts.slice(-2).join('.');
+  const host = new URL(url).hostname;
+  // Adres IP albo nazwa bez kropek (serwer w sieci domowej) – bierzemy w całości.
+  if (/^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.')) return host;
+  return host.split('.').slice(-2).join('.');
 }
 
 class ServiceViews {
@@ -125,6 +127,10 @@ class ServiceViews {
     wc.on('media-started-playing', () => {
       entry.media.has = true;
       entry.media.playing = true;
+      // Nikt nie ogląda dwóch rzeczy naraz: start w jednym serwisie pauzuje pozostałe.
+      for (const [otherId, other] of this.views) {
+        if (other !== entry && other.media.playing) this.pauseMedia(otherId);
+      }
       this.refreshMedia(entry);
     });
     wc.on('media-paused', () => {

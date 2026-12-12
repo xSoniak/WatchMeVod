@@ -1,5 +1,5 @@
 {
-  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku).",
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). needsUrl: serwis na własnym serwerze (np. Jellyfin) – adres podaje użytkownik w Ustawieniach, w searchUrl można użyć {home}.",
   "version": 1,
   "services": [
     {
@@ -193,6 +193,32 @@
       "match": [
         "^cda"
       ]
+    },
+    {
+      "id": "plex",
+      "name": "Plex",
+      "color": "#E5A00D",
+      "drm": false,
+      "home": "https://app.plex.tv/desktop/",
+      "searchUrl": "https://app.plex.tv/desktop/#!/search?query={q}",
+      "justwatch": [
+        "plex"
+      ],
+      "match": [
+        "^plex$"
+      ]
+    },
+    {
+      "id": "jellyfin",
+      "name": "Jellyfin",
+      "color": "#7B5BD6",
+      "drm": false,
+      "home": null,
+      "needsUrl": true,
+      "urlHint": "http://192.168.1.10:8096",
+      "searchUrl": "{home}/web/#/search.html?query={q}",
+      "justwatch": [],
+      "match": []
     }
   ]
 }

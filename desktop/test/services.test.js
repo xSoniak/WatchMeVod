@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { loadServices, buildSearchUrl, matchProvider, groupOffers, availableOnMine } = require('../src/main/services');
+const { loadServices, buildSearchUrl, matchProvider, groupOffers, availableOnMine, normalizeServerUrl, resolveService } = require('../src/main/services');
 
 const services = loadServices(path.join(__dirname, '..', '..', 'shared', 'services.json'));
 const offer = (type, tech, name, url, q = 'HD') => ({
@@ -16,10 +16,14 @@ test('services.json ma unikalne id, poprawne pola i nie dubluje pakietów JustWa
   const pk = services.flatMap((s) => s.justwatch);
   assert.equal(new Set(pk).size, pk.length);
   for (const s of services) {
-    assert.match(s.home, /^https:\/\//);
     assert.match(s.color, /^#[0-9a-f]{6}$/i);
-    assert.ok(s.justwatch.length, `${s.id} bez pakietu JustWatch`);
     if (s.searchUrl) assert.ok(s.searchUrl.includes('{q}'), s.id);
+    if (s.needsUrl) {
+      assert.equal(s.home, null, `${s.id}: adres serwera podaje użytkownik, nie repozytorium`);
+      continue;
+    }
+    assert.match(s.home, /^https:\/\//);
+    assert.ok(s.justwatch.length, `${s.id} bez pakietu JustWatch`);
   }
 });
 
@@ -81,6 +85,35 @@ test('tytuł do pastylki „Teraz odtwarzane” bez nazwy serwisu', () => {
     assert.equal(cleanTitle('(3) YouTube', 'YouTube'), '');
     assert.equal(cleanTitle('Netflix', 'Netflix'), '');
     assert.equal(cleanTitle('Diuna | Disney+', 'Disney+'), 'Diuna');
+  } finally {
+    Module._load = orig;
+  }
+});
+
+test('własny serwer (Jellyfin): adres z ustawień, wyszukiwanie z {home}', () => {
+  const jf = services.find((x) => x.id === 'jellyfin');
+  assert.equal(resolveService(jf, {}).home, null);
+  assert.equal(normalizeServerUrl('192.168.1.10:8096'), 'http://192.168.1.10:8096');
+  assert.equal(normalizeServerUrl('https://jf.example.org/jellyfin/'), 'https://jf.example.org/jellyfin');
+  assert.equal(normalizeServerUrl('   '), null);
+  assert.equal(normalizeServerUrl('http://[zły'), null);
+  const r = resolveService(jf, { jellyfin: '192.168.1.10:8096/' });
+  assert.equal(r.home, 'http://192.168.1.10:8096');
+  assert.equal(buildSearchUrl(r, 'Diuna'), 'http://192.168.1.10:8096/web/#/search.html?query=Diuna');
+  assert.equal(buildSearchUrl(resolveService(jf, {}), 'Diuna'), null);
+  assert.equal(matchProvider(services, 'plex', 'Plex'), 'plex');
+  assert.equal(resolveService(services.find((x) => x.id === 'plex'), {}).home, 'https://app.plex.tv/desktop/');
+});
+
+test('czyszczenie danych: domena główna także dla serwera w sieci domowej', () => {
+  const Module = require('node:module');
+  const orig = Module._load;
+  Module._load = (req, ...a) => (req === 'electron' ? {} : orig(req, ...a));
+  try {
+    const { baseDomain } = require('../src/main/views.js');
+    assert.equal(baseDomain('https://play.hbomax.com/'), 'hbomax.com');
+    assert.equal(baseDomain('http://192.168.1.10:8096'), '192.168.1.10');
+    assert.equal(baseDomain('http://nas:8096'), 'nas');
   } finally {
     Module._load = orig;
   }
