@@ -261,17 +261,21 @@ class ServiceViews {
   }
 
   // Wylogowanie jednego serwisu: ciasteczka jego domeny + dane strony głównej.
-  async clearData(service) {
+  // homes: adresy, z których usuwamy dane (serwer domowy może mieć dwa: w domu i poza domem).
+  async clearData(service, homes = [service.home]) {
     this.close(service.id);
     const ses = this.session;
-    const base = baseDomain(service.home);
+    const bases = new Set(homes.map(baseDomain));
     const cookies = await ses.cookies.get({});
     await Promise.all(
       cookies
-        .filter((c) => c.domain.replace(/^\./, '') === base || c.domain.endsWith('.' + base))
+        .filter((c) => {
+          const d = c.domain.replace(/^\./, '');
+          return [...bases].some((b) => d === b || d.endsWith('.' + b));
+        })
         .map((c) => ses.cookies.remove(`http${c.secure ? 's' : ''}://${c.domain.replace(/^\./, '')}${c.path}`, c.name)),
     );
-    await ses.clearStorageData({ origin: new URL(service.home).origin });
+    for (const h of homes) await ses.clearStorageData({ origin: new URL(h).origin });
   }
 
   emitState() {

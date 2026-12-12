@@ -53,11 +53,17 @@ function showScreen(name) {
   state.screen = name;
   for (const s of $$('.screen')) s.hidden = s.id !== `screen-${name}`;
   for (const b of $$('.tab')) b.classList.toggle('active', b.dataset.screen === name);
+  document.body.classList.toggle('on-start', name === 'start');
   if (name === 'settings') {
     renderSettings();
     showSettingsTab(state.settingsTab);
   }
   if (document.body.classList.contains('tv')) setTimeout(() => window.SpatialNav.focusFirst(), 0);
+}
+
+// Tło przejmuje kolor wskazanego serwisu (myszą albo pilotem).
+function ambient(color) {
+  document.body.style.setProperty('--amb', color || '#5b3cc4');
 }
 
 function tile(s) {
@@ -67,25 +73,45 @@ function tile(s) {
     {
       class: 'tile' + (open ? ' open' : ''),
       style: { '--c': s.color },
+      'data-id': s.id,
       'data-focus': true,
-      title: open ? `${s.name} (otwarty)` : s.name,
+      title: s.name + (s.drm ? '' : ' (bez DRM)') + (open ? ' – otwarty' : ''),
       onclick: () => openService(s.id),
+      onmouseenter: () => ambient(s.color),
+      onfocus: () => ambient(s.color),
     },
-    state.logos[s.id] ? h('img', { class: 'tile-logo', src: state.logos[s.id], alt: '' }) : null,
-    h('span', { class: 'tile-name' }, s.name),
-    s.drm ? null : h('span', { class: 'tile-badge' }, 'bez DRM'),
-    open ? h('span', { class: 'tile-dot' }) : null,
+    h('span', { class: 'tile-inner' },
+      state.logos[s.id]
+        ? h('img', { class: 'tile-logo', src: state.logos[s.id], alt: '' })
+        : h('span', { class: 'tile-mono', 'aria-hidden': 'true' }, s.name.slice(0, 1)),
+      h('span', { class: 'tile-name' }, s.name)),
+    open ? h('span', { class: 'tile-dot' }, 'otwarty') : null,
   );
+}
+
+function greeting() {
+  const hr = new Date().getHours();
+  return hr >= 5 && hr < 18 ? 'Dzień dobry' : 'Dobry wieczór';
 }
 
 function renderStart() {
   const mine = state.services.filter((s) => isMine(s.id));
   const others = state.services.filter((s) => !isMine(s.id));
+  // Przerysowanie nie może zgubić fokusu (pilot / pad w trybie TV).
+  const focusedId = document.activeElement?.closest?.('.tile')?.dataset.id;
   $('#tiles-mine').replaceChildren(
     ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, 'Nie wybrano jeszcze platform – zrób to w Ustawieniach, wtedy trafią tutaj.')]),
   );
   $('#tiles-others').replaceChildren(...others.map(tile));
+  if (focusedId) $(`.tile[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
   $('#others-h').hidden = !others.length;
+  $('#hello').textContent = greeting();
+  const wv = state.widevine?.status;
+  $('#hero-facts').replaceChildren(...[
+    h('span', { class: 'fact' }, h('b', {}, String(mine.length)), ` z ${state.services.length} platform w Twoim zestawie`),
+    state.views.open.length ? h('span', { class: 'fact' }, 'Otwarte: ', h('b', {}, state.views.open.map((id) => svc(id).name).join(', '))) : null,
+    h('span', { class: 'fact' }, 'DRM (Widevine): ', h('b', {}, wv === 'ready' ? 'gotowy' : wv === 'error' ? 'niedostępny' : 'przygotowanie…')),
+  ].filter(Boolean));
 
   const notice = [];
   if (state.widevine?.status === 'error') {
@@ -193,6 +219,56 @@ async function runSearch(q) {
   renderResults();
 }
 
+// ---------- wybór z listy (zamiast <select>) ----------
+// Natywna lista w trybie TV przechwytuje strzałki i nie da się z niej wyjść. Zamiast niej przycisk,
+// który otwiera okno z opcjami – strzałki/pad poruszają się wtedy tylko po tym oknie.
+
+function enhanceSelects() {
+  for (const sel of $$('select:not([data-picker])')) {
+    sel.dataset.picker = '1';
+    sel.hidden = true;
+    sel._btn = h('button', { type: 'button', class: 'picker-btn', onclick: () => openPicker(sel) });
+    sel.after(sel._btn);
+  }
+  syncPickers();
+}
+
+function syncPickers() {
+  for (const sel of $$('select[data-picker]')) {
+    sel._btn.disabled = sel.disabled;
+    sel._btn.replaceChildren(h('span', {}, sel.selectedOptions[0]?.text || '—'), h('span', { class: 'chev' }, '▾'));
+  }
+}
+
+function openPicker(sel) {
+  const title = sel.closest('label')?.firstChild?.textContent?.trim() || 'Wybierz';
+  $('#picker-title').textContent = title;
+  $('#picker-list').replaceChildren(
+    ...[...sel.options].map((o) =>
+      h('button', {
+        class: 'picker-opt' + (o.value === sel.value ? ' sel' : ''),
+        'data-focus': true,
+        onclick: () => {
+          closePicker(sel);
+          if (sel.value !== o.value) {
+            sel.value = o.value;
+            sel.dispatchEvent(new Event('change'));
+          }
+          syncPickers();
+        },
+      }, h('span', {}, o.text), o.value === sel.value ? h('span', { class: 'tick' }, '✓') : null)),
+  );
+  state.picker = sel;
+  $('#picker').hidden = false;
+  ($('#picker .sel') || $('#picker-list button'))?.focus();
+}
+
+function closePicker(sel = state.picker) {
+  $('#picker').hidden = true;
+  state.picker = null;
+  sel?._btn?.focus();
+}
+
 // ---------- ustawienia ----------
 
 function showSettingsTab(tab) {
@@ -215,6 +291,7 @@ function renderSettings() {
   $('#logo-ids').textContent = state.services.map((x) => x.id).join(', ');
   $('#region').value = s.region;
   $('#language').value = s.language;
+  syncPickers();
   $('#platform-checks').replaceChildren(
     ...state.services.map((x) =>
       h('label', { class: 'check', style: { '--c': x.color } },
@@ -244,26 +321,7 @@ function renderSettings() {
   );
   renderAdblock();
   renderExtensions();
-  $('#server-urls').replaceChildren(
-    ...state.services.filter((x) => x.needsUrl).map((x) =>
-      h('div', { class: 'row', style: { 'margin-bottom': '8px' } },
-        h('label', { class: 'grow' }, x.name,
-          h('input', {
-            id: `url-${x.id}`,
-            type: 'text',
-            spellcheck: 'false',
-            placeholder: x.urlHint || 'http://…',
-            value: (s.serviceUrls || {})[x.id] || '',
-          })),
-        h('button', {
-          onclick: async () => {
-            const r = await wmv.svc.setUrl(x.id, $(`#url-${x.id}`).value);
-            if (r.error) return toast(r.error, 5000);
-            $(`#url-${x.id}`).value = r.url;
-            toast(r.url ? `${x.name}: zapisano ${r.url}` : `${x.name}: adres usunięty`);
-          },
-        }, 'Zapisz'))),
-  );
+  renderServers();
   $('#svc-data').replaceChildren(
     ...state.services.map((x) =>
       h('div', { class: 'check' }, x.name,
@@ -282,6 +340,54 @@ function renderSettings() {
     const wv = i.widevine.status === 'ready' ? 'gotowy' : i.widevine.status === 'pending' ? 'pobieranie…' : `błąd: ${i.widevine.message}`;
     $('#about').textContent = `WatchMeVod ${i.version} · Electron ${i.electron} (castLabs) · Chromium ${i.chrome} · Widevine: ${wv} · licencja GPL-3.0`;
   });
+}
+
+// Plex i Jellyfin: adres w domu i poza domem, automatyczne przełączanie.
+function renderServers() {
+  const urls = state.settings.serviceUrls || {};
+  $('#server-urls').replaceChildren(
+    ...state.services.filter((x) => x.server).map((x) => {
+      const v = typeof urls[x.id] === 'string' ? { local: urls[x.id] } : urls[x.id] || {};
+      const status = h('p', { class: 'server-status', id: `srv-status-${x.id}` });
+      const field = (kind, label, hint) => h('label', { class: 'grow' }, label,
+        h('input', { id: kind === 'local' ? `url-${x.id}` : `url-${x.id}-remote`, type: 'text', spellcheck: 'false', placeholder: hint, value: v[kind] || '' }));
+      return h('div', { class: 'server', style: { '--c': x.color } },
+        h('h4', {}, x.name),
+        h('div', { class: 'row' },
+          field('local', 'W domu (sieć lokalna)', x.server.localHint),
+          field('remote', 'Poza domem (adres publiczny)', x.server.remoteHint)),
+        h('div', { class: 'row', style: { 'margin-top': '10px' } },
+          h('button', {
+            onclick: async () => {
+              const r = await wmv.svc.setUrl(x.id, $(`#url-${x.id}`).value, $(`#url-${x.id}-remote`).value);
+              if (r.error) return toast(r.error, 5000);
+              $(`#url-${x.id}`).value = r.local;
+              $(`#url-${x.id}-remote`).value = r.remote;
+              toast(`${x.name}: zapisano.`);
+              checkServer(x);
+              loadLogos();
+            },
+          }, 'Zapisz'),
+          h('button', { class: 'ghost', onclick: () => checkServer(x) }, 'Sprawdź połączenie')),
+        x.needsUrl ? null : h('p', { class: 'muted small-note' }, `Bez adresów ${x.name} otwiera się przez ${new URL(x.home).host} (logowanie kontem ${x.name}).`),
+        status);
+    }),
+  );
+  for (const x of state.services.filter((y) => y.server)) checkServer(x, true);
+}
+
+async function checkServer(x, quiet = false) {
+  const box = $(`#srv-status-${x.id}`);
+  if (!box) return;
+  if (!quiet) box.textContent = 'Sprawdzam…';
+  const st = await wmv.svc.serverStatus(x.id);
+  if (!st || (!st.local && !st.remote)) {
+    box.textContent = x.needsUrl ? 'Nie podano adresu.' : '';
+    return;
+  }
+  const part = (label, r) => (r ? [`${label}: `, h('span', { class: r.ok ? 'ok' : 'bad' }, r.ok ? 'odpowiada' : 'brak połączenia'), ' · '] : []);
+  const using = { local: 'adres w domu', remote: 'adres publiczny' }[st.using] || '—';
+  box.replaceChildren(...part('W domu', st.local), ...part('Poza domem', st.remote), 'Teraz WatchMeVod użyje: ', h('b', {}, using));
 }
 
 async function renderAdblock(st) {
@@ -420,6 +526,14 @@ async function init() {
     e.preventDefault();
     runSearch($('#q').value);
   });
+  $('#hero-search').addEventListener('submit', (e) => {
+    e.preventDefault();
+    $('#q').value = $('#hero-q').value;
+    runSearch($('#hero-q').value);
+  });
+  enhanceSelects();
+  $('#picker-cancel').addEventListener('click', () => closePicker());
+  $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
   $('#only-mine').addEventListener('change', renderResults);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
 
@@ -484,6 +598,13 @@ async function init() {
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (state.picker) {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
+        e.preventDefault();
+        closePicker();
+      }
+      return;
+    }
     const typing = e.target.tagName === 'INPUT' && e.target.type !== 'checkbox';
     if (e.key === 'Escape' || (e.key === 'Backspace' && !typing) || e.key === 'BrowserBack') {
       if (typing && e.key === 'Escape') e.target.blur();
@@ -491,7 +612,7 @@ async function init() {
     }
     if (e.key === '/' && !typing) {
       e.preventDefault();
-      $('#q').focus();
+      (state.screen === 'start' ? $('#hero-q') : $('#q')).focus();
     }
   });
 

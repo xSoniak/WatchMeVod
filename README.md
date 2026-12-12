@@ -5,10 +5,11 @@ bez przeklikiwania kolejnych platform.
 
 *All your streaming services in one app, plus a "where can I watch it?" search. Linux desktop now, Android TV next.*
 
-- **Linux (desktop):** pełnoprawny program z kafelkami serwisów. Każdy serwis działa we własnej,
-  trwałej sesji (logujesz się raz). Odtwarzanie DRM (Widevine) zapewnia
+- **Linux (desktop):** pełnoprawny program z ekranem startowym w stylu aplikacji kinowych: duże kafelki
+  serwisów, tło w kolorze wskazanego serwisu, wyszukiwarka na środku. Logujesz się raz – sesja jest trwała. Odtwarzanie DRM (Widevine) zapewnia
   [castLabs Electron](https://github.com/castlabs/electron-releases).
-- **Tryb TV:** pełny ekran, duże kafelki, sterowanie strzałkami, pilotem albo padem.
+- **Tryb TV:** pełny ekran, duże kafelki, sterowanie strzałkami, pilotem albo padem. Wybór z listy
+  (np. region) otwiera okno, z którego zawsze da się wyjść klawiszem Esc / przyciskiem B.
 - **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
   bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
   Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
@@ -16,6 +17,8 @@ bez przeklikiwania kolejnych platform.
 - **Blokowanie reklam na YouTube** wbudowane i domyślnie włączone: filtry uBlock Origin / EasyList
   (silnik Ghostery) plus pomijacz, który wycisza i przewija reklamę, jeśli jakaś się przebije. Można je
   włączyć też dla innych serwisów.
+- **Plex i Jellyfin na własnym serwerze** z dwoma adresami: w domu i poza domem. Przy otwarciu
+  WatchMeVod sprawdza, czy serwer w domu odpowiada, i jeśli nie – łączy się z adresem publicznym.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
 - **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.
@@ -28,8 +31,9 @@ bez przeklikiwania kolejnych platform.
 ## Obsługiwane serwisy
 
 Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, TVP VOD,
-Canal+, YouTube, Twitch, CDA, Plex oraz **Jellyfin** (własny serwer – adres wpisujesz w Ustawienia →
-Konta serwisów; repozytorium nie zawiera żadnego adresu). Lista jest w [`shared/services.json`](shared/services.json); dodanie
+Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv albo własny serwer) oraz **Jellyfin** (własny serwer).
+Adresy serwerów wpisujesz w Ustawienia → Konta serwisów; repozytorium nie zawiera żadnego adresu.
+Logo Jellyfina program bierze z Twojego serwera. Lista jest w [`shared/services.json`](shared/services.json); dodanie
 serwisu to jeden wpis w tym pliku.
 
 ## Ograniczenia, o których warto wiedzieć
@@ -78,6 +82,9 @@ Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być obj
 
 - Blokada działa tylko w serwisach zaznaczonych w Ustawieniach (domyślnie YouTube). Listy filtrów
   pobierają się przy pierwszym użyciu i odświeżają co 24 h, więc poprawki przychodzą bez aktualizacji programu.
+- YouTube karze blokowanie reklam po stronie serwera: film potrafi stać na czarnym ekranie mniej więcej
+  tyle, ile trwałaby reklama (zwykle 5–20 s). WatchMeVod pisze wtedy o tym w odtwarzaczu – odświeżenie
+  strony zaczyna czekanie od nowa, więc nie warto. Bez blokady w tym czasie leci reklama.
 - Wszystkie serwisy dzielą jedną sesję przeglądarki. Logowania i tak są rozdzielone, bo każdy serwis ma
   inną domenę, a dodatek instaluje się raz. „Wyczyść” w Ustawieniach usuwa dane jednego serwisu.
 - Ustawienia → Rozszerzenia: lista dodatków z przyciskami „Otwórz” (okno dodatku, np. logowanie do

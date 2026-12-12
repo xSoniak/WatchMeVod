@@ -100,3 +100,35 @@ test('logotypy: JustWatch z pamięcią podręczną, własny folder, wyłączone'
   assert.deepEqual(await logos.all(), {});
   assert.equal(sniffMime(PNG), 'image/png');
 });
+
+test('logo spoza JustWatch: ikona z serwera użytkownika, potem logoUrl', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-logo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const log = [];
+  const html = '<html><head><link rel="shortcut icon" href="favicon.ico">' +
+    '<link rel="apple-touch-icon" sizes="180x180" href="touchicon.abc.png"></head></html>';
+  const fetchImpl = async (url, opts = {}) => {
+    url = String(url);
+    log.push(url);
+    const bin = (b) => ({ ok: true, status: 200, url, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) });
+    if (opts.body) return { ok: true, status: 200, json: async () => ({ data: { packages: [] } }) };
+    if (url === 'http://192.168.1.10:8096/web/') return { ok: true, status: 200, url, text: async () => html };
+    if (url === 'http://192.168.1.10:8096/web/touchicon.abc.png') return bin(PNG);
+    if (url.startsWith('https://github.com/jellyfin.png')) return bin(PNG);
+    return { ok: false, status: 404 };
+  };
+  const cfg = settings();
+  const jw = new JustWatch({ services, getSettings: () => cfg, fetchImpl });
+  let server = 'http://192.168.1.10:8096';
+  const logos = new Logos({ dir: path.join(dir, 'cache'), getSettings: () => cfg, justwatch: jw, services, fetchImpl, serverOf: async () => server });
+  const a = await logos.all();
+  assert.match(a.jellyfin, /^data:image\/png;base64,/);
+  assert.ok(log.includes('http://192.168.1.10:8096/web/touchicon.abc.png'), 'największa ikona PNG, bez .ico');
+  assert.ok(!log.some((u) => u.includes('github.com')));
+
+  logos.clearCache();
+  server = null; // brak adresu serwera
+  const b = await logos.all();
+  assert.match(b.jellyfin, /^data:image\/png;base64,/);
+  assert.ok(log.some((u) => u.startsWith('https://github.com/jellyfin.png')));
+});

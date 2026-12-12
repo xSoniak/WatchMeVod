@@ -34,7 +34,8 @@ contextBridge.exposeInMainWorld('wmv', {
     clear: (id) => invoke('svc:clear', id),
     state: () => invoke('svc:state'),
     media: (id, action) => invoke('svc:media', { id, action }),
-    setUrl: (id, url) => invoke('svc:set-url', { id, url }),
+    setUrl: (id, local, remote) => invoke('svc:set-url', { id, local, remote }),
+    serverStatus: (id) => invoke('svc:server-status', id),
   },
   sync: {
     status: () => invoke('sync:status'),

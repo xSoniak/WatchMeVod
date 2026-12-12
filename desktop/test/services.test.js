@@ -3,7 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const { loadServices, buildSearchUrl, matchProvider, groupOffers, availableOnMine, normalizeServerUrl, resolveService } = require('../src/main/services');
+const { loadServices, buildSearchUrl, matchProvider, groupOffers, availableOnMine, normalizeServerUrl, resolveService, pickServer, serverUrls } = require('../src/main/services');
 
 const services = loadServices(path.join(__dirname, '..', '..', 'shared', 'services.json'));
 const offer = (type, tech, name, url, q = 'HD') => ({
@@ -18,8 +18,14 @@ test('services.json ma unikalne id, poprawne pola i nie dubluje pakietów JustWa
   for (const s of services) {
     assert.match(s.color, /^#[0-9a-f]{6}$/i);
     if (s.searchUrl) assert.ok(s.searchUrl.includes('{q}'), s.id);
+    if (s.server) {
+      assert.match(s.server.webPath, /^\//);
+      assert.ok(s.server.searchPath.includes('{q}'), s.id);
+      assert.match(s.server.probePath, /^\//);
+    }
     if (s.needsUrl) {
       assert.equal(s.home, null, `${s.id}: adres serwera podaje użytkownik, nie repozytorium`);
+      assert.ok(s.server, `${s.id}: needsUrl wymaga opisu serwera`);
       continue;
     }
     assert.match(s.home, /^https:\/\//);
@@ -90,19 +96,50 @@ test('tytuł do pastylki „Teraz odtwarzane” bez nazwy serwisu', () => {
   }
 });
 
-test('własny serwer (Jellyfin): adres z ustawień, wyszukiwanie z {home}', () => {
+test('własny serwer (Jellyfin): adres z ustawień, wyszukiwanie na serwerze', () => {
   const jf = services.find((x) => x.id === 'jellyfin');
   assert.equal(resolveService(jf, {}).home, null);
   assert.equal(normalizeServerUrl('192.168.1.10:8096'), 'http://192.168.1.10:8096');
   assert.equal(normalizeServerUrl('https://jf.example.org/jellyfin/'), 'https://jf.example.org/jellyfin');
+  assert.equal(normalizeServerUrl('http://192.168.1.10:8096/web/#/home.html'), 'http://192.168.1.10:8096');
+  assert.equal(normalizeServerUrl('http://192.168.1.10:32400/web/index.html#!/'), 'http://192.168.1.10:32400');
   assert.equal(normalizeServerUrl('   '), null);
   assert.equal(normalizeServerUrl('http://[zły'), null);
+  // starszy zapis (jeden adres jako tekst) = adres w domu
+  assert.deepEqual(serverUrls(jf, { jellyfin: '192.168.1.10:8096/' }), { local: 'http://192.168.1.10:8096', remote: null });
   const r = resolveService(jf, { jellyfin: '192.168.1.10:8096/' });
-  assert.equal(r.home, 'http://192.168.1.10:8096');
+  assert.equal(r.home, 'http://192.168.1.10:8096/web/');
   assert.equal(buildSearchUrl(r, 'Diuna'), 'http://192.168.1.10:8096/web/#/search.html?query=Diuna');
   assert.equal(buildSearchUrl(resolveService(jf, {}), 'Diuna'), null);
+  // tylko adres publiczny
+  assert.equal(resolveService(jf, { jellyfin: { remote: 'https://jf.example.org' } }).home, 'https://jf.example.org/web/');
+});
+
+test('Plex: domyślnie app.plex.tv, opcjonalnie własny serwer', () => {
+  const plex = services.find((x) => x.id === 'plex');
   assert.equal(matchProvider(services, 'plex', 'Plex'), 'plex');
-  assert.equal(resolveService(services.find((x) => x.id === 'plex'), {}).home, 'https://app.plex.tv/desktop/');
+  assert.equal(resolveService(plex, {}).home, 'https://app.plex.tv/desktop/');
+  const r = resolveService(plex, { plex: { local: '192.168.1.10:32400' } });
+  assert.equal(r.home, 'http://192.168.1.10:32400/web/index.html');
+  assert.equal(buildSearchUrl(r, 'Diuna'), 'http://192.168.1.10:32400/web/index.html#!/search?query=Diuna');
+});
+
+test('automatyczne przełączanie: w domu adres lokalny, poza domem publiczny', async () => {
+  const jf = services.find((x) => x.id === 'jellyfin');
+  const urls = { jellyfin: { local: '192.168.1.10:8096', remote: 'https://jf.example.org' } };
+  const probed = [];
+  const atHome = await pickServer(jf, urls, async (u) => (probed.push(u), true));
+  assert.equal(atHome.using, 'local');
+  assert.equal(atHome.service.home, 'http://192.168.1.10:8096/web/');
+  assert.deepEqual(probed, ['http://192.168.1.10:8096/System/Info/Public']);
+  const away = await pickServer(jf, urls, async () => false);
+  assert.equal(away.using, 'remote');
+  assert.equal(away.service.home, 'https://jf.example.org/web/');
+  // jeden adres – bez sprawdzania
+  const one = await pickServer(jf, { jellyfin: { remote: 'https://jf.example.org' } }, () => assert.fail('bez sprawdzania'));
+  assert.equal(one.using, 'remote');
+  const none = await pickServer(jf, {}, () => assert.fail());
+  assert.equal(none.service.home, null);
 });
 
 test('czyszczenie danych: domena główna także dla serwera w sieci domowej', () => {
@@ -116,5 +153,26 @@ test('czyszczenie danych: domena główna także dla serwera w sieci domowej', (
     assert.equal(baseDomain('http://nas:8096'), 'nas');
   } finally {
     Module._load = orig;
+  }
+});
+
+test('scriptlety blokady reklam: jeden pakiet, każdy we własnym zakresie', () => {
+  const Module = require('node:module');
+  const orig = Module._load;
+  Module._load = (req, ...a) => (req === 'electron' ? { ipcMain: {} } : orig(req, ...a));
+  try {
+    const { bundleScriptlets } = require('../src/main/adblock.js');
+    const prelude = "if (typeof scriptletGlobals === 'undefined') { var scriptletGlobals = {}; }";
+    // Dwa scriptlety z tą samą klasą pomocniczą – osobno wykonane dałyby SyntaxError.
+    const one = `${prelude};class JSONPath {};scriptletGlobals.n = (scriptletGlobals.n || 0) + 1;globalThis.__out.push('a')`;
+    const two = `${prelude};class JSONPath {};scriptletGlobals.n += 1;globalThis.__out.push('b' + scriptletGlobals.n)`;
+    const bad = `${prelude};throw new Error('x')`;
+    globalThis.__out = [];
+    new Function(bundleScriptlets([one, bad, two]))();
+    assert.deepEqual(globalThis.__out, ['a', 'b2'], 'wspólne scriptletGlobals, błąd jednego nie zatrzymuje reszty');
+    assert.equal(typeof globalThis.scriptletGlobals, 'undefined', 'nic nie wycieka do strony');
+  } finally {
+    Module._load = orig;
+    delete globalThis.__out;
   }
 });

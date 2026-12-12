@@ -23,26 +23,40 @@
     <button id="svc-close" class="svcbtn" title="Zamknij serwis">✕</button>
   </div>
 
+  <div id="ambient" aria-hidden="true"></div>
+
   <header id="topbar">
-    <div class="brand"><span class="logo">▶</span> WatchMeVod</div>
-    <nav>
-      <button class="tab" data-screen="start">Start</button>
-      <button class="tab" data-screen="search">Szukaj</button>
-      <button class="tab" data-screen="settings">Ustawienia</button>
+    <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg></span>WatchMeVod</div>
+    <nav class="navpill">
+      <button class="tab" data-screen="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg>Start</button>
+      <button class="tab" data-screen="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>Szukaj</button>
+      <button class="tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 3l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.7 3-1.8 1.5a6 6 0 0 1 0 1.9l1.8 1.5-1.7 3-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3h-3.4l-.4-2.3a6 6 0 0 1-1.6-.9l-2.2.8-1.7-3 1.8-1.5a6 6 0 0 1 0-1.9L4.4 8.4l1.7-3 2.2.8c.5-.4 1-.7 1.6-.9L10.3 3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>Ustawienia</button>
     </nav>
-    <form id="quick-search" autocomplete="off">
-      <input id="q" type="search" placeholder="Gdzie obejrzę… (tytuł filmu lub serialu)">
-    </form>
-    <button id="mode-toggle" class="ghost" title="Przełącz tryb TV / desktop">📺 Tryb TV</button>
+    <div class="top-right">
+      <form id="quick-search" class="searchbox" autocomplete="off">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
+        <input id="q" type="search" placeholder="Gdzie obejrzę…">
+      </form>
+      <button id="mode-toggle" class="ghost round" title="Przełącz tryb TV / desktop">📺 Tryb TV</button>
+    </div>
   </header>
 
   <main>
     <div id="now-playing" hidden></div>
     <section id="screen-start" class="screen">
+      <div class="hero">
+        <p id="hello" class="hello"></p>
+        <h1>Co dziś oglądamy?</h1>
+        <form id="hero-search" class="searchbox big" autocomplete="off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg>
+          <input id="hero-q" type="search" placeholder="Wpisz tytuł filmu lub serialu – sprawdzę, gdzie go obejrzysz">
+        </form>
+        <div id="hero-facts" class="facts"></div>
+      </div>
       <div id="notice"></div>
-      <h2>Moje platformy</h2>
+      <h2 class="row-title">Moje platformy</h2>
       <div id="tiles-mine" class="tiles"></div>
-      <h2 id="others-h">Pozostałe</h2>
+      <h2 id="others-h" class="row-title">Pozostałe</h2>
       <div id="tiles-others" class="tiles dim"></div>
     </section>
 
@@ -85,13 +99,17 @@
         <div class="row">
           <label>Region dostępności
             <select id="region">
-              <option value="PL">Polska</option><option value="DE">Niemcy</option>
-              <option value="GB">Wielka Brytania</option><option value="US">USA</option>
+              <option value="PL">Polska</option><option value="CZ">Czechy</option><option value="SK">Słowacja</option>
+              <option value="DE">Niemcy</option><option value="AT">Austria</option><option value="GB">Wielka Brytania</option>
+              <option value="IE">Irlandia</option><option value="NL">Holandia</option><option value="FR">Francja</option>
+              <option value="ES">Hiszpania</option><option value="IT">Włochy</option><option value="SE">Szwecja</option>
+              <option value="NO">Norwegia</option><option value="DK">Dania</option><option value="US">USA</option>
+              <option value="CA">Kanada</option>
             </select>
           </label>
           <label>Język opisów
             <select id="language">
-              <option value="pl-PL">polski</option><option value="en-US">angielski</option>
+              <option value="pl-PL">polski</option><option value="en-US">angielski</option><option value="de-DE">niemiecki</option>
             </select>
           </label>
         </div>
@@ -157,8 +175,10 @@
       </div>
 
       <div class="card" data-tab="konta">
-        <h3>Własne serwery</h3>
-        <p class="muted">Serwisy działające na Twoim serwerze. Wpisz adres, pod którym otwierasz go w przeglądarce.</p>
+        <h3>Własne serwery (Plex, Jellyfin)</h3>
+        <p class="muted">Wpisz adres, pod którym otwierasz serwer w przeglądarce – w domu (sieć lokalna) i poza domem
+          (adres publiczny). Gdy podasz oba, WatchMeVod przy każdym otwarciu sprawdza, czy serwer w domu odpowiada,
+          a jeśli nie – sam łączy się z adresem publicznym. Logujesz się osobno na każdym z adresów.</p>
         <div id="server-urls"></div>
       </div>
 
@@ -177,6 +197,14 @@
       </div>
     </section>
   </main>
+
+  <div id="picker" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="picker-title">
+      <h3 id="picker-title"></h3>
+      <div id="picker-list"></div>
+      <button id="picker-cancel" class="ghost">Anuluj</button>
+    </div>
+  </div>
 
   <div id="toast" hidden></div>
   <script src="spatial-nav.js"></script>

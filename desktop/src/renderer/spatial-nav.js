@@ -11,8 +11,10 @@
     return r.width > 0 && r.height > 0;
   }
 
+  // Otwarte okno (np. wybór regionu) zatrzymuje nawigację w sobie.
   function candidates() {
-    return [...document.querySelectorAll(SELECTOR)].filter(visible);
+    const root = document.querySelector('.modal:not([hidden])') || document;
+    return [...root.querySelectorAll(SELECTOR)].filter(visible);
   }
 
   function center(r) {
@@ -64,7 +66,6 @@
       const atEnd = t.selectionStart === t.value.length;
       if ((dir === 'left' && !atStart) || (dir === 'right' && !atEnd)) return;
     }
-    if (t && t.tagName === 'SELECT' && (dir === 'up' || dir === 'down')) return;
     e.preventDefault();
     move(dir);
   }
@@ -104,7 +105,7 @@
   window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
 
   function focusFirst() {
-    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result button, .screen:not([hidden]) input');
+    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result button, .screen:not([hidden]) .subtabs button, .screen:not([hidden]) input');
     if (el) el.focus();
     else move('down');
   }

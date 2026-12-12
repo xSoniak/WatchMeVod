@@ -4,7 +4,7 @@
 
 const path = require('node:path');
 const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu } = require('electron');
-const { loadServices, publicService, buildSearchUrl, resolveService, normalizeServerUrl } = require('./services');
+const { loadServices, publicService, buildSearchUrl, resolveService, pickServer, serverUrls, normalizeServerUrl } = require('./services');
 const { Settings } = require('./settings');
 const { JustWatch } = require('./justwatch');
 const { Logos } = require('./logos');
@@ -40,6 +40,28 @@ function serviceById(id) {
   const s = services.find((x) => x.id === id);
   if (!s) throw new Error(`Nieznany serwis: ${id}`);
   return resolveService(s, settings.get().serviceUrls);
+}
+
+// Czy serwer odpowiada (dowolna odpowiedź HTTP, także 401). Wynik pamiętamy chwilę, żeby kolejne
+// kliknięcia nie czekały.
+const probeCache = new Map();
+async function probe(url) {
+  const hit = probeCache.get(url);
+  if (hit && Date.now() - hit.at < 20e3) return hit.ok;
+  let ok = false;
+  try {
+    await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(1500) });
+    ok = true;
+  } catch { /* brak połączenia */ }
+  probeCache.set(url, { ok, at: Date.now() });
+  return ok;
+}
+
+// Serwis z adresem serwera wybranym automatycznie (w domu / poza domem).
+async function serviceFor(id) {
+  const s = services.find((x) => x.id === id);
+  if (!s) throw new Error(`Nieznany serwis: ${id}`);
+  return (await pickServer(s, settings.get().serviceUrls, probe)).service;
 }
 
 function applyMode(mode) {
@@ -186,8 +208,8 @@ function registerIpc() {
     (err) => ({ error: err.message, code: err.code || 'ERR' }),
   ));
 
-  ipcMain.handle('svc:open', (_e, { id, query, url: direct }) => {
-    const s = serviceById(id);
+  ipcMain.handle('svc:open', async (_e, { id, query, url: direct }) => {
+    const s = await serviceFor(id);
     if (!s.home) return { needsUrl: true };
     let url = null;
     let copied = false;
@@ -209,15 +231,34 @@ function registerIpc() {
   ipcMain.handle('svc:nav', (_e, action) => views.nav(action));
   ipcMain.handle('svc:clear', async (_e, id) => {
     const s = serviceById(id);
-    if (s.home) await views.clearData(s);
+    // Serwer domowy: dane z obu adresów (w domu i poza domem).
+    const { local, remote } = s.server ? serverUrls(s, settings.get().serviceUrls) : {};
+    const homes = [s.home, local, remote].filter(Boolean);
+    if (homes.length) await views.clearData(s, homes);
   });
-  ipcMain.handle('svc:set-url', (_e, { id, url }) => {
+  ipcMain.handle('svc:set-url', (_e, { id, local, remote }) => {
     const s = serviceById(id);
-    if (!s.needsUrl) throw new Error('Ten serwis ma stały adres.');
-    const clean = url ? normalizeServerUrl(url) : '';
-    if (url && !clean) return { error: 'To nie wygląda na adres serwera (np. http://192.168.1.10:8096).' };
-    settings.update({ serviceUrls: { ...settings.get().serviceUrls, [id]: clean || '' } });
-    return { url: clean || '' };
+    if (!s.server) throw new Error('Ten serwis ma stały adres.');
+    const out = {};
+    for (const [k, v] of Object.entries({ local, remote })) {
+      const clean = v ? normalizeServerUrl(v) : '';
+      if (v && !clean) return { error: `To nie wygląda na adres serwera: ${v}` };
+      out[k] = clean || '';
+    }
+    settings.update({ serviceUrls: { ...settings.get().serviceUrls, [id]: out } });
+    probeCache.clear();
+    return out;
+  });
+  // Który adres odpowiada i którego WatchMeVod teraz użyje.
+  ipcMain.handle('svc:server-status', async (_e, id) => {
+    const s = serviceById(id);
+    if (!s.server) return null;
+    probeCache.clear();
+    const urls = serverUrls(s, settings.get().serviceUrls);
+    const check = async (u) => (u ? { url: u, ok: await probe(u + s.server.probePath) } : null);
+    const [local, remote] = await Promise.all([check(urls.local), check(urls.remote)]);
+    const { using } = await pickServer(s, settings.get().serviceUrls, probe);
+    return { local, remote, using };
   });
 
   ipcMain.handle('ext:list', async () => {
@@ -294,7 +335,13 @@ app.whenReady().then(async () => {
       return !!(id && settings.get().adblock[id]);
     },
   });
-  logos = new Logos({ dir: path.join(app.getPath('userData'), 'logos'), getSettings: () => settings.get(), justwatch, services });
+  logos = new Logos({
+    dir: path.join(app.getPath('userData'), 'logos'),
+    getSettings: () => settings.get(),
+    justwatch,
+    services,
+    serverOf: async (s) => (s.server ? (await serviceFor(s.id)).serverBase || null : null),
+  });
   sync = new SyncServer({
     settings,
     appVersion: app.getVersion(),

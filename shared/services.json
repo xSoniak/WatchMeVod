@@ -1,5 +1,5 @@
 {
-  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). needsUrl: serwis na własnym serwerze (np. Jellyfin) – adres podaje użytkownik w Ustawieniach, w searchUrl można użyć {home}.",
+  "$comment": "Lista serwisów wspólna dla wersji desktop i Android TV. justwatch: identyfikatory pakietów JustWatch (technicalName) – pierwszy służy też do pobrania logo. match: zapasowe wyrażenia regularne na nazwę dostawcy. searchUrl: {q} = tytuł zakodowany w URL, null = strona główna + tytuł w schowku (używane, gdy JustWatch nie poda linku). server: serwis, który może działać na serwerze użytkownika (Plex, Jellyfin) – adres w domu i poza domem podaje użytkownik w Ustawieniach; webPath/searchPath doklejane do adresu serwera, probePath służy do sprawdzenia, czy serwer w domu odpowiada. needsUrl: bez adresu serwera serwis nie działa. logoUrl: zapasowe źródło logo, gdy nie ma go w JustWatch ani na serwerze.",
   "version": 1,
   "services": [
     {
@@ -206,7 +206,14 @@
       ],
       "match": [
         "^plex$"
-      ]
+      ],
+      "server": {
+        "webPath": "/web/index.html",
+        "searchPath": "/web/index.html#!/search?query={q}",
+        "probePath": "/identity",
+        "localHint": "http://192.168.1.10:32400",
+        "remoteHint": "https://plex.example.com"
+      }
     },
     {
       "id": "jellyfin",
@@ -215,10 +222,17 @@
       "drm": false,
       "home": null,
       "needsUrl": true,
-      "urlHint": "http://192.168.1.10:8096",
-      "searchUrl": "{home}/web/#/search.html?query={q}",
+      "searchUrl": null,
       "justwatch": [],
-      "match": []
+      "match": [],
+      "server": {
+        "webPath": "/web/",
+        "searchPath": "/web/#/search.html?query={q}",
+        "probePath": "/System/Info/Public",
+        "localHint": "http://192.168.1.10:8096",
+        "remoteHint": "https://jellyfin.example.com"
+      },
+      "logoUrl": "https://github.com/jellyfin.png?size=166"
     }
   ]
 }

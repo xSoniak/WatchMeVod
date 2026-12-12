@@ -30,7 +30,7 @@
   // film przez API odtwarzacza w świecie strony (webFrame omija CSP YouTube).
   function reloadVideo() {
     const id = new URLSearchParams(location.search).get('v');
-    if (!id || (reloads.get(id) || 0) >= 3) return;
+    if (!id || (reloads.get(id) || 0) >= 1) return;
     reloads.set(id, (reloads.get(id) || 0) + 1);
     const start = parseInt(new URLSearchParams(location.search).get('t') || '0', 10) || 0;
     require('electron').webFrame.executeJavaScript(
@@ -39,11 +39,47 @@
     ).catch(() => {});
   }
 
+  // Gdy reklamy są blokowane, YouTube potrafi przytrzymać film na czarnym ekranie mniej więcej
+  // przez czas reklamy (po stronie serwera – nie da się tego ominąć). Odświeżenie zaczyna czekanie
+  // od nowa, więc mówimy wprost, co się dzieje.
+  let waitSince = 0; // od kiedy stoi film waitVideo
+  let waitVideo = null;
+  let note = null;
+  function showWait(player, video) {
+    const id = new URLSearchParams(location.search).get('v');
+    const stalled = id && location.pathname === '/watch' && video && video.currentTime === 0 && !video.ended &&
+      Number.isFinite(video.duration) && video.duration > 0 && !video.paused;
+    if (!stalled) {
+      waitVideo = null;
+      note?.remove();
+      note = null;
+      return;
+    }
+    if (waitVideo !== id) {
+      waitVideo = id;
+      waitSince = Date.now();
+    }
+    const secs = Math.round((Date.now() - waitSince) / 1000);
+    if (secs < 3) return;
+    if (!note) {
+      note = document.createElement('div');
+      note.setAttribute('style', 'position:absolute;left:50%;bottom:18%;transform:translateX(-50%);z-index:70;' +
+        'background:rgba(0,0,0,.72);color:#fff;font:500 15px/1.4 Roboto,Arial,sans-serif;padding:10px 16px;' +
+        'border-radius:10px;text-align:center;pointer-events:none;max-width:80%');
+    }
+    if (note.parentNode !== player) player.append(note);
+    const text = `Reklama zablokowana – YouTube przytrzymuje film na czas reklamy (${secs} s). ` +
+      'Nie odświeżaj, ruszy sam.';
+    // Tylko przy zmianie – każda zmiana DOM budzi MutationObserver, który znowu woła tick().
+    if (note.textContent !== text) note.textContent = text;
+  }
+
   function tick() {
     const player = document.querySelector('#movie_player, .html5-video-player');
     if (!player) return;
     const video = player.querySelector('video');
     const ad = player.classList.contains('ad-showing') || player.classList.contains('ad-interrupting');
+    showWait(player, ad ? null : video);
 
     document.querySelectorAll(OVERLAYS).forEach((b) => b.click());
     if (!ad || !video) {

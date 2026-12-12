@@ -33,24 +33,57 @@ function buildSearchUrl(service, query) {
     .replace('{q}', encodeURIComponent(query.trim()));
 }
 
-// Adres serwera wpisany przez użytkownika (Jellyfin): dopuszczamy http(s), dopisujemy http:// gdy brak.
+// Adres serwera wpisany przez użytkownika (Plex, Jellyfin): dopuszczamy http(s), dopisujemy http://,
+// gdy brak, i obcinamy część aplikacji webowej (/web/…, #…) – zostaje adres serwera.
 function normalizeServerUrl(text) {
   let t = String(text || '').trim();
   if (!t) return null;
   if (!/^https?:\/\//i.test(t)) t = `http://${t}`;
   try {
     const u = new URL(t);
-    return `${u.protocol}//${u.host}${u.pathname.replace(/\/+$/, '')}`;
+    if (!u.hostname) return null;
+    const p = u.pathname.replace(/\/web(\/.*)?$/i, '').replace(/\/+$/, '');
+    return `${u.protocol}//${u.host}${p}`;
   } catch {
     return null;
   }
 }
 
-// Kopia serwisu z adresem z ustawień (dla needsUrl), albo null, gdy adresu brak.
+// { local, remote } z ustawień (starsze wersje trzymały jeden adres jako tekst).
+function serverUrls(service, serviceUrls = {}) {
+  const v = serviceUrls[service.id];
+  const o = typeof v === 'string' ? { local: v } : v || {};
+  return { local: normalizeServerUrl(o.local), remote: normalizeServerUrl(o.remote) };
+}
+
+// Kopia serwisu z adresem serwera (base) albo bez niego: Plex wraca wtedy do app.plex.tv,
+// a Jellyfin (needsUrl) nie ma strony głównej.
+function withServer(service, base) {
+  if (!service.server) return service;
+  if (!base) return service.needsUrl ? { ...service, home: null } : service;
+  return {
+    ...service,
+    home: base + service.server.webPath,
+    searchUrl: base + service.server.searchPath,
+    serverBase: base,
+  };
+}
+
+// Bez sprawdzania sieci: adres w domu, a gdy go nie ma – poza domem.
 function resolveService(service, serviceUrls = {}) {
-  if (!service.needsUrl) return service;
-  const home = normalizeServerUrl(serviceUrls[service.id]);
-  return home ? { ...service, home } : { ...service, home: null };
+  if (!service.server) return service;
+  const { local, remote } = serverUrls(service, serviceUrls);
+  return withServer(service, local || remote);
+}
+
+// Automatyczne przełączanie: gdy podano oba adresy, sprawdzamy, czy serwer w domu odpowiada
+// (probe(url) -> bool), i jeśli nie – łączymy się z adresem publicznym.
+async function pickServer(service, serviceUrls, probe) {
+  if (!service.server) return { service, using: null };
+  const { local, remote } = serverUrls(service, serviceUrls);
+  let using = local ? 'local' : remote ? 'remote' : null;
+  if (local && remote && !(await probe(local + service.server.probePath))) using = 'remote';
+  return { service: withServer(service, using === 'local' ? local : using === 'remote' ? remote : null), using };
 }
 
 // Najpierw dokładny identyfikator pakietu JustWatch, potem zapasowo nazwa.
@@ -115,5 +148,5 @@ function availableOnMine(grouped, myPlatforms) {
 }
 
 module.exports = {
-  loadServices, publicService, buildSearchUrl, normalizeServerUrl, resolveService, matchProvider, groupOffers, emptyGroups, availableOnMine, servicesFile, KINDS,
+  loadServices, publicService, buildSearchUrl, normalizeServerUrl, serverUrls, resolveService, pickServer, matchProvider, groupOffers, emptyGroups, availableOnMine, servicesFile, KINDS,
 };

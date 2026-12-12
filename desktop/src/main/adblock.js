@@ -14,6 +14,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ipcMain } = require('electron');
 const { ElectronBlocker, adsAndTrackingLists } = require('@ghostery/adblocker-electron');
+const { parse: parseTld } = require('tldts-experimental');
 
 // Skrypt Ghostery wstrzykujący filtry kosmetyczne i scriptlety (wymaga tylko modułu electron – działa w sandboksie).
 const GHOSTERY_PRELOAD = require.resolve('@ghostery/adblocker-electron-preload');
@@ -45,13 +46,37 @@ class AdBlock {
   registerIpc() {
     ipcMain.handle('@ghostery/adblocker/inject-cosmetic-filters', (event, url, msg) => {
       if (!this.engine || !this.isEnabledFor(event.sender)) return undefined;
-      return this.engine.onInjectCosmeticFilters(event, url, msg);
+      return this.injectCosmetics(event, url, msg);
     });
     ipcMain.handle('@ghostery/adblocker/is-mutation-observer-enabled', (event) => {
       if (!this.engine || !this.isEnabledFor(event.sender)) return false;
       return this.engine.onIsMutationObserverEnabled(event);
     });
     ipcMain.handle('wmv/adblock-enabled', (event) => !!this.isEnabledFor(event.sender));
+  }
+
+  // Odpowiednik ElectronBlocker.onInjectCosmeticFilters, ale scriptlety idą jednym pakietem
+  // (patrz bundleScriptlets) – oryginał wykonuje je osobno i na YouTube psuje to odtwarzacz.
+  injectCosmetics(event, url, msg) {
+    const { hostname = '', domain = '' } = parseHost(url);
+    const first = msg === undefined; // pierwsze wywołanie po załadowaniu strony, potem aktualizacje z DOM
+    const { active, styles, scripts } = this.engine.getCosmeticsFilters({
+      domain,
+      hostname,
+      url,
+      classes: msg?.classes,
+      hrefs: msg?.hrefs,
+      ids: msg?.ids,
+      getBaseRules: first,
+      getInjectionRules: first,
+      getExtendedRules: false,
+      getRulesFromHostname: first,
+      getRulesFromDOM: !first,
+      callerContext: { frameId: event.frameId, processId: event.processId, lifecycle: msg?.lifecycle },
+    });
+    if (active === false) return;
+    if (styles.length) event.sender.insertCSS(styles, { cssOrigin: 'user' }).catch(() => {});
+    if (scripts.length) event.sender.executeJavaScript(bundleScriptlets(scripts), true).catch(() => {});
   }
 
   // Silnik z pamięci podręcznej (jeśli świeży), inaczej z list; przy braku sieci – stary plik.
@@ -116,4 +141,24 @@ class AdBlock {
   }
 }
 
-module.exports = { AdBlock };
+// Scriptlety Ghostery zaczynają się od „var scriptletGlobals” i deklarują pomocnicze funkcje i klasy
+// (safeSelf, JSONPath…) na poziomie globalnym. Wykonywane osobno nadpisują sobie nawzajem te funkcje,
+// a powtórna deklaracja „class JSONPath” to SyntaxError – na YouTube kończyło się to zapętleniem
+// pułapek („Maximum call stack size exceeded”) i brakiem odtwarzacza po przejściu do filmu.
+// Tu, jak w uBlock Origin: każdy scriptlet we własnej funkcji, wspólny tylko obiekt scriptletGlobals.
+const GLOBALS_PRELUDE = "if (typeof scriptletGlobals === 'undefined') { var scriptletGlobals = {}; }";
+function bundleScriptlets(scripts) {
+  const parts = scripts.map((s) => {
+    const body = s.startsWith(GLOBALS_PRELUDE) ? s.slice(GLOBALS_PRELUDE.length) : s;
+    return `try { (function () {\n${body}\n})(); } catch (e) { }`;
+  });
+  return `(function () { const scriptletGlobals = {};\n${parts.join('\n')}\n})();`;
+}
+
+// Ta sama biblioteka domen co w Ghostery (zależność @ghostery/adblocker).
+function parseHost(url) {
+  const p = parseTld(url);
+  return { hostname: p.hostname || '', domain: p.domain || '' };
+}
+
+module.exports = { AdBlock, bundleScriptlets };
