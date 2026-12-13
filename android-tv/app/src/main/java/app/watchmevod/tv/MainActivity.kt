@@ -33,6 +33,8 @@ class MainActivity : ComponentActivity() {
         I18n.init(this) // język interfejsu (Ustawienia → Język aplikacji), przed pierwszym tekstem
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) lan.checkOnStart()
+        val ctx = applicationContext // ViewModel żyje dłużej niż Activity – bez odwołania do niej
+        app.webOpener = { _, name, url -> BrowserActivity.open(ctx, name, url) }
         setContent {
             WmvTheme {
                 val state by app.state.collectAsStateWithLifecycle()

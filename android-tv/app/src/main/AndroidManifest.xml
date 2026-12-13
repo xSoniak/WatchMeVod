@@ -53,5 +53,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Wbudowana przeglądarka dla własnych stron (kursor sterowany pilotem). -->
+        <activity
+            android:name=".BrowserActivity"
+            android:exported="false"
+            android:screenOrientation="landscape"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:theme="@style/Theme.WatchMeVod" />
     </application>
 </manifest>

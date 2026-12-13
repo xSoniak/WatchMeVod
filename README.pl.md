@@ -51,8 +51,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   program uzupełnia sam, logo to ikona strony). Otwiera się w WatchMeVod tak jak serwisy, więc zostajesz
   zalogowany, a z serwerem synchronizacji logowanie trafia na Twoje inne komputery zaszyfrowane, tak samo
   jak przy serwisach (tylko strony https). Prawy przycisk na kafelku albo Ustawienia → Konta serwisów
-  pozwala ją zmienić lub usunąć. Na Androidzie i w wersji w przeglądarce jest wśród Twoich platform
-  i otwiera się w przeglądarce.
+  pozwala ją zmienić lub usunąć. Na Android TV otwiera się we wbudowanej przeglądarce sterowanej pilotem
+  (kursor przesuwany strzałkami, OK klika, Wstecz cofa), a telewizor zalogowany do serwera hasłem dostaje
+  też logowania z komputera. Na telefonie i w wersji w przeglądarce otwiera się w przeglądarce.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,

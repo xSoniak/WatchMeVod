@@ -22,8 +22,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // Numeracja RR.G.P jak w całym projekcie WatchMeVod; versionCode = RRGGPP.
-        versionCode = 261300
-        versionName = "26.13.0"
+        versionCode = 261400
+        versionName = "26.14.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

@@ -15,6 +15,9 @@ import app.watchmevod.core.data.ContinueItem
 import app.watchmevod.core.data.InstalledApp
 import app.watchmevod.core.data.JustWatch
 import app.watchmevod.core.data.JustWatchException
+import app.watchmevod.core.data.KeyVault
+import app.watchmevod.core.data.WebCookie
+import app.watchmevod.core.data.WebCrypto
 import app.watchmevod.core.data.Offers
 import app.watchmevod.core.data.Prefs
 import app.watchmevod.core.data.Provider
@@ -27,7 +30,9 @@ import app.watchmevod.core.data.SyncLink
 import app.watchmevod.core.data.SyncState
 import app.watchmevod.core.data.Title
 import app.watchmevod.core.data.TvSettings
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,6 +116,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val sync = SyncClient(http)
     private val cloud = CloudSync(http, java.io.File(app.filesDir, "cloud.json"))
     private var linkJob: Job? = null
+    /** Klucz do logowań z komputera (tylko telewizor zalogowany hasłem). */
+    private val vault = KeyVault(java.io.File(app.filesDir, "weblogins.key"))
+
+    /** Telewizor: wbudowana przeglądarka (id, nazwa, adres) → czy się otworzyła. null = przeglądarka systemowa. */
+    var webOpener: ((id: String, name: String, url: String) -> Boolean)? = null
     @Volatile private var foreground = false
     private val justWatch = JustWatch(http) { _state.value.services }
 
@@ -197,9 +207,37 @@ class AppState(app: Application) : AndroidViewModel(app) {
         notInstalled(service)
     }
 
-    /** Własna strona (dodana na komputerze): w przeglądarce telefonu albo telewizora. */
+    /** Własna strona (dodana na komputerze): na TV we wbudowanej przeglądarce, na telefonie w systemowej. */
     private fun openWebsite(service: Service, url: String?) {
-        if (url == null || !apps.openWeb(url)) toast(tr("{name}: no web browser on {where} to open the website.", "name" to service.name, "where" to apps.deviceName))
+        val noBrowser = { toast(tr("{name}: no web browser on {where} to open the website.", "name" to service.name, "where" to apps.deviceName)) }
+        if (url == null) return noBrowser()
+        val opener = webOpener ?: return run { if (!apps.openWeb(url)) noBrowser() }
+        viewModelScope.launch {
+            runCatching { importLogin(service.id) }
+            if (!opener(service.id, service.name, url) && !apps.openWeb(url)) noBrowser()
+        }
+    }
+
+    /** Logowanie do strony z komputera (x:<id>) – tylko gdy tej strony nie ma jeszcze zalogowanej tutaj. */
+    private suspend fun importLogin(id: String) {
+        val sealed = cloud.sealedLogin(id) ?: return
+        val dek = withContext(Dispatchers.IO) { vault.load() } ?: return
+        val list = withContext(Dispatchers.Default) { WebCrypto.cookies(dek, id, sealed) } ?: return
+        val cm = android.webkit.CookieManager.getInstance() // wyjątek, gdy system nie ma WebView
+        val now = System.currentTimeMillis() / 1000.0
+        val live = list.filter { (it.expirationDate ?: Double.MAX_VALUE) > now }
+        val present = { c: WebCookie -> cm.getCookie(c.url)?.split(';')?.map { it.substringBefore('=').trim() }?.toSet().orEmpty() }
+        if (live.isEmpty() || WebCrypto.alreadySignedIn(live, present)) return
+        for (c in live) cm.setCookie(c.url, c.header())
+        cm.flush()
+    }
+
+    /** Po logowaniu hasłem na TV: klucz logowań do stron, zapisany w Android Keystore. */
+    private suspend fun storeWebKey(password: String) = withContext(Dispatchers.Default) {
+        runCatching {
+            val ring = cloud.keyring() ?: return@runCatching vault.clear()
+            WebCrypto.unwrapKey(ring, password)?.let(vault::save) ?: vault.clear()
+        }
     }
 
     private fun notInstalled(service: Service) {
@@ -425,6 +463,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(syncBusy = true, cloudMessage = tr("Connecting to the server…")) }
             try {
                 cloud.login(address, username, password, deviceName(), kind)
+                if (apps.isTv) storeWebKey(password)
                 afterLogin()
             } catch (e: CloudException) {
                 _state.update { it.copy(syncBusy = false, cloudMessage = e.text) }
@@ -453,6 +492,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 delay(l.interval.coerceAtLeast(2) * 1000L)
                 try {
                     if (cloud.linkPoll(info, url, address, l.pollId)) {
+                        vault.clear() // kod nie daje klucza logowań – tylko hasło
                         afterLogin()
                         return@launch
                     }
@@ -495,6 +535,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun cloudLogout() = viewModelScope.launch {
         cloud.logout()
+        vault.clear()
         _state.update { it.copy(cloud = null, services = allServices(), cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
     }
 

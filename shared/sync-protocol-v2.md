@@ -153,7 +153,7 @@ PUT /v2/keyring { keyring, replace? }   (409 keyring_exists, gdy już jest, a re
 - Rekord `x:<serviceId>` ma postać `{ v: 1, iv, ct, at }`, gdzie `ct` = AES-256-GCM(klucz danych, JSON listy ciasteczek, AAD = `x:<serviceId>`).
 
 Zachowanie urządzeń:
-- Klucz rozpakowuje tylko urządzenie zalogowane hasłem, czyli komputer. Telewizor połączony kodem go nie zna i nie potrzebuje, bo serwisy otwiera w ich własnych aplikacjach.
+- Klucz rozpakowuje tylko urządzenie zalogowane hasłem: komputer i telewizor (od 26.14.0, trzyma go w Android Keystore). Telewizor używa go tylko do odczytu logowań własnych stron (`x:site-…`), które otwiera we wbudowanej przeglądarce; sam nic do `x:` nie zapisuje. Telewizor połączony kodem klucza nie zna.
 - Przy zmianie hasła klient przepakowuje klucz i wysyła go w `POST /v2/password`. Bez tego, a także po resecie hasła przez administratora, serwer usuwa klucz i rekordy `x:`.
 - Komputer wgrywa logowanie z `x:` tylko do serwisu, w którym **nie jest** zalogowany, więc nigdy nie nadpisuje działającej sesji.
 

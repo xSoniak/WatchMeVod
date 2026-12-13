@@ -511,4 +511,13 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     fun continueList(): List<ContinueItem> = CloudRecords.continueList(data.records)
 
     fun customSites(): List<Service> = if (data.loggedIn) CloudRecords.customSites(data.records) else emptyList()
+
+    /** Zapakowany hasłem klucz danych konta (`GET /v2/keyring`); null, gdy komputer jeszcze go nie założył. */
+    suspend fun keyring(): JsonObject? {
+        val o = json.parseToJsonElement(call("GET", "/v2/keyring", null)).jsonObject
+        return o["keyring"] as? JsonObject
+    }
+
+    /** Zaszyfrowane logowanie x:<id> z kopii rekordów. */
+    fun sealedLogin(id: String): JsonObject? = data.records["x:$id"]?.takeIf { !it.del }?.v as? JsonObject
 }

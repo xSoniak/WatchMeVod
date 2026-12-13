@@ -325,6 +325,8 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                         Spacer(Modifier.width(12.dp))
                         Pill(tr("Sign in"), { if (!badAddress) cloud.login(address, user, pass) }, active = true)
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(tr("Signing in with the password also brings your website sign-ins from the computer (they stay encrypted)."), fontSize = 13.sp, color = Wmv.muted)
                 }
             }
         }

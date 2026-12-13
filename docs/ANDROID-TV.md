@@ -22,6 +22,14 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
+- **Własne strony** (dodane na komputerze kafelkiem „+”, przychodzą z serwera synchronizacji): otwierają się
+  we wbudowanej przeglądarce (`BrowserActivity`, systemowy WebView). Strzałki przesuwają kursor (przytrzymanie
+  przyspiesza), przy krawędzi ekranu strona się przewija, OK klika, Wstecz cofa (najpierw wychodzi z pełnego
+  ekranu), Kanał +/− przewija o ekran, Play/Pauza steruje filmem na stronie. Filmy z DRM (Widevine) dostają
+  zgodę na odtwarzanie. Logowania zostają w aplikacji. Telewizor zalogowany do serwera **hasłem** rozpakowuje
+  klucz logowań, trzyma go w Android Keystore i przy otwieraniu strony wgrywa jej logowanie z komputera
+  (`x:<id>`), jeśli strona nie jest jeszcze zalogowana. Przy połączeniu kodem klucza nie ma – logujesz się
+  na TV raz.
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
   „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www

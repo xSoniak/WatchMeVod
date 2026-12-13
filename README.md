@@ -52,8 +52,9 @@ and any browser through the sync server.
   colour are filled in, the logo is the site's own icon). It opens inside WatchMeVod like the services do,
   so you stay signed in, and with a sync server its sign-in travels to your other computers encrypted, just
   like the services' (https sites only). Right-click the tile or use Settings → Service accounts to edit
-  or remove it. On Android and in the browser version it appears among your platforms and opens in the
-  browser.
+  or remove it. On the Android TV it opens in a built-in browser driven by the remote (a pointer moved with
+  the arrows, OK clicks, Back goes back), and a TV signed in to the server with the password also gets the
+  sign-ins from the computer. On the phone and in the browser version it opens in the web browser.
 - **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away
