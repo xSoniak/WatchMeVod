@@ -123,6 +123,12 @@ adding a service is one entry in that file.
   to it; the others keep working). Prime Video, Polsat Box Go and CDA are not supported yet.
 - WatchMeVod does not bypass any protection and does not download films. It opens the official service
   websites, where you sign in with your own account.
+- FILMBOX+ and Cinobo have no search link, so "where to watch" copies the title to the clipboard and opens
+  the service's home page. Cinobo has no Android app.
+- Your own websites: on the phone and in the browser version they can be added only with a sync server
+  (they are stored there). The TV's built-in browser uses the system WebView: some services refuse
+  embedded browsers, and protected (Widevine) video depends on the TV itself. Sign-ins move between
+  devices only for https sites, and to the TV only when it is connected to the server with the password.
 
 ## Running from source
 

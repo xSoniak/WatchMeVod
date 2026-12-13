@@ -123,6 +123,13 @@ serwisu to jeden wpis w tym pliku.
   błąd przy nim, pozostałe działają dalej). Prime Video, Polsat Box Go i CDA jeszcze nie są obsługiwane.
 - WatchMeVod nie obchodzi zabezpieczeń ani nie pobiera filmów. Otwiera oficjalne strony serwisów,
   w których logujesz się własnym kontem.
+- FILMBOX+ i Cinobo nie mają linku wyszukiwania, więc „gdzie obejrzę” kopiuje tytuł do schowka i otwiera
+  stronę główną serwisu. Cinobo nie ma aplikacji na Androida.
+- Własne strony: na telefonie i w wersji w przeglądarce dodasz je tylko z serwerem synchronizacji (tam są
+  zapisane). Wbudowana przeglądarka na TV korzysta z systemowego WebView: część serwisów odrzuca
+  przeglądarki wbudowane w aplikacje, a odtwarzanie z zabezpieczeniem (Widevine) zależy od telewizora.
+  Logowania przechodzą między urządzeniami tylko dla stron https, a na TV tylko wtedy, gdy jest połączony
+  z serwerem hasłem.
 
 ## Uruchomienie ze źródeł
 

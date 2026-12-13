@@ -3,7 +3,8 @@
 WatchMeVod Sync to jedno miejsce na:
 - ustawienia (moje platformy, region, język, limit „Oglądaj dalej”, blokowanie reklam, adresy Jellyfin/Plex);
 - listę „Oglądaj dalej”;
-- zaszyfrowane logowania do serwisów.
+- własne strony (kafelek „+”, np. strona stacji TV) – wspólne dla wszystkich urządzeń;
+- zaszyfrowane logowania do serwisów i własnych stron.
 
 Korzystają z niego komputery, telefony i telewizory z WatchMeVod.
 
@@ -15,6 +16,7 @@ Pod adresem serwera (np. `http://192.168.1.20:47800`) działa też WatchMeVod w 
 - **Start:** „Oglądaj dalej” z Twojego konta (krzyżyk usuwa pozycję na wszystkich urządzeniach) i kafelki Twoich platform;
 - **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy” i szybkie wyszukiwanie bezpośrednio w serwisach;
 - **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami;
+- **Własne strony:** kafelek „+ Dodaj stronę” na Starcie i karta „Twoje strony” w Ustawieniach (dodawanie, zmiana, usuwanie); strona otwiera się w nowej karcie;
 - dotychczasowy panel: urządzenia, łączenie telewizora kodem, konto, konta domowników.
 
 Film otwiera się w nowej karcie na stronie serwisu i odtwarza go przeglądarka (z DRM serwisu). Serwer niczego nie przesyła ani nie nagrywa – przy DRM (Netflix, Max, Disney+…) nie jest to możliwe, a przekazywanie obrazu łamałoby regulaminy. Do każdego serwisu logujesz się w danej przeglądarce raz. Synchronizacja zalogowanych sesji, blokowanie reklam YouTube i dodatki Chrome są tylko w programie na PC. Plex i Jellyfin otwierają się pod adresem serwera ustawionym w programie na PC (w domu lokalny, przez domenę – publiczny).
