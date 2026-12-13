@@ -33,7 +33,10 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   Wyszukiwarka sprawdza też Twoją bibliotekę (przełącznik „Też na moim Plex / Jellyfin”): film, który masz
   na serwerze, dostaje przycisk „Twój serwer”, który otwiera dokładnie tę pozycję. Wystarczy raz zalogować
   się w kafelku serwera. Zapytanie idzie równolegle z JustWatch, więc wolny albo wyłączony serwer nie
-  opóźnia wyników z serwisów (na razie tylko na komputerze; Plex – z adresem własnego serwera).
+  opóźnia wyników z serwisów. Działa na komputerze, telefonie, TV i w panelu www: komputer przekazuje
+  logowanie do serwera pozostałym urządzeniom zaszyfrowane kluczem konta (opcja „synchronizuj
+  logowania”), dlatego telefon i TV muszą być zalogowane hasłem, a panel pyta o hasło raz na kartę
+  przeglądarki. Plex – z adresem własnego serwera.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
 - **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.

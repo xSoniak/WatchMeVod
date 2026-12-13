@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.core
 
+import app.watchmevod.core.data.LibItem
+import app.watchmevod.core.data.LibServer
+import app.watchmevod.core.data.LibError
+import app.watchmevod.core.data.MediaLibrary
+import app.watchmevod.core.data.LibraryMatch
 import android.app.Application
 import android.os.Build
 import android.provider.Settings
@@ -50,7 +55,22 @@ data class SearchState(
     val error: String? = null,
     val searched: Boolean = false,
     val onlyMine: Boolean = false,
+    /** Plex/Jellyfin: przełącznik „Też na moim Plex / Jellyfin”, widoczny, gdy jest serwer z logowaniem z komputera. */
+    val libraryAvailable: Boolean = false,
+    val withLibrary: Boolean = true,
+    val libraryLoading: Boolean = false,
+    val library: List<LibItem> = emptyList(),
+    val libraryErrors: List<LibError> = emptyList(),
 )
+
+/** Wyniki do pokazania: wynik JustWatch z pasującymi pozycjami z biblioteki + pozycje tylko z biblioteki. */
+data class SearchView(
+    val rows: List<Pair<Title, List<LibItem>>>,
+    val libOnly: List<LibItem>,
+    val hidden: Int,
+) {
+    val count get() = rows.size + libOnly.size
+}
 
 data class UiState(
     val screen: Screen = Screen.START,
@@ -84,6 +104,8 @@ data class CloudView(
     val urls: List<String>,
     val usingUrl: String?,
     val lastSync: Long,
+    /** Jest serwer Plex/Jellyfin z logowaniem z komputera (wyszukiwarka może sprawdzać bibliotekę). */
+    val library: Boolean = false,
 )
 
 data class LinkView(val code: String, val qrUrl: String, val expiresAt: Long)
@@ -121,6 +143,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Telewizor: wbudowana przeglądarka (id, nazwa, adres) → czy się otworzyła. null = przeglądarka systemowa. */
     var webOpener: ((id: String, name: String, url: String) -> Boolean)? = null
+    /** Pozycja z Plex/Jellyfin: (nazwa, adres, localStorage do wpisania) – przeglądarka w aplikacji. */
+    var libraryOpener: ((name: String, url: String, storage: Map<String, String>) -> Boolean)? = null
+    private val mediaLibrary = MediaLibrary(http)
+    private var libJob: Job? = null
+    private var libServers: List<LibServer> = emptyList()
     @Volatile private var foreground = false
     private val justWatch = JustWatch(http) { _state.value.services }
 
@@ -141,7 +168,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(services = baseServices) }
         if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(), cloud = cloudView(), services = allServices()) }
         else runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
-        viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s) } } }
+        viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s, search = it.search.copy(withLibrary = s.searchLibrary)) } } }
         refreshApps()
         viewModelScope.launch {
             syncNow(quiet = true)
@@ -287,7 +314,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val query = q.trim()
         if (query.isEmpty()) return
         searchJob?.cancel()
-        _state.update { it.copy(search = it.search.copy(query = query, loading = true, error = null, searched = true)) }
+        libJob?.cancel()
+        _state.update { it.copy(search = it.search.copy(query = query, loading = true, error = null, searched = true, library = emptyList(), libraryErrors = emptyList())) }
+        // Biblioteka równolegle z JustWatch – wyniki serwisów nie czekają na serwer domowy.
+        if (_state.value.search.withLibrary) searchLibrary(query)
         searchJob = viewModelScope.launch {
             val s = _state.value.settings
             try {
@@ -297,6 +327,55 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(search = it.search.copy(loading = false, results = emptyList(), error = e.message)) }
             }
         }
+    }
+
+    /** Równolegle z JustWatch: szuka tytułu w Plex / Jellyfin użytkownika (logowanie z komputera, odszyfrowane kluczem konta). */
+    private fun searchLibrary(query: String) {
+        libJob = viewModelScope.launch {
+            val servers = withContext(Dispatchers.IO) { cloud.libraryServers(vault.load()) }
+            libServers = servers
+            _state.update { it.copy(search = it.search.copy(libraryAvailable = servers.isNotEmpty() || cloud.hasLibrary())) }
+            if (servers.isEmpty()) return@launch
+            _state.update { it.copy(search = it.search.copy(libraryLoading = true)) }
+            val r = mediaLibrary.search(query, servers)
+            _state.update { it.copy(search = it.search.copy(libraryLoading = false, library = r.items, libraryErrors = r.errors)) }
+        }
+    }
+
+    fun setWithLibrary(on: Boolean) {
+        _state.update { it.copy(search = it.search.copy(withLibrary = on, library = emptyList(), libraryErrors = emptyList())) }
+        viewModelScope.launch { prefs.setSearchLibrary(on) }
+        val q = _state.value.search.query
+        if (on && _state.value.search.searched && q.isNotBlank()) { libJob?.cancel(); searchLibrary(q) }
+    }
+
+    fun searchView(s: UiState): SearchView {
+        val lib = s.search.library
+        val used = HashSet<LibItem>()
+        val all = s.search.results.map { t -> t to lib.filter { LibraryMatch.same(it, t) }.also(used::addAll) }
+        var rows = if (s.search.onlyMine) all.filter { it.second.isNotEmpty() || Offers.availableOnMine(it.first.providers, s.mine) } else all
+        rows = rows.filter { it.second.isNotEmpty() } + rows.filter { it.second.isEmpty() } // najpierw to, co masz na serwerze
+        return SearchView(rows, lib.filter { it !in used }, all.size - rows.size)
+    }
+
+    /** Dopisek do statusu wyszukiwania o bibliotece. */
+    fun libraryNote(s: UiState): String {
+        val parts = mutableListOf<String>()
+        if (s.search.library.isNotEmpty()) parts += tr("on your server: {n}", "n" to s.search.library.size)
+        for (e in s.search.libraryErrors) {
+            val name = s.services.firstOrNull { it.id == e.serviceId }?.name ?: e.serviceId
+            parts += if (e.error == "signed_out") tr("{name}: sign in on the computer to search your library", "name" to name)
+            else tr("{name}: server not responding", "name" to name)
+        }
+        return parts.joinToString("") { " · $it" }
+    }
+
+    fun openLibrary(item: LibItem) {
+        val auth = libServers.firstOrNull { it.id == item.serviceId }?.auth
+        val name = _state.value.services.firstOrNull { it.id == item.serviceId }?.name ?: item.serviceId
+        val storage = auth?.let { LibraryMatch.storage(item, it) }.orEmpty()
+        val ok = libraryOpener?.invoke(name, item.url, storage) ?: apps.openWeb(item.url)
+        if (!ok) toast(tr("{name}: no web browser on {where} to open the website.", "name" to name, "where" to apps.deviceName))
     }
 
     /** Tekst udostępniony z innej aplikacji (telefon): wyszukiwarka z wyłuskanym tytułem. */
@@ -477,7 +556,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun cloudView(): CloudView? {
         val d = cloud.data
         if (!d.loggedIn) return null
-        return CloudView(d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync)
+        return CloudView(d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync, cloud.hasLibrary())
     }
 
     private val kind: String get() = if (apps.isTv) "tv" else "phone"
@@ -520,7 +599,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(syncBusy = true, cloudMessage = tr("Connecting to the server…")) }
             try {
                 cloud.login(address, username, password, deviceName(), kind)
-                if (apps.isTv) storeWebKey(password)
+                storeWebKey(password) // TV: logowania stron; TV i telefon: biblioteka Plex/Jellyfin
                 afterLogin()
             } catch (e: CloudException) {
                 _state.update { it.copy(syncBusy = false, cloudMessage = e.text) }

@@ -56,7 +56,10 @@ import androidx.tv.material3.Icon
 import androidx.tv.material3.Surface
 import androidx.tv.material3.Text
 import app.watchmevod.core.Screen
+import app.watchmevod.core.SearchView
 import app.watchmevod.core.UiState
+import app.watchmevod.core.data.LibItem
+import androidx.compose.foundation.lazy.items
 import app.watchmevod.core.data.JustWatch
 import app.watchmevod.core.data.Kind
 import app.watchmevod.core.data.Provider
@@ -66,13 +69,17 @@ import coil3.compose.AsyncImage
 @Composable
 fun SearchScreen(
     state: UiState,
-    results: List<Title>,
+    view: SearchView,
+    libraryNote: String,
     onQuery: (String) -> Unit,
     onSearch: (String) -> Unit,
     onOnlyMine: (Boolean) -> Unit,
+    onWithLibrary: (Boolean) -> Unit,
     onOpen: (Title, Provider) -> Unit,
+    onOpenLib: (LibItem) -> Unit,
     onNav: (Screen) -> Unit,
 ) {
+    val results = view.rows
     val s = state.search
     val field = remember { FocusRequester() }
     val firstChip = remember { FocusRequester() }
@@ -141,19 +148,25 @@ fun SearchScreen(
                         if (s.onlyMine) "✓  " + tr("Only my platforms") else tr("Only my platforms"),
                         { onOnlyMine(!s.onlyMine) }, active = s.onlyMine,
                     )
+                    if (s.libraryAvailable || state.cloud?.library == true) {
+                        Spacer(Modifier.width(12.dp))
+                        val label = tr("Also on my Plex / Jellyfin")
+                        Pill(if (s.withLibrary) "✓  $label" else label, { onWithLibrary(!s.withLibrary) }, active = s.withLibrary)
+                    }
                     Spacer(Modifier.width(18.dp))
                     val status = when {
                         s.loading -> tr("Searching for “{q}”…", "q" to s.query)
-                        s.error != null -> s.error.orEmpty()
-                        s.searched -> "“${s.query}”: " + trn(results.size, "{n} result", "{n} results") +
-                            (s.results.size - results.size).let { if (it > 0) tr(" (hidden: {n} – not in a subscription on your platforms)", "n" to it) else "" }
+                        s.error != null -> s.error.orEmpty() + libraryNote
+                        s.searched -> "“${s.query}”: " + trn(view.count, "{n} result", "{n} results") +
+                            view.hidden.let { if (it > 0) tr(" (hidden: {n} – not in a subscription on your platforms)", "n" to it) else "" } + libraryNote
                         else -> ""
                     }
                     Text(status, fontSize = 15.sp, color = Wmv.muted)
                 }
             }
         }
-        itemsIndexed(results, key = { _, t -> t.id }) { i, t -> ResultCard(t, state, onOpen, if (i == 0) firstChip else null) }
+        items(view.libOnly, key = { "lib:" + it.serviceId + it.key }) { LibCard(it, state, onOpenLib) }
+        itemsIndexed(results, key = { _, r -> r.first.id }) { i, (t, lib) -> ResultCard(t, lib, state, onOpen, onOpenLib, if (i == 0 && view.libOnly.isEmpty()) firstChip else null) }
         if (s.searched && results.isNotEmpty()) item {
             Text(tr("Movie and availability data: JustWatch. WatchMeVod is not affiliated with JustWatch or with the VOD services."),
                 fontSize = 13.sp, color = Wmv.muted)
@@ -161,14 +174,14 @@ fun SearchScreen(
     }
     LaunchedEffect(Unit) { if (!s.searched) runCatching { field.requestFocus() } }
     // Po wyszukaniu pilot od razu trafia w pierwszą ofertę, a nie zostaje w polu tekstowym.
-    LaunchedEffect(s.loading, results.firstOrNull()?.id) {
-        if (!s.loading && results.isNotEmpty()) runCatching { firstChip.requestFocus() }
+    LaunchedEffect(s.loading, results.firstOrNull()?.first?.id) {
+        if (!s.loading && results.isNotEmpty() && view.libOnly.isEmpty()) runCatching { firstChip.requestFocus() }
     }
 }
 
 
 @Composable
-private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Unit, firstChip: FocusRequester?) {
+private fun ResultCard(t: Title, lib: List<LibItem>, state: UiState, onOpen: (Title, Provider) -> Unit, onOpenLib: (LibItem) -> Unit, firstChip: FocusRequester?) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -191,7 +204,8 @@ private fun ResultCard(t: Title, state: UiState, onOpen: (Title, Provider) -> Un
             Text(meta, fontSize = 13.sp, color = Wmv.muted)
             Spacer(Modifier.height(8.dp))
             val groups = Kind.entries.filter { t.providers[it].orEmpty().isNotEmpty() }
-            if (groups.isEmpty()) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
+            if (lib.isNotEmpty()) LibRow(lib, state, onOpenLib)
+            if (groups.isEmpty() && lib.isEmpty()) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
             for (k in groups) {
                 Row(Modifier.padding(vertical = 3.dp)) {
                     // Napisy w stałej kolumnie, pastylki zawijają się tylko po prawej.
@@ -248,6 +262,54 @@ private fun ProviderChip(p: Provider, state: UiState, modifier: Modifier = Modif
                 Spacer(Modifier.width(6.dp))
                 Text(tr("· no app"), fontSize = 11.sp, color = Wmv.text.copy(alpha = .6f))
             }
+        }
+    }
+}
+
+/** Plex/Jellyfin: „Twój serwer” – pastylka otwiera pozycję we wbudowanej przeglądarce, zalogowaną. */
+@Composable
+private fun LibRow(lib: List<LibItem>, state: UiState, onOpenLib: (LibItem) -> Unit) {
+    Row(Modifier.padding(vertical = 3.dp)) {
+        Text(tr("Your server"), Modifier.width(120.dp).padding(top = 8.dp), fontSize = 13.sp, color = Wmv.text, fontWeight = FontWeight.Bold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (x in lib) {
+                val service = state.services.firstOrNull { it.id == x.serviceId }
+                val brand = service?.let { Color(it.argb) } ?: Wmv.violet
+                Surface(
+                    onClick = { onOpenLib(x) },
+                    shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = brand, contentColor = Color.White, focusedContainerColor = brand, focusedContentColor = Color.White),
+                    border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White))),
+                    scale = ClickableSurfaceDefaults.scale(focusedScale = 1.08f),
+                ) {
+                    Row(Modifier.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val logo = state.logos[x.serviceId] ?: service?.logoUrl
+                        if (logo != null) AsyncImage(logo, null, Modifier.size(24.dp)) else Spacer(Modifier.size(24.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(service?.name ?: x.serviceId, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibCard(x: LibItem, state: UiState, onOpenLib: (LibItem) -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(Wmv.navy2.copy(alpha = .7f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
+    ) {
+        if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
+        else Spacer(Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(x.title + (x.year?.let { " ($it)" } ?: ""), fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
+            Text(if (x.isShow) tr("Series") else tr("Movie"), fontSize = 13.sp, color = Wmv.muted)
+            Spacer(Modifier.height(8.dp))
+            LibRow(listOf(x), state, onOpenLib)
         }
     }
 }

@@ -28,6 +28,7 @@ const STATIC = {
   '/watch.js': ['watch.js', 'text/javascript; charset=utf-8'],
   '/i18n.js': ['i18n.js', 'text/javascript; charset=utf-8'],
   '/pl.js': ['pl.js', 'text/javascript; charset=utf-8'],
+  '/wmv-crypto.js': ['wmv-crypto.js', 'text/javascript; charset=utf-8'],
 };
 
 class HttpError extends Error {
@@ -344,7 +345,9 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'no-referrer',
       'x-frame-options': 'DENY',
-      'content-security-policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+      // connect-src/img-src http(s): wyszukiwarka pyta Plex/Jellyfin użytkownika prosto z przeglądarki (adres z jego
+      // ustawień, często http w sieci domowej). Skrypty dalej tylko z tego serwera.
+      'content-security-policy': "default-src 'self'; img-src 'self' http: https: data:; style-src 'self'; script-src 'self'; connect-src 'self' http: https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
     });
     res.end(buf);
   }

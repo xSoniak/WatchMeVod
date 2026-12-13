@@ -56,11 +56,16 @@ class BrowserActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_URL = "url"
         private const val EXTRA_NAME = "name"
+        private const val EXTRA_STORAGE = "storage"
 
-        /** false, gdy system nie ma komponentu WebView. */
-        fun open(context: Context, name: String, url: String): Boolean {
+        /**
+         * false, gdy system nie ma komponentu WebView. [storage] – localStorage do wpisania w originie strony
+         * przed jej otwarciem (logowanie do Plex/Jellyfin z komputera).
+         */
+        fun open(context: Context, name: String, url: String, storage: Map<String, String> = emptyMap()): Boolean {
             if (!hasWebView(context)) return false
             val i = Intent(context, BrowserActivity::class.java).putExtra(EXTRA_URL, url).putExtra(EXTRA_NAME, name)
+                .putExtra(EXTRA_STORAGE, org.json.JSONObject(storage).toString())
             if (context !is Activity) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(i)
             return true
@@ -169,7 +174,19 @@ class BrowserActivity : ComponentActivity() {
                 }
             }
         })
-        if (savedInstanceState != null) web.restoreState(savedInstanceState) else web.loadUrl(url)
+        val storage = runCatching {
+            val o = org.json.JSONObject(intent.getStringExtra(EXTRA_STORAGE) ?: "{}")
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }.getOrDefault(emptyMap())
+        when {
+            savedInstanceState != null -> web.restoreState(savedInstanceState)
+            storage.isEmpty() -> web.loadUrl(url)
+            else -> {
+                // Pusta strona w originie serwera wpisuje logowanie i przechodzi do pozycji.
+                val u = java.net.URI(url)
+                web.loadDataWithBaseURL("${u.scheme}://${u.rawAuthority}/", app.watchmevod.core.data.LibraryMatch.bootstrapHtml(url, storage), "text/html", "utf-8", null)
+            }
+        }
         web.requestFocus()
     }
 

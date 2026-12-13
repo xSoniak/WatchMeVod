@@ -35,6 +35,7 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) lan.checkOnStart()
         val ctx = applicationContext // ViewModel żyje dłużej niż Activity – bez odwołania do niej
         app.webOpener = { _, name, url -> BrowserActivity.open(ctx, name, url) }
+        app.libraryOpener = { name, url, storage -> BrowserActivity.open(ctx, name, url, storage) }
         setContent {
             WmvTheme {
                 val state by app.state.collectAsStateWithLifecycle()
@@ -50,11 +51,14 @@ class MainActivity : ComponentActivity() {
                         )
                         Screen.SEARCH -> SearchScreen(
                             state,
-                            results = app.visibleResults(state),
+                            view = app.searchView(state),
+                            libraryNote = app.libraryNote(state),
                             onQuery = app::setQuery,
                             onSearch = app::search,
                             onOnlyMine = app::setOnlyMine,
+                            onWithLibrary = app::setWithLibrary,
                             onOpen = app::openProvider,
+                            onOpenLib = app::openLibrary,
                             onNav = app::show,
                         )
                         Screen.SETTINGS -> SettingsScreen(

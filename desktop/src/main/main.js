@@ -484,6 +484,7 @@ app.whenReady().then(async () => {
       return list.filter((x) => x && x.serverBase).map((x) => ({ id: x.id, name: x.name, base: x.serverBase }));
     },
     readStorage: storageReader(),
+    synced: (id) => cloud?.libraryLogin(id) || null,
   });
   cont = new ContinueStore({ dir: app.getPath('userData') });
   covers = new Covers({ dir: path.join(app.getPath('userData'), 'covers') });
@@ -508,6 +509,7 @@ app.whenReady().then(async () => {
     deviceName: `WatchMeVod – ${os.hostname()}`.slice(0, 60),
     secrets: cloudSecrets(path.join(app.getPath('userData'), 'cloud-secret.json')),
     cookies: serviceCookies(),
+    libraryAuth: () => library.knownAuth(),
     onStatus: (st) => send('cloud', st),
   });
   let sitesKey = JSON.stringify(settings.get().customSites || []);

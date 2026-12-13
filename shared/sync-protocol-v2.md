@@ -115,6 +115,7 @@ Zasady:
 | `i:<serviceId>` | wynik importu z konta: `{ at, items: [ { key, serviceId, url, title, subtitle, image, position, duration, progress, updatedAt } ] }` | PC |
 | `h:<key>` | czas ukrycia pozycji („Usuń z listy”) | wszyscy |
 | `x:<serviceId>` | zaszyfrowane logowanie do serwisu (także własnej strony `site-…`, tylko ciasteczka https), patrz niżej | PC |
+| `x:lib:<jellyfin\|plex>` | zaszyfrowane logowanie do własnego serwera do wyszukiwania w bibliotece: JSON `{ kind: "jellyfin", token, userId, serverId }` albo `{ kind: "plex", token, machine }`, AAD = `x:lib:<id>`. Wysyła tylko komputer, który jest zalogowany w kafelku serwera, i tylko gdy synchronizacja logowań jest włączona | PC |
 
 Lista „Oglądaj dalej” powstaje na każdym urządzeniu tym samym algorytmem (`desktop/src/main/continue.js` → `list`):
 - źródła z `c:` i z włączonych `i:`;
@@ -155,7 +156,8 @@ PUT /v2/keyring { keyring, replace? }   (409 keyring_exists, gdy już jest, a re
 - Rekord `x:<serviceId>` ma postać `{ v: 1, iv, ct, at }`, gdzie `ct` = AES-256-GCM(klucz danych, JSON listy ciasteczek, AAD = `x:<serviceId>`).
 
 Zachowanie urządzeń:
-- Klucz rozpakowuje tylko urządzenie zalogowane hasłem: komputer i telewizor (od 26.14.0, trzyma go w Android Keystore). Telewizor używa go tylko do odczytu logowań własnych stron (`x:site-…`), które otwiera we wbudowanej przeglądarce; sam nic do `x:` nie zapisuje. Telewizor połączony kodem klucza nie zna.
+- Klucz rozpakowuje tylko urządzenie zalogowane hasłem: komputer, telewizor (od 26.14.0) i telefon (od 26.17.0) – trzymają go w Android Keystore – oraz panel www (od 26.17.0, w `sessionStorage` karty, po jednorazowym wpisaniu hasła). Telewizor czyta logowania własnych stron (`x:site-…`), a telefon, TV i panel także `x:lib:<id>` do wyszukiwania w bibliotece; same nic do `x:` nie zapisują. Urządzenie połączone kodem klucza nie zna.
+- Panel liczy PBKDF2 i AES-GCM przez `crypto.subtle`, a na zwykłym http (gdzie `crypto.subtle` nie istnieje) – własną implementacją w `server/web/wmv-crypto.js`, zgodną bajt w bajt (testy w `server/test/crypto.test.js`).
 - Przy zmianie hasła klient przepakowuje klucz i wysyła go w `POST /v2/password`. Bez tego, a także po resecie hasła przez administratora, serwer usuwa klucz i rekordy `x:`.
 - Komputer wgrywa logowanie z `x:` tylko do serwisu, w którym **nie jest** zalogowany, więc nigdy nie nadpisuje działającej sesji.
 

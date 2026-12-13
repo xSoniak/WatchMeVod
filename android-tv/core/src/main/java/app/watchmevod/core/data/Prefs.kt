@@ -25,6 +25,8 @@ data class TvSettings(
     val sync: SyncLink?,
     /** „Oglądaj dalej”: najwyżej tyle pozycji z jednego serwisu (1–5), wspólne z komputerem. */
     val continuePerService: Int = 3,
+    /** Wyszukiwarka sprawdza też Plex/Jellyfin (tylko to urządzenie). */
+    val searchLibrary: Boolean = true,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -40,6 +42,11 @@ class Prefs(private val context: Context) {
         val token = stringPreferencesKey("syncToken")
         val pcName = stringPreferencesKey("syncPcName")
         val perService = intPreferencesKey("continuePerService")
+        val searchLibrary = androidx.datastore.preferences.core.booleanPreferencesKey("searchLibrary")
+    }
+
+    suspend fun setSearchLibrary(on: Boolean) {
+        context.store.edit { it[K.searchLibrary] = on }
     }
 
     val flow: Flow<TvSettings> = context.store.data.map(::read)
@@ -56,6 +63,7 @@ class Prefs(private val context: Context) {
             updatedAt = p[K.updatedAt] ?: 0L,
             sync = if (token != null && host != null) SyncLink(host, p[K.port] ?: 47800, token, p[K.pcName].orEmpty()) else null,
             continuePerService = (p[K.perService] ?: 3).coerceIn(1, 5),
+            searchLibrary = p[K.searchLibrary] ?: true,
         )
     }
 

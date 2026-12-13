@@ -99,6 +99,10 @@ a.svc:hover { border-color: var(--accent); }
 .result .overview { margin: 0 0 8px; color: #cfd6e6; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
 .chips .label { color: var(--muted); font-size: 12px; width: 100%; }
+.chips.lib .label { color: var(--text); font-weight: 600; }
+.chip.lib { background: var(--c, #7B5BD6); color: #fff; font-weight: 600; }
+.result.lib-only { border-color: rgba(123, 91, 214, 0.55); }
+#lib-note button { margin-left: 8px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border-radius: 999px; background: var(--navy-3); color: var(--text); text-decoration: none; font-size: 13px; border: 1px solid transparent; }
 .chip img { width: 22px; height: 22px; border-radius: 6px; }
 a.chip:hover { border-color: var(--accent); }

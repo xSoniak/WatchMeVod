@@ -101,3 +101,19 @@ test('Plex: token konta, hubs/search, link do szczegółów; wyłączony serwer 
   assert.deepEqual(r.errors, [{ serviceId: 'jellyfin', error: 'unreachable' }]);
   assert.deepEqual(r.sources, ['plex', 'jellyfin']);
 });
+
+test('logowanie z innego komputera, gdy tu nikt się nie zalogował; knownAuth odsyła tylko własne', async () => {
+  const { fetchImpl } = jellyfin({ token: 'z-serwera' });
+  let local = null;
+  const lib = new Library({
+    servers: async () => [{ id: 'jellyfin', base: 'http://192.168.1.10:8096' }],
+    readStorage: async () => local,
+    synced: (id) => (id === 'jellyfin' ? { kind: 'jellyfin', token: 'z-serwera', userId: 'u1', serverId: 'srv' } : null),
+    fetchImpl,
+  });
+  assert.equal((await lib.search('incepcja')).items.length, 2);
+  assert.deepEqual(await lib.knownAuth(), {}, 'nie odsyłamy cudzego logowania');
+  local = creds('z-serwera');
+  lib.checked.clear();
+  assert.deepEqual(await lib.knownAuth(), { jellyfin: { kind: 'jellyfin', token: 'z-serwera', userId: 'u1', serverId: 'srv' } });
+});

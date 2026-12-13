@@ -45,5 +45,10 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!-- Pozycja z Plex/Jellyfin: aplikacja webowa serwera, zalogowana logowaniem z komputera. -->
+        <activity
+            android:name=".WebActivity"
+            android:exported="false"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
     </application>
 </manifest>

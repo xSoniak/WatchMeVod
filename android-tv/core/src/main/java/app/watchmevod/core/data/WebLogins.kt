@@ -99,6 +99,15 @@ object WebCrypto {
             .filter { it.name.isNotEmpty() && it.host.isNotEmpty() && !it.host.contains('/') }
     }.getOrNull()
 
+    /** Logowanie do Plex/Jellyfin z rekordu x:lib:<id> (desktop/src/main/library.js knownAuth). */
+    fun libraryLogin(dek: ByteArray, id: String, sealed: JsonObject): LibAuth? = runCatching {
+        if ((sealed["v"] as? JsonPrimitive)?.intOrNull != 1) return null
+        val o = json.parseToJsonElement(open(dek, sealed.str("iv")!!, sealed.str("ct")!!, "x:lib:$id").decodeToString()) as JsonObject
+        val kind = o.str("kind")?.takeIf { it == id } ?: return null
+        val token = o.str("token")?.takeIf { it.isNotEmpty() } ?: return null
+        LibAuth(kind, token, o.str("userId"), o.str("serverId"), o.str("machine"))
+    }.getOrNull()
+
     /**
      * Czy w przeglądarce jest już to logowanie: ma większość ciasteczek httpOnly z zapisu (jak desktop: has()).
      * [present] = nazwy ciasteczek widoczne pod adresem domeny.

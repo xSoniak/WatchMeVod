@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/style.css">
   <script src="/pl.js" defer></script>
   <script src="/i18n.js" defer></script>
+  <script src="/wmv-crypto.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/watch.js" defer></script>
 </head>
@@ -77,9 +78,11 @@
         <form id="f-search" class="row wrap">
           <input name="q" type="search" placeholder="Movie or show title" autocomplete="off" maxlength="100" required>
           <label class="check"><input type="checkbox" name="mine" id="only-mine"> <span data-t>only my platforms</span></label>
+          <label class="check" id="lib-check" hidden><input type="checkbox" id="with-lib"> <span data-t>also on my Plex / Jellyfin</span></label>
           <button class="primary" data-t>Search</button>
         </form>
         <p class="err" role="alert"></p>
+        <p id="lib-note" class="muted small" hidden></p>
         <div id="direct" class="direct" hidden></div>
         <div id="results" class="results"></div>
         <p class="muted small" data-t>Availability data: JustWatch.</p>
@@ -153,7 +156,6 @@
           <label><span data-t>Current password</span> <input name="old" type="password" autocomplete="current-password" required></label>
           <label><span data-t>New password (min. 8 characters)</span> <input name="new" type="password" autocomplete="new-password" required minlength="8"></label>
           <label><span data-t>Repeat new password</span> <input name="new2" type="password" autocomplete="new-password" required minlength="8"></label>
-          <p id="pass-warn" class="muted" hidden data-t>This page is not open over HTTPS, so the browser can’t re-wrap the sign-in key. After changing the password, the saved service sign-ins will have to be sent from the computer again.</p>
           <button class="primary" data-t>Change password</button>
           <p class="err" role="alert"></p>
         </form>

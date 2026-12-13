@@ -550,4 +550,20 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
 
     /** Zaszyfrowane logowanie x:<id> z kopii rekordów. */
     fun sealedLogin(id: String): JsonObject? = data.records["x:$id"]?.takeIf { !it.del }?.v as? JsonObject
+
+    /** Serwery Plex/Jellyfin z adresem (s:serviceUrl:<id>) i logowaniem z komputera (x:lib:<id>, klucz [dek]). */
+    fun libraryServers(dek: ByteArray?): List<LibServer> {
+        if (!data.loggedIn || dek == null) return emptyList()
+        return listOf("jellyfin", "plex").mapNotNull { id ->
+            val bases = LibraryMatch.bases(data.records["s:serviceUrl:$id"]?.takeIf { !it.del }?.v).takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val sealed = sealedLogin("lib:$id") ?: return@mapNotNull null
+            val auth = WebCrypto.libraryLogin(dek, id, sealed) ?: return@mapNotNull null
+            LibServer(id, bases, auth)
+        }
+    }
+
+    /** Czy jest co najmniej jeden serwer z adresem i zapisanym logowaniem (bez odszyfrowania). */
+    fun hasLibrary(): Boolean = data.loggedIn && listOf("jellyfin", "plex").any { id ->
+        data.records["s:serviceUrl:$id"]?.let { !it.del } == true && sealedLogin("lib:$id") != null
+    }
 }

@@ -41,7 +41,7 @@ function fakeCookies(initial = {}) {
   };
 }
 
-function pc(t, name, cookies) {
+function pc(t, name, cookies, libraryAuth = null) {
   const dir = tmp();
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const settings = new Settings(dir);
@@ -54,6 +54,7 @@ function pc(t, name, cookies) {
     serviceIds: IDS,
     deviceName: name,
     cookies,
+    libraryAuth,
     secrets: { load: () => secret, save: (s) => (secret = s) },
   });
   t.after(() => cloud.stop());
@@ -149,4 +150,25 @@ test('dwa komputery przez serwer: ustawienia, Oglądaj dalej, logowania', async 
   assert.equal(B.cloud.status().loggedIn, false);
   assert.equal(B.cloud.status().error, 'unauthorized');
   assert.equal(B.settings.get().region, 'DE');
+});
+
+test('logowanie do Jellyfin idzie zaszyfrowane jako x:lib:jellyfin i drugi komputer może go użyć', async (t) => {
+  const srv = await server(t);
+  let auth = { jellyfin: { kind: 'jellyfin', token: 'jf-token-secret', userId: 'u1', serverId: 's1' } };
+  const A = pc(t, 'A', fakeCookies(), async () => auth);
+  const B = pc(t, 'B', fakeCookies());
+  const st = await A.cloud.login(srv.url, 'ola', 'tajnehaslo1');
+  await B.cloud.login(srv.url, 'ola', 'tajnehaslo1');
+  const rec = srv.db.records(st.user.id).records['x:lib:jellyfin'];
+  assert.ok(rec && !rec.del);
+  assert.equal(JSON.stringify(rec).includes('jf-token-secret'), false, 'serwer nie widzi tokenu');
+  assert.deepEqual(B.cloud.libraryLogin('jellyfin'), auth.jellyfin);
+  assert.equal(B.cloud.libraryLogin('plex'), null);
+  const seq = srv.db.records(st.user.id).seq;
+  await A.cloud.syncNow();
+  assert.equal(srv.db.records(st.user.id).seq, seq, 'bez zmian – bez wysyłki');
+  auth = { jellyfin: { ...auth.jellyfin, token: 'nowy' } };
+  await A.cloud.syncNow();
+  await B.cloud.syncNow();
+  assert.equal(B.cloud.libraryLogin('jellyfin').token, 'nowy');
 });

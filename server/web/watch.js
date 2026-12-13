@@ -14,8 +14,9 @@ Object.assign(ERRORS, {
   too_many_requests: 'Too many searches at once – try again in a minute.',
 });
 
-const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '' };
+const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0 };
 const ONLY_MINE = 'wmv.onlyMine';
+const WITH_LIB = 'wmv.withLibrary';
 
 function watchReset() {
   Object.assign(W, { recs: {}, cursor: 0, offset: 0, loaded: false, results: null, query: '' });
@@ -450,19 +451,206 @@ function renderDirect(p) {
   }
 }
 
+// --- biblioteka Plex/Jellyfin: logowanie z komputera (x:lib:<id>, odszyfrowane w przeglądarce kluczem konta),
+// zapytania z przeglądarki prosto do serwera multimediów (oba pozwalają na to przez CORS) ---
+const LIB_IDS = ['jellyfin', 'plex'];
+
+function normTitle(s) {
+  return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/^(the|a|an) /, '')
+    .trim();
+}
+
+function sameTitle(lib, item) {
+  const n = normTitle(lib.title);
+  if (!n || (n !== normTitle(item.title) && n !== normTitle(item.originalTitle) && normTitle(lib.originalTitle) !== normTitle(item.originalTitle || item.title))) return false;
+  if (lib.type && item.type && lib.type !== item.type) return false;
+  const a = Number(lib.year);
+  const b = Number(item.year);
+  return !a || !b || Math.abs(a - b) <= 1;
+}
+
+// Serwery z adresem i zapisanym logowaniem; adresy w kolejności: w domu najpierw, gdy panel jest w domu.
+function libServers() {
+  return LIB_IDS.map((id) => {
+    const v = val('s:serviceUrl:' + id);
+    const o = typeof v === 'string' ? { local: v } : v || {};
+    const local = normalizeServerUrl(o.local);
+    const remote = normalizeServerUrl(o.remote);
+    let bases = (LOCAL_HOST.test(location.hostname) ? [local, remote] : [remote, local]).filter(Boolean);
+    if (location.protocol === 'https:') bases = bases.filter((b) => b.startsWith('https:')); // http zablokowałaby przeglądarka
+    return { id, bases, rec: val('x:lib:' + id) };
+  }).filter((s) => s.bases.length && s.rec);
+}
+
+const libraryOn = () => libServers().length > 0 && localStorage.getItem(WITH_LIB) !== '0';
+
+async function libFetch(url, headers) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 3000);
+  try {
+    const r = await fetch(url, { headers, signal: ctl.signal, referrerPolicy: 'no-referrer' });
+    if (r.status === 401 || r.status === 403) throw Object.assign(new Error('signed_out'), { code: 'signed_out' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function libSearchOne(s, a, q) {
+  let last = new Error('unreachable');
+  for (const base of s.bases) {
+    try {
+      if (s.id === 'jellyfin') {
+        const headers = { accept: 'application/json', authorization: `MediaBrowser Client="WatchMeVod", Device="WatchMeVod web", DeviceId="watchmevod-web", Version="1", Token="${a.token}"` };
+        const params = new URLSearchParams({ searchTerm: q, IncludeItemTypes: 'Movie,Series', Recursive: 'true', Limit: '8', Fields: 'ProductionYear,OriginalTitle', EnableTotalRecordCount: 'false', userId: a.userId || '' });
+        const d = await libFetch(`${base}/Items?${params}`, headers);
+        return (d.Items || []).slice(0, 8).map((x) => ({
+          serviceId: 'jellyfin', key: x.Id, title: x.Name, originalTitle: x.OriginalTitle || null,
+          year: x.ProductionYear ? String(x.ProductionYear) : null, type: x.Type === 'Series' ? 'tv' : 'movie',
+          url: `${base}/web/#/details?id=${encodeURIComponent(x.Id)}${a.serverId ? `&serverId=${encodeURIComponent(a.serverId)}` : ''}`,
+          poster: x.ImageTags?.Primary ? `${base}/Items/${encodeURIComponent(x.Id)}/Images/Primary?fillHeight=300&quality=80` : null,
+        }));
+      }
+      // Plex: token w adresie (bez nagłówka – bez zapytania wstępnego CORS)
+      const tok = encodeURIComponent(a.token);
+      const d = await libFetch(`${base}/hubs/search?${new URLSearchParams({ query: q, limit: '8', includeCollections: '0' })}&X-Plex-Token=${tok}`, { accept: 'application/json' });
+      return (d.MediaContainer?.Hub || [])
+        .filter((h) => h.type === 'movie' || h.type === 'show').flatMap((h) => h.Metadata || [])
+        .filter((x) => x.type === 'movie' || x.type === 'show').slice(0, 8)
+        .map((x) => ({
+          serviceId: 'plex', key: x.ratingKey, title: x.title, originalTitle: x.originalTitle || null,
+          year: x.year ? String(x.year) : null, type: x.type === 'show' ? 'tv' : 'movie',
+          url: `${base}/web/index.html#!/server/${encodeURIComponent(a.machine || '')}/details?key=${encodeURIComponent(`/library/metadata/${x.ratingKey}`)}`,
+          poster: x.thumb ? `${base}/photo/:/transcode?width=200&height=300&minSize=1&upscale=1&url=${encodeURIComponent(x.thumb)}&X-Plex-Token=${tok}` : null,
+        }));
+    } catch (e) {
+      if (e.code === 'signed_out') throw e;
+      last = e; // w domu nie odpowiada – następny adres
+    }
+  }
+  throw last;
+}
+
+/** { items, errors: [{ serviceId, error: 'signed_out'|'unreachable'|'locked' }] } */
+async function libSearch(q) {
+  const dek = dataKey();
+  const out = { items: [], errors: [] };
+  await Promise.all(libServers().map(async (s) => {
+    if (!dek) return out.errors.push({ serviceId: s.id, error: 'locked' });
+    const a = await WmvCrypto.openRecord(dek, 'x:lib:' + s.id, s.rec);
+    if (!a || a.kind !== s.id || !a.token) return out.errors.push({ serviceId: s.id, error: 'locked' });
+    try {
+      out.items.push(...await libSearchOne(s, a, q));
+    } catch (e) {
+      out.errors.push({ serviceId: s.id, error: e.code === 'signed_out' ? 'signed_out' : 'unreachable' });
+    }
+  }));
+  return out;
+}
+
+async function runLibSearch() {
+  const seq = ++W.libSeq;
+  W.lib = null;
+  if (!W.query || !libraryOn()) return renderResults();
+  const lib = await libSearch(W.query);
+  if (seq !== W.libSeq) return;
+  W.lib = lib;
+  renderResults();
+}
+
+function renderLibNote() {
+  const box = $('#lib-note');
+  box.textContent = '';
+  $('#lib-check').hidden = !libServers().length;
+  $('#with-lib').checked = libraryOn();
+  const errs = W.lib?.errors || [];
+  box.hidden = !errs.length && !W.lib?.items.length;
+  if (box.hidden) return;
+  const parts = [];
+  if (W.lib.items.length) parts.push(t('On your server: {n}', { n: W.lib.items.length }));
+  for (const e of errs.filter((x) => x.error !== 'locked')) {
+    const name = services[e.serviceId]?.name || e.serviceId;
+    parts.push(e.error === 'signed_out' ? t('{name}: sign in on the computer to search your library', { name }) : t('{name}: server not responding', { name }));
+  }
+  box.append(parts.join(' · '));
+  if (errs.some((x) => x.error === 'locked')) {
+    box.append(document.createTextNode(parts.length ? ' · ' : ''), t('Enter your account password once in this tab to search your Plex / Jellyfin.'));
+    const b = el('button', 'ghost', t('Enter password'));
+    b.type = 'button';
+    b.onclick = async () => {
+      const pw = await ask(t('Your WatchMeVod account password (it stays in this browser tab):'), { input: true, ok: t('Unlock') });
+      if (!pw) return;
+      if (await keepKey(pw)) runLibSearch();
+      else toast(t('Wrong account name or password.'));
+    };
+    box.append(b);
+  }
+}
+
+function libChips(list, title) {
+  const row = el('div', 'chips lib');
+  row.append(el('span', 'label', t('Your server')));
+  for (const x of list) {
+    const svc = services[x.serviceId];
+    const a = extLink(el('a', 'chip lib'), x.url);
+    if (svc?.color) a.style.setProperty('--c', svc.color);
+    a.title = t('Open “{title}” in {name}', { title, name: svc?.name || x.serviceId });
+    if (svc) a.append(logoEl(svc, 'logo xs'));
+    a.append(el('span', null, svc?.name || x.serviceId));
+    row.append(a);
+  }
+  return row;
+}
+
+function posterBox(url) {
+  const poster = el('div', 'poster');
+  if (/^https?:\/\//.test(url || '')) {
+    const img = el('img');
+    img.src = url;
+    img.alt = '';
+    img.loading = 'lazy';
+    img.referrerPolicy = 'no-referrer';
+    poster.append(img);
+  }
+  return poster;
+}
+
 function renderResults() {
   const p = prefs();
   renderDirect(p);
+  renderLibNote();
   const box = $('#results');
   box.textContent = '';
-  if (!W.results) return;
+  if (!W.results && !W.lib?.items.length) return;
   const only = $('#only-mine').checked;
-  const list = only ? W.results.filter((r) => onMine(r, p.mine)) : W.results;
-  if (!list.length) {
-    box.append(el('p', 'muted', only && W.results.length ? t('Not on your platforms – untick “only my platforms” to see all offers.') : t('Nothing found.')));
+  const lib = W.lib?.items || [];
+  const used = new Set();
+  const all = (W.results || []).map((r) => {
+    const mine = lib.filter((x) => sameTitle(x, r));
+    mine.forEach((x) => used.add(x));
+    return { r, lib: mine };
+  });
+  let rows = only ? all.filter((x) => x.lib.length || onMine(x.r, p.mine)) : all;
+  rows = [...rows.filter((x) => x.lib.length), ...rows.filter((x) => !x.lib.length)]; // najpierw to, co masz na serwerze
+  const libOnly = lib.filter((x) => !used.has(x));
+  for (const x of libOnly) {
+    const card = el('article', 'result lib-only');
+    const body = el('div', 'body');
+    body.append(el('h3', null, x.title), el('div', 'sub', [x.year, x.type === 'tv' ? t('series') : t('movie')].filter(Boolean).join(' · ')), libChips([x], x.title));
+    card.append(posterBox(x.poster), body);
+    box.append(card);
+  }
+  if (!rows.length) {
+    if (!libOnly.length) box.append(el('p', 'muted', only && W.results?.length ? t('Not on your platforms – untick “only my platforms” to see all offers.') : t('Nothing found.')));
     return;
   }
-  for (const r of list) {
+  for (const { r, lib: mineLib } of rows) {
     const card = el('article', 'result');
     const poster = el('div', 'poster');
     if (/^https:\/\//.test(r.poster || '')) {
@@ -477,7 +665,8 @@ function renderResults() {
     const h = el('h3', null, r.title);
     body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
     if (r.overview) body.append(el('p', 'overview', r.overview));
-    let any = false;
+    if (mineLib.length) body.append(libChips(mineLib, r.title));
+    let any = !!mineLib.length;
     for (const [label, kinds] of GROUPS) {
       const provs = kinds.flatMap((k) => r.providers[k]);
       if (!provs.length) continue;
@@ -504,6 +693,8 @@ async function search(q) {
   const err = $('#f-search .err') || $('#t-search .err');
   err.textContent = '';
   $('#results').textContent = t('Searching…');
+  // Biblioteka równolegle z JustWatch – wyniki serwisów nie czekają na serwer domowy.
+  const lib = runLibSearch();
   try {
     const d = await api('GET', `/v2/web/search?q=${encodeURIComponent(W.query)}&country=${p.region}&language=${encodeURIComponent(p.language)}`);
     W.results = d.results;
@@ -511,6 +702,7 @@ async function search(q) {
     W.results = null;
     $('#results').textContent = '';
     err.textContent = errText(e.message);
+    await lib;
     return;
   }
   renderResults();
@@ -577,6 +769,10 @@ $('#only-mine').checked = localStorage.getItem(ONLY_MINE) === '1';
 $('#only-mine').onchange = (e) => {
   localStorage.setItem(ONLY_MINE, e.target.checked ? '1' : '0');
   renderResults();
+};
+$('#with-lib').onchange = (e) => {
+  localStorage.setItem(WITH_LIB, e.target.checked ? '1' : '0');
+  runLibSearch();
 };
 
 // Wejście na zakładkę: dociągnięcie zmian z innych urządzeń, potem widok.

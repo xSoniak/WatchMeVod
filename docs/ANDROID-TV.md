@@ -22,6 +22,11 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
+- **Też na moim Plex / Jellyfin** (od 26.17.0): obok JustWatch, równolegle (limit 3 s, wyniki w pamięci
+  5 min), telewizor pyta Twój serwer Jellyfin/Plex. Film z biblioteki dostaje przycisk „Twój serwer”,
+  który otwiera tę pozycję we wbudowanej przeglądarce, już zalogowaną. Adres serwera i logowanie
+  przychodzą z komputera (rekord `x:lib:<id>`, zaszyfrowany kluczem konta), więc TV musi być połączony
+  **hasłem**, a na komputerze musi być włączona synchronizacja logowań.
 - **Własne strony** (dodane kafelkiem „+” na komputerze, telefonie albo w panelu, przychodzą z serwera synchronizacji, z ostrą ikoną strony albo literami): otwierają się
   we wbudowanej przeglądarce (`BrowserActivity`, systemowy WebView). Strzałki przesuwają kursor (przytrzymanie
   przyspiesza), przy krawędzi ekranu strona się przewija, OK klika, Wstecz cofa (najpierw wychodzi z pełnego

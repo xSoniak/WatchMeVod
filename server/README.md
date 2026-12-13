@@ -14,7 +14,7 @@ Serwer **tylko przechowuje dane**. Filmy dalej odtwarzają urządzenia: program 
 
 Pod adresem serwera (np. `http://192.168.1.20:47800`) działa też WatchMeVod w przeglądarce – na dowolnym komputerze, laptopie czy tablecie, bez instalowania:
 - **Start:** „Oglądaj dalej” z Twojego konta (krzyżyk usuwa pozycję na wszystkich urządzeniach) i kafelki Twoich platform;
-- **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy” i szybkie wyszukiwanie bezpośrednio w serwisach;
+- **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy”, szybkie wyszukiwanie bezpośrednio w serwisach oraz przełącznik „też na moim Plex / Jellyfin”: przeglądarka pyta bezpośrednio Twój serwer multimediów (adres i logowanie z komputera, odszyfrowane w karcie – o hasło konta pyta raz na kartę) i dodaje przycisk „Twój serwer”, który otwiera film w nowej karcie;
 - **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami;
 - **Własne strony:** kafelek „+ Dodaj stronę” na Starcie i karta „Twoje strony” w Ustawieniach (dodawanie, zmiana, usuwanie); strona otwiera się w nowej karcie. Ikonę strony (favicon, tylko ostry – co najmniej 96 px, inaczej litery) szuka serwer: `GET /v2/web/siteicon`, z tego samego korzystają telefon i TV;
 - dotychczasowy panel: urządzenia, łączenie telewizora kodem, konto, konta domowników.
@@ -90,6 +90,8 @@ Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści por
 - Po 10 nieudanych logowaniach z jednego adresu albo na jedno konto następuje blokada na 15 minut.
 - Logowania do serwisów są szyfrowane **na komputerze** kluczem z hasła konta (PBKDF2 + AES-256-GCM). Serwer zapisuje tylko szyfrogram.
 - Serwer widzi hasło w chwili logowania, więc poza domem używaj HTTPS.
+- Panel www odszyfrowuje logowania (np. do Jellyfin/Plex) w karcie przeglądarki; klucz trzyma w `sessionStorage`, więc znika po zamknięciu karty. Zmiana hasła w panelu przepakowuje klucz także na zwykłym http.
+- Polityka CSP panelu pozwala na `connect-src`/`img-src` do dowolnego adresu http(s), bo przeglądarka pyta bezpośrednio Twój serwer Jellyfin/Plex o bibliotekę i okładki. Skrypty ładują się wyłącznie z serwera (`script-src 'self'`).
 - Każde urządzenie można wylogować w panelu (Urządzenia → Usuń).
 - Szukając ikony własnej strony, serwer łączy się tylko z adresami w publicznym internecie (porty 80/443/8080/8443). Adresy w sieci lokalnej, localhost i CGNAT odrzuca, także po przekierowaniu, więc nie da się nim „zajrzeć” do domowej sieci. Dostęp mają tylko zalogowani, z limitem 30 zapytań na minutę.
 - Panel www:

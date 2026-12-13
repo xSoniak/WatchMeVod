@@ -11,6 +11,7 @@ I18n.applyDom(document);
 
 const $ = (s) => document.querySelector(s);
 const TOKEN = 'wmv.token';
+const DEK = 'wmv.dek'; // klucz danych konta na czas karty (keepKey)
 let token = localStorage.getItem(TOKEN);
 let me = null;
 let services = {};
@@ -50,6 +51,7 @@ async function api(method, path, body) {
 }
 
 function setToken(t) {
+  if (!t) sessionStorage.removeItem(DEK);
   token = t;
   if (t) localStorage.setItem(TOKEN, t);
   else localStorage.removeItem(TOKEN);
@@ -118,7 +120,6 @@ async function route() {
   $('#who').hidden = false;
   $('#who-name').textContent = me.user.name;
   $('#tab-users').hidden = !me.user.admin;
-  $('#pass-warn').hidden = !!crypto.subtle;
   show('v-main');
   loadServices();
   renderTab(currentTab);
@@ -262,27 +263,28 @@ async function renderUsers() {
   }
 }
 
-// --- klucz logowań: przepakowanie przy zmianie hasła (tylko w bezpiecznym kontekście: HTTPS / localhost) ---
-const b64u = {
-  enc: (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
-  dec: (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)),
-};
-
-async function kek(password, salt, iter) {
-  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password.normalize('NFC')), 'PBKDF2', false, ['deriveKey']);
-  return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+// --- klucz logowań (wmv-crypto.js: crypto.subtle przez HTTPS, czysty JS po http w domu) ---
+async function rewrap(ring, oldPass, newPass) {
+  const dek = await WmvCrypto.unwrapKeyring(ring, oldPass);
+  return WmvCrypto.wrapKeyring(dek, newPass, 600000);
 }
 
-async function rewrap(ring, oldPass, newPass) {
-  const aad = new TextEncoder().encode('wmv-keyring');
-  const oldKey = await kek(oldPass, b64u.dec(ring.salt), ring.iter);
-  const dek = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64u.dec(ring.iv), additionalData: aad }, oldKey, b64u.dec(ring.ct));
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const iter = 600000;
-  const newKey = await kek(newPass, salt, iter);
-  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad }, newKey, dek);
-  return { v: 1, salt: b64u.enc(salt), iter, iv: b64u.enc(iv), ct: b64u.enc(ct) };
+// Klucz danych konta na czas tej karty (sessionStorage znika po zamknięciu przeglądarki) – potrzebny,
+// żeby odczytać logowanie do Plex/Jellyfin z komputera (x:lib:<id>). Serwer go nie widzi.
+async function keepKey(password) {
+  try {
+    const { keyring } = await api('GET', '/v2/keyring');
+    if (!keyring) return false;
+    sessionStorage.setItem(DEK, WmvCrypto.b64u.enc(await WmvCrypto.unwrapKeyring(keyring, password)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function dataKey() {
+  const v = sessionStorage.getItem(DEK);
+  return v ? WmvCrypto.b64u.dec(v) : null;
 }
 
 // --- formularze ---
@@ -314,6 +316,7 @@ form('#f-setup', async (v) => {
 form('#f-login', async (v, f) => {
   const r = await api('POST', '/v2/login', { username: v.username, password: v.password, deviceName: deviceName(), kind: 'web' });
   setToken(r.token);
+  keepKey(v.password); // w tle – logowanie nie czeka
   f.reset();
   route();
 });
@@ -324,7 +327,7 @@ form('#f-pass', async (v, f) => {
   if (v.new !== v.new2) throw new Error('password_mismatch');
   const body = { oldPassword: v.old, newPassword: v.new };
   const { keyring } = await api('GET', '/v2/keyring');
-  if (keyring && crypto.subtle) {
+  if (keyring) {
     try {
       body.keyring = await rewrap(keyring, v.old, v.new);
     } catch {

@@ -54,6 +54,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        val ctx = applicationContext
+        app.libraryOpener = { _, url, storage -> WebActivity.open(ctx, url, storage) }
         if (savedInstanceState == null) {
             handleShare(intent)
             lan.checkOnStart()
@@ -85,11 +87,13 @@ class MainActivity : ComponentActivity() {
                                 onRemoveSite = app::removeSite,
                             )
                             Screen.SEARCH -> SearchScreen(
-                                state, app.visibleResults(state), padding,
+                                state, app.searchView(state), app.libraryNote(state), padding,
                                 onQuery = app::setQuery,
                                 onSearch = app::search,
                                 onOnlyMine = app::setOnlyMine,
+                                onWithLibrary = app::setWithLibrary,
                                 onOpen = app::openProvider,
+                                onOpenLib = app::openLibrary,
                             )
                             Screen.SETTINGS -> SettingsScreen(
                                 state, padding,

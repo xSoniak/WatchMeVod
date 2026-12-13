@@ -66,9 +66,12 @@ class CloudSync {
    * settings: Settings, cont: ContinueStore, serviceIds: string[] | () => string[],
    * secrets: { load(): obj|null, save(obj) } – token i klucz (w Electronie przez safeStorage),
    * cookies: { export(serviceId) -> lista|null, import(serviceId, lista), has(serviceId) } – logowania do serwisów,
+   * libraryAuth: async () => ({ jellyfin|plex: { kind, token, … } }) – logowanie do Plex/Jellyfin (library.js),
+   *   idzie zaszyfrowane jako x:lib:<id>, żeby telefon, TV i panel mogły szukać w bibliotece,
    * onStatus(status)
    */
-  constructor({ dir, settings, cont, serviceIds, secrets, cookies = null, deviceName, onStatus = () => {}, fetchImpl = globalThis.fetch, now = Date.now }) {
+  constructor({ dir, settings, cont, serviceIds, secrets, cookies = null, libraryAuth = null, deviceName, onStatus = () => {}, fetchImpl = globalThis.fetch, now = Date.now }) {
+    this.libraryAuth = libraryAuth;
     this.file = path.join(dir, 'cloud-state.json');
     this.settings = settings;
     this.cont = cont;
@@ -402,7 +405,33 @@ class CloudSync {
       out.push({ k, v: { v: 1, at: now, ...seal(this.dek, Buffer.from(JSON.stringify(list)), k) }, t: now });
       this.pendingMarks[id] = { h, at: now };
     }
+    if (this.libraryAuth) {
+      let known = {};
+      try {
+        known = (await this.libraryAuth()) || {};
+      } catch { /* serwer niedostępny – następnym razem */ }
+      for (const [id, auth] of Object.entries(known)) {
+        const name = `lib:${id}`;
+        const h = R.hash(auth);
+        if (h === (this.state.sessions[name] || {}).h) continue;
+        const k = `x:${name}`;
+        out.push({ k, v: { v: 1, at: now, ...seal(this.dek, Buffer.from(JSON.stringify(auth)), k) }, t: now });
+        this.pendingMarks[name] = { h, at: now };
+      }
+    }
     return out;
+  }
+
+  // Logowanie do Plex/Jellyfin z innego komputera (x:lib:<id>), gdy tutaj nikt się jeszcze nie zalogował.
+  libraryLogin(id) {
+    const k = `x:lib:${id}`;
+    const sh = this.state.shadow[k];
+    if (!this.dek || !sh || sh.del || !sh.v) return null;
+    try {
+      return JSON.parse(open(this.dek, sh.v, k).toString('utf8'));
+    } catch {
+      return null;
+    }
   }
 
   // Wylogowanie z serwisu na tym komputerze: zapisane logowanie znika też z serwera

@@ -45,9 +45,12 @@ class Library {
    * servers: async () => [{ id: 'jellyfin'|'plex', name, base }] – serwery z adresem w ustawieniach
    * readStorage: async (origin, key) => string|null – localStorage strony serwera w sesji serwisów
    */
-  constructor({ servers, readStorage, fetchImpl = globalThis.fetch, now = Date.now, timeout = TIMEOUT }) {
+  /** synced: (id) => { kind, token, … } | null – logowanie z innego komputera (x:lib:<id>), zapasowo */
+  constructor({ servers, readStorage, synced = () => null, fetchImpl = globalThis.fetch, now = Date.now, timeout = TIMEOUT }) {
     this.servers = servers;
     this.readStorage = readStorage;
+    this.synced = synced;
+    this.checked = new Map(); // id -> kiedy ostatnio czytaliśmy logowanie z sesji
     this.fetch = fetchImpl;
     this.now = now;
     this.timeout = timeout;
@@ -104,10 +107,33 @@ class Library {
   async authFor(server, fresh = false) {
     const hit = this.auth.get(server.id);
     if (!fresh && hit && hit.base === server.base) return hit;
-    const a = server.id === 'jellyfin' ? await this.jellyfinAuth(server.base) : await this.plexAuth(server.base);
+    this.checked.set(server.id, this.now());
+    let a = server.id === 'jellyfin' ? await this.jellyfinAuth(server.base) : await this.plexAuth(server.base);
+    if (a) a.local = true;
+    else {
+      const s = this.synced(server.id);
+      if (s && s.kind === server.id && s.token) a = { ...s, base: server.base, local: false };
+    }
     if (a) this.auth.set(server.id, a);
     else this.auth.delete(server.id);
     return a;
+  }
+
+  /**
+   * Logowania z tego komputera do wysłania (zaszyfrowane) na serwer synchronizacji: { id: { kind, token, … } }.
+   * Sesję czytamy najwyżej co 10 minut – synchronizacja woła to często.
+   */
+  async knownAuth() {
+    const out = {};
+    for (const server of await this.servers()) {
+      let a = this.auth.get(server.id);
+      if (!a || this.now() - (this.checked.get(server.id) || 0) > 10 * 60e3) a = await this.authFor(server, true).catch(() => a);
+      if (!a || !a.local) continue; // nie odsyłamy logowania, które samo przyszło z serwera
+      out[server.id] = server.id === 'jellyfin'
+        ? { kind: 'jellyfin', token: a.token, userId: a.userId, serverId: a.serverId }
+        : { kind: 'plex', token: a.token, machine: a.machine };
+    }
+    return out;
   }
 
   // ---------- wyszukiwanie ----------
