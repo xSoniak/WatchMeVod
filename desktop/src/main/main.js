@@ -10,6 +10,7 @@ const { loadServices, publicService, buildSearchUrl, resolveService, pickServer,
 const { Settings } = require('./settings');
 const { JustWatch } = require('./justwatch');
 const { Logos } = require('./logos');
+const { Library } = require('./library');
 const { AdBlock } = require('./adblock');
 const { ServiceViews, chromeUserAgent, baseDomain } = require('./views');
 const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
@@ -38,6 +39,7 @@ let cloud;
 let services;
 let justwatch;
 let logos;
+let library;
 let adblock;
 let extensions;
 let cont;
@@ -247,7 +249,7 @@ function registerIpc() {
   });
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
-    const allowed = ['myPlatforms', 'region', 'language', 'uiLanguage', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService'];
+    const allowed = ['myPlatforms', 'region', 'language', 'uiLanguage', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService', 'searchLibrary'];
     if ('continuePerService' in (patch || {})) {
       const n = Number(patch.continuePerService);
       if (!(Number.isInteger(n) && n >= 1 && n <= 5)) delete patch.continuePerService;
@@ -287,12 +289,15 @@ function registerIpc() {
     (err) => ({ error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' }),
   ));
 
+  ipcMain.handle('search:library', (_e, q) => library.search(q).catch(() => ({ items: [], errors: [], sources: [] })));
   ipcMain.handle('svc:open', async (_e, { id, query, url: direct }) => {
     const s = await serviceFor(id);
     if (!s.home) return { needsUrl: true };
     let url = null;
     let copied = false;
-    if (direct && /^https:\/\//i.test(direct)) {
+    // Pozycja z biblioteki Plex/Jellyfin: adres na serwerze użytkownika (może być http w sieci domowej).
+    const onServer = direct && s.serverBase && String(direct).startsWith(s.serverBase + '/');
+    if (direct && (onServer || /^https:\/\//i.test(direct))) {
       url = direct; // bezpośredni link do filmu z JustWatch
     } else if (query) {
       url = buildSearchUrl(s, query);
@@ -471,6 +476,15 @@ app.whenReady().then(async () => {
       settings.update({ customSites: list });
     },
   });
+  library = new Library({
+    // Tylko serwery z adresem w Ustawieniach (Plex bez adresu = app.plex.tv, bez własnej biblioteki).
+    servers: async () => {
+      const urls = settings.get().serviceUrls || {};
+      const list = await Promise.all(allServices().filter((x) => x.server && urls[x.id]).map((x) => serviceFor(x.id).catch(() => null)));
+      return list.filter((x) => x && x.serverBase).map((x) => ({ id: x.id, name: x.name, base: x.serverBase }));
+    },
+    readStorage: storageReader(),
+  });
   cont = new ContinueStore({ dir: app.getPath('userData') });
   covers = new Covers({ dir: path.join(app.getPath('userData'), 'covers') });
   cont.onChange(() => send('continue', cont.list(settings.get())));
@@ -535,6 +549,32 @@ function cloudSecrets(file) {
       const out = safeStorage.isEncryptionAvailable() ? { enc: safeStorage.encryptString(json).toString('base64') } : { plain: obj };
       fs.writeFileSync(file, JSON.stringify(out), { mode: 0o600 });
     },
+  };
+}
+
+// localStorage strony (origin) w sesji serwisów – stamtąd Jellyfin i Plex Web dają token po zalogowaniu
+// w kafelku. Ukryte okno ładuje mały adres z tego samego originu (wystarczy strona 404), czyta klucze i znika.
+function storageReader() {
+  const KEYS = ['jellyfin_credentials', 'myPlexAccessToken', 'myPlexUser'];
+  const snaps = new Map(); // origin -> { at, p }
+  const snapshot = async (origin) => {
+    const w = new BrowserWindow({ show: false, webPreferences: { session: views.session, sandbox: true, contextIsolation: true, images: false } });
+    try {
+      await Promise.race([w.loadURL(origin + '/robots.txt').catch(() => {}), new Promise((r) => setTimeout(r, 4000))]);
+      return await w.webContents.executeJavaScript(`(() => { const o = {}; for (const k of ${JSON.stringify(KEYS)}) o[k] = localStorage.getItem(k); return o; })()`);
+    } catch {
+      return {};
+    } finally {
+      w.destroy();
+    }
+  };
+  return async (origin, key) => {
+    let s = snaps.get(origin);
+    if (!s || Date.now() - s.at > 30e3) {
+      s = { at: Date.now(), p: snapshot(origin) };
+      snaps.set(origin, s);
+    }
+    return (await s.p)[key] ?? null;
   };
 }
 

@@ -15,6 +15,8 @@ const state = {
   screen: 'start',
   lastResults: [],
   lastQuery: '',
+  lib: null, // wyniki z Plex/Jellyfin dla lastQuery: { items, errors, sources }
+  searchSeq: 0,
   logos: {},
   settingsTab: 'ogolne',
   cont: [], // „Oglądaj dalej”
@@ -333,7 +335,66 @@ function providerChip(p, item) {
   );
 }
 
-function resultCard(item) {
+// ---------- biblioteka Plex/Jellyfin (desktop/src/main/library.js; porównanie tytułów jak tam) ----------
+
+function normTitle(s) {
+  return String(s || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ł/g, 'l').replace(/Ł/g, 'l')
+    .toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/^(the|a|an) /, '')
+    .trim();
+}
+
+function sameTitle(lib, item) {
+  const t = normTitle(lib.title);
+  if (!t || (t !== normTitle(item.title) && t !== normTitle(item.originalTitle) && normTitle(lib.originalTitle) !== normTitle(item.originalTitle || item.title))) return false;
+  if (lib.type && item.type && lib.type !== item.type) return false;
+  const a = Number(lib.year);
+  const b = Number(item.year);
+  return !a || !b || Math.abs(a - b) <= 1;
+}
+
+const LIB_IDS = ['jellyfin', 'plex'];
+const hasLibrary = () => LIB_IDS.some((id) => {
+  const v = state.settings?.serviceUrls?.[id];
+  return typeof v === 'string' ? !!v.trim() : !!(v && (v.local || v.remote));
+});
+const libraryOn = () => hasLibrary() && state.settings?.searchLibrary !== false;
+
+function updateLibSwitch() {
+  $('#lib-switch').hidden = !hasLibrary();
+  $('#search-lib').checked = libraryOn();
+}
+
+function libChip(x, title) {
+  const s = svc(x.serviceId);
+  return h('button', {
+    class: 'chip mine',
+    style: { '--c': s?.color || '#7B5BD6' },
+    title: t('Open “{title}” in {name}', { title, name: s?.name || x.serviceId }),
+    onclick: () => openService(x.serviceId, title, x.url),
+  }, state.logos[x.serviceId] ? h('img', { class: 'chip-icon', src: state.logos[x.serviceId], alt: '' }) : null, s?.name || x.serviceId);
+}
+
+function libGroup(list, title) {
+  return h('div', { class: 'pgroup lib' },
+    h('span', { class: 'plabel' }, t('Your server')),
+    h('div', { class: 'pchips' }, ...list.map((x) => libChip(x, title))));
+}
+
+// Pozycja tylko z biblioteki (nie ma jej w JustWatch, np. własne nagrania).
+function libCard(x) {
+  return h('article', { class: 'result lib-only' },
+    x.poster ? h('img', { class: 'poster', src: x.poster, alt: '' }) : h('div', { class: 'poster none' }, '🎬'),
+    h('div', { class: 'rbody' },
+      h('h3', {}, x.title, x.year ? h('span', { class: 'year' }, ` (${x.year})`) : null),
+      h('div', { class: 'meta' }, x.type === 'tv' ? t('Series') : t('Movie')),
+      libGroup([x], x.title)));
+}
+
+function resultCard(item, lib = []) {
   const groups = Object.keys(KIND_LABEL)
     .filter((k) => item.providers[k].length)
     .map((k) => h('div', { class: 'pgroup' },
@@ -348,7 +409,8 @@ function resultCard(item) {
       { class: 'rbody' },
       h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null),
       h('div', { class: 'meta' }, item.type === 'tv' ? t('Series') : t('Movie'), item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
-      groups.length ? groups : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
+      lib.length ? libGroup(lib, item.title) : null,
+      groups.length ? groups : lib.length ? null : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
       h('p', { class: 'overview' }, item.overview || ''),
       item.link ? h('a', { class: 'jwlink', href: item.link, 'data-ext': true }, t('Details on JustWatch')) : null,
     ),
@@ -361,14 +423,31 @@ function availableOnMine(item) {
 
 function renderResults() {
   const onlyMine = $('#only-mine').checked;
-  let items = state.lastResults;
-  if (onlyMine) items = items.filter(availableOnMine);
-  $('#results').replaceChildren(...items.map(resultCard));
+  const lib = state.lib?.items || [];
+  const used = new Set();
+  const all = state.lastResults.map((item) => {
+    const mine = lib.filter((x) => sameTitle(x, item));
+    mine.forEach((x) => used.add(x));
+    return { item, lib: mine };
+  });
+  let rows = all;
+  if (onlyMine) rows = rows.filter((r) => r.lib.length || availableOnMine(r.item));
+  // Najpierw to, co masz na swoim serwerze; reszta w kolejności JustWatch.
+  rows = [...rows.filter((r) => r.lib.length), ...rows.filter((r) => !r.lib.length)];
+  const libOnly = lib.filter((x) => !used.has(x));
+  $('#results').replaceChildren(...libOnly.map(libCard), ...rows.map((r) => resultCard(r.item, r.lib)));
   if (state.lastQuery) {
-    const hidden = state.lastResults.length - items.length;
+    const hidden = all.length - rows.length;
+    const notes = (state.lib?.errors || []).map((e) => {
+      const name = svc(e.serviceId)?.name || e.serviceId;
+      return e.error === 'signed_out' ? t('{name}: sign in once on its tile to search your library', { name }) : t('{name}: server not responding', { name });
+    });
+    const n = rows.length + libOnly.length;
     $('#search-status').textContent =
-      `“${state.lastQuery}”: ${tn(items.length, '{n} result', '{n} results')}` +
-      (hidden ? t(' (hidden: {n} – not in a subscription on your platforms)', { n: hidden }) : '');
+      `“${state.lastQuery}”: ${tn(n, '{n} result', '{n} results')}` +
+      (hidden ? t(' (hidden: {n} – not in a subscription on your platforms)', { n: hidden }) : '') +
+      (lib.length ? t(' · on your server: {n}', { n: lib.length }) : '') +
+      (notes.length ? ` · ${notes.join(' · ')}` : '');
   }
 }
 
@@ -381,14 +460,39 @@ async function runSearch(q) {
   for (const id of ['#q', '#hero-q', '#search-q']) $(id).value = q;
   $('#search-status').textContent = t('Searching for “{q}”…', { q });
   $('#results').replaceChildren();
+  const seq = ++state.searchSeq;
+  state.lib = null;
+  // Biblioteka równolegle z JustWatch: wyniki serwisów pokazujemy od razu, serwer dokłada swoje, gdy odpowie.
+  const libP = libraryOn() ? wmv.searchLibrary(q) : null;
   const res = await wmv.search(q);
+  if (seq !== state.searchSeq) return;
   if (res.error) {
     state.lastResults = [];
     $('#search-status').textContent = t(res.error);
     toast(t(res.error));
+  } else {
+    state.lastResults = res.items;
+    renderResults();
+  }
+  if (!libP) return;
+  const lib = await libP;
+  if (seq !== state.searchSeq) return;
+  state.lib = lib;
+  if (!res.error || lib.items.length) renderResults();
+}
+
+async function toggleLibrary() {
+  await saveSettings({ searchLibrary: $('#search-lib').checked });
+  if (!state.lastQuery) return;
+  if (!libraryOn()) {
+    state.lib = null;
+    renderResults();
     return;
   }
-  state.lastResults = res.items;
+  const seq = state.searchSeq;
+  const lib = await wmv.searchLibrary(state.lastQuery);
+  if (seq !== state.searchSeq) return;
+  state.lib = lib;
   renderResults();
 }
 
@@ -452,6 +556,7 @@ function showSettingsTab(tab) {
 
 async function saveSettings(patch) {
   state.settings = await wmv.settings.update(patch);
+  updateLibSwitch();
   renderStart();
 }
 
@@ -851,6 +956,7 @@ function applyMode(mode) {
 
 async function init() {
   [state.services, state.settings] = await Promise.all([wmv.services(), wmv.settings.get()]);
+  updateLibSwitch();
   state.widevine = (await wmv.info()).widevine;
   // Język: „system” = polski, gdy system jest po polsku, inaczej angielski.
   const lang = I18n.setLang(I18n.resolve(state.settings.uiLanguage, navigator.language));
@@ -883,6 +989,7 @@ async function init() {
   $('#site-add2').addEventListener('click', () => openSiteDialog());
   $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
   $('#only-mine').addEventListener('change', renderResults);
+  $('#search-lib').addEventListener('change', toggleLibrary);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
 
   for (const b of $$('#settings-tabs button')) b.addEventListener('click', () => showSettingsTab(b.dataset.tab));
@@ -996,6 +1103,7 @@ async function init() {
   });
   wmv.on.settings((s) => {
     state.settings = s;
+    updateLibSwitch();
     renderStart();
     if (state.screen === 'settings') renderSettings();
   });

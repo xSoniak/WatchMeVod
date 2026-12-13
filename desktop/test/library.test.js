@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { Library, normTitle, sameTitle } = require('../src/main/library');
+
+test('porównanie tytułów: polskie znaki, przedimki, rok ±1, rodzaj', () => {
+  assert.equal(normTitle('Władca Pierścieni: Drużyna'), 'wladca pierscieni druzyna');
+  assert.equal(normTitle('The Matrix'), 'matrix');
+  assert.ok(sameTitle({ title: 'Incepcja', year: '2010', type: 'movie' }, { title: 'Incepcja', originalTitle: 'Inception', year: '2010', type: 'movie' }));
+  assert.ok(sameTitle({ title: 'Inception', year: '2010' }, { title: 'Incepcja', originalTitle: 'Inception', year: '2011' }), 'oryginalny tytuł, rok ±1');
+  assert.ok(!sameTitle({ title: 'Shrek', year: '2001' }, { title: 'Shrek', year: '2010' }), 'inny rok');
+  assert.ok(!sameTitle({ title: 'Fargo', type: 'tv' }, { title: 'Fargo', type: 'movie' }), 'serial ≠ film');
+});
+
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex');
+
+function jellyfin({ token = 'tok-1', fail = {} } = {}) {
+  const asked = [];
+  const fetchImpl = async (url, init) => {
+    asked.push(url);
+    const auth = init.headers.authorization || '';
+    if (!auth.includes(`Token="${token}"`)) return new Response('', { status: 401 });
+    const u = new URL(url);
+    if (u.pathname === '/Items' && !fail.items) {
+      assert.equal(u.searchParams.get('userId'), 'u1');
+      assert.equal(u.searchParams.get('IncludeItemTypes'), 'Movie,Series');
+      return Response.json({ Items: [
+        { Id: 'a1', Name: 'Incepcja', OriginalTitle: 'Inception', ProductionYear: 2010, Type: 'Movie', ImageTags: { Primary: 'x' } },
+        { Id: 'b2', Name: 'Domowe wideo', Type: 'Movie', ImageTags: {} },
+      ] });
+    }
+    if (u.pathname === '/Users/u1/Items') return Response.json({ Items: [{ Id: 'c3', Name: 'Stary', Type: 'Series' }] });
+    if (u.pathname.startsWith('/Items/a1/Images')) return new Response(PNG, { headers: { 'content-type': 'image/png' } });
+    return new Response('', { status: 404 });
+  };
+  return { fetchImpl, asked };
+}
+
+const creds = (token, addr = 'http://192.168.1.10:8096') => JSON.stringify({ Servers: [{ Id: 'srv', ManualAddress: addr, AccessToken: token, UserId: 'u1' }] });
+
+test('Jellyfin: token z sesji, wyniki z plakatem i linkiem do pozycji', async () => {
+  const { fetchImpl } = jellyfin();
+  const reads = [];
+  const lib = new Library({
+    servers: async () => [{ id: 'jellyfin', base: 'http://192.168.1.10:8096' }],
+    readStorage: async (origin, key) => (reads.push([origin, key]), creds('tok-1')),
+    fetchImpl,
+  });
+  const r = await lib.search('incepcja');
+  assert.deepEqual(r.errors, []);
+  assert.equal(r.items.length, 2);
+  assert.equal(r.items[0].title, 'Incepcja');
+  assert.equal(r.items[0].year, '2010');
+  assert.equal(r.items[0].url, 'http://192.168.1.10:8096/web/#/details?id=a1&serverId=srv');
+  assert.match(r.items[0].poster, /^data:image\/png;base64,/);
+  assert.equal(r.items[1].poster, null);
+  assert.deepEqual(reads, [['http://192.168.1.10:8096', 'jellyfin_credentials']]);
+  await lib.search('incepcja');
+  assert.equal(reads.length, 1, 'token i wyniki w pamięci');
+});
+
+test('Jellyfin: niezalogowany, wygasły token i starszy serwer', async () => {
+  let stored = null;
+  const { fetchImpl } = jellyfin({ token: 'tok-2' });
+  const lib = new Library({ servers: async () => [{ id: 'jellyfin', base: 'http://192.168.1.10:8096' }], readStorage: async () => stored, fetchImpl });
+  assert.deepEqual((await lib.search('x')).errors, [{ serviceId: 'jellyfin', error: 'signed_out' }]);
+  stored = creds('stary');
+  assert.deepEqual((await lib.search('y')).errors, [{ serviceId: 'jellyfin', error: 'signed_out' }]);
+  stored = creds('tok-2');
+  assert.equal((await lib.search('z')).items.length, 2, 'nowy token z sesji po ponownym zalogowaniu');
+
+  const old = jellyfin({ fail: { items: true } });
+  const lib2 = new Library({ servers: async () => [{ id: 'jellyfin', base: 'http://192.168.1.10:8096' }], readStorage: async () => creds('tok-1'), fetchImpl: old.fetchImpl });
+  const r = await lib2.search('stary');
+  assert.equal(r.items[0].title, 'Stary');
+  assert.equal(r.items[0].type, 'tv');
+});
+
+test('Plex: token konta, hubs/search, link do szczegółów; wyłączony serwer nie blokuje', async () => {
+  const fetchImpl = async (url, init) => {
+    if (url.startsWith('http://10.9.9.9')) throw new Error('ECONNREFUSED');
+    assert.equal(init.headers['x-plex-token'], 'plexTok123');
+    const u = new URL(url);
+    if (u.pathname === '/identity') return Response.json({ MediaContainer: { machineIdentifier: 'm1' } });
+    if (u.pathname === '/hubs/search') return Response.json({ MediaContainer: { Hub: [
+      { type: 'movie', Metadata: [{ ratingKey: '42', title: 'Shrek', year: 2001, type: 'movie' }] },
+      { type: 'artist', Metadata: [{ ratingKey: '7', title: 'Shrek band', type: 'artist' }] },
+    ] } });
+    return new Response('', { status: 404 });
+  };
+  const lib = new Library({
+    servers: async () => [{ id: 'plex', base: 'http://192.168.1.11:32400' }, { id: 'jellyfin', base: 'http://10.9.9.9:8096' }],
+    readStorage: async (origin, key) => (key === 'myPlexAccessToken' && origin === 'http://192.168.1.11:32400' ? 'plexTok123' : key === 'jellyfin_credentials' ? creds('t', 'http://10.9.9.9:8096') : null),
+    fetchImpl,
+  });
+  const r = await lib.search('shrek');
+  assert.equal(r.items.length, 1);
+  assert.equal(r.items[0].url, 'http://192.168.1.11:32400/web/index.html#!/server/m1/details?key=%2Flibrary%2Fmetadata%2F42');
+  assert.deepEqual(r.errors, [{ serviceId: 'jellyfin', error: 'unreachable' }]);
+  assert.deepEqual(r.sources, ['plex', 'jellyfin']);
+});

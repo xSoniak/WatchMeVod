@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('wmv', {
     remove: (id) => invoke('sites:remove', id),
   },
   search: (q) => invoke('search', q),
+  searchLibrary: (q) => invoke('search:library', q),
   logos: { get: () => invoke('logos:get'), refresh: () => invoke('logos:refresh') },
   adblock: {
     status: () => invoke('adblock:status'),

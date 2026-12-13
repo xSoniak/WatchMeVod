@@ -274,6 +274,8 @@ body.tv .search-sub { font-size: 20px; max-width: 760px; }
 .meta { font-size: 13px; margin-bottom: 8px; }
 .pgroup { display: grid; grid-template-columns: 100px minmax(0, 1fr); column-gap: 10px; align-items: start; margin: 6px 0; }
 .plabel { font-size: 12px; color: var(--muted); line-height: 28px; }
+.pgroup.lib .plabel { color: var(--text); font-weight: 600; }
+.result.lib-only { border-color: rgba(123, 91, 214, 0.45); }
 .pchips { display: flex; flex-wrap: wrap; gap: 6px; }
 body.tv .pgroup { grid-template-columns: 150px minmax(0, 1fr); }
 body.tv .plabel { font-size: 16px; line-height: 36px; }

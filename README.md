@@ -31,6 +31,10 @@ and any browser through the sync server.
   plus a skipper that mutes and fast-forwards an ad that slips through. It can be enabled for other services too.
 - **Plex and Jellyfin on your own server** with two addresses, at home and away. When opening it, WatchMeVod
   checks whether the home address answers and falls back to the public one if it does not.
+  The search also checks your library (the "Also on my Plex / Jellyfin" switch): a film you have on your
+  server gets a "Your server" button that opens that exact item. Sign in once on the server's tile. The
+  query runs alongside JustWatch, so a slow or switched-off server never delays the services' results
+  (computer only for now; Plex needs your own server's address).
 - **Chrome extensions** (e.g. Bitwarden, uBlock Origin Lite) from the Chrome Web Store or a pasted link.
   They work in every service and their icons sit in the service toolbar.
 - **One film at a time:** when something starts playing in one service, the others pause.
