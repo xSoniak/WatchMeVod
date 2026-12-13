@@ -22,7 +22,7 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
-- **Własne strony** (dodane na komputerze kafelkiem „+”, przychodzą z serwera synchronizacji): otwierają się
+- **Własne strony** (dodane kafelkiem „+” na komputerze, telefonie albo w panelu, przychodzą z serwera synchronizacji, z ostrą ikoną strony albo literami): otwierają się
   we wbudowanej przeglądarce (`BrowserActivity`, systemowy WebView). Strzałki przesuwają kursor (przytrzymanie
   przyspiesza), przy krawędzi ekranu strona się przewija, OK klika, Wstecz cofa (najpierw wychodzi z pełnego
   ekranu), Kanał +/− przewija o ekran, Play/Pauza steruje filmem na stronie. Filmy z DRM (Widevine) dostają

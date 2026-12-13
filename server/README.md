@@ -16,7 +16,7 @@ Pod adresem serwera (np. `http://192.168.1.20:47800`) działa też WatchMeVod w 
 - **Start:** „Oglądaj dalej” z Twojego konta (krzyżyk usuwa pozycję na wszystkich urządzeniach) i kafelki Twoich platform;
 - **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy” i szybkie wyszukiwanie bezpośrednio w serwisach;
 - **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami;
-- **Własne strony:** kafelek „+ Dodaj stronę” na Starcie i karta „Twoje strony” w Ustawieniach (dodawanie, zmiana, usuwanie); strona otwiera się w nowej karcie;
+- **Własne strony:** kafelek „+ Dodaj stronę” na Starcie i karta „Twoje strony” w Ustawieniach (dodawanie, zmiana, usuwanie); strona otwiera się w nowej karcie. Ikonę strony (favicon, tylko ostry – co najmniej 96 px, inaczej litery) szuka serwer: `GET /v2/web/siteicon`, z tego samego korzystają telefon i TV;
 - dotychczasowy panel: urządzenia, łączenie telewizora kodem, konto, konta domowników.
 
 Film otwiera się w nowej karcie na stronie serwisu i odtwarza go przeglądarka (z DRM serwisu). Serwer niczego nie przesyła ani nie nagrywa – przy DRM (Netflix, Max, Disney+…) nie jest to możliwe, a przekazywanie obrazu łamałoby regulaminy. Do każdego serwisu logujesz się w danej przeglądarce raz. Synchronizacja zalogowanych sesji, blokowanie reklam YouTube i dodatki Chrome są tylko w programie na PC. Plex i Jellyfin otwierają się pod adresem serwera ustawionym w programie na PC (w domu lokalny, przez domenę – publiczny).
@@ -91,6 +91,7 @@ Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści por
 - Logowania do serwisów są szyfrowane **na komputerze** kluczem z hasła konta (PBKDF2 + AES-256-GCM). Serwer zapisuje tylko szyfrogram.
 - Serwer widzi hasło w chwili logowania, więc poza domem używaj HTTPS.
 - Każde urządzenie można wylogować w panelu (Urządzenia → Usuń).
+- Szukając ikony własnej strony, serwer łączy się tylko z adresami w publicznym internecie (porty 80/443/8080/8443). Adresy w sieci lokalnej, localhost i CGNAT odrzuca, także po przekierowaniu, więc nie da się nim „zajrzeć” do domowej sieci. Dostęp mają tylko zalogowani, z limitem 30 zapytań na minutę.
 - Panel www:
   - konta domowników dodaje i usuwa administrator;
   - reset hasła przez administratora usuwa zapisane logowania do serwisów, bo bez starego hasła nie da się ich odszyfrować.
