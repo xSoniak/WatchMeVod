@@ -54,7 +54,9 @@ and any browser through the sync server.
   like the services' (https sites only). Right-click the tile or use Settings → Service accounts to edit
   or remove it. On the Android TV it opens in a built-in browser driven by the remote (a pointer moved with
   the arrows, OK clicks, Back goes back), and a TV signed in to the server with the password also gets the
-  sign-ins from the computer. On the phone and in the browser version it opens in the web browser.
+  sign-ins from the computer. On the phone and in the browser version it opens in the web browser. With a
+  sync server you can also add, edit and remove websites on the phone (the **+** tile or Settings → Your
+  websites; hold a tile to edit it) and in the browser version.
 - **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away

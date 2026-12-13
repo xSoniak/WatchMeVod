@@ -81,6 +81,9 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
     cloud: CloudActions,
+    canEditSites: Boolean,
+    onSaveSite: SaveSite,
+    onRemoveSite: (String) -> Unit,
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -119,6 +122,7 @@ fun SettingsScreen(
                 }
             }
         }
+        item { SitesCard(state, canEditSites, onSaveSite, onRemoveSite) }
         item {
             CardBox {
                 SectionTitle(tr("Region and language"))

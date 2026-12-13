@@ -6,6 +6,11 @@ import app.watchmevod.core.trn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -66,7 +71,11 @@ fun StartScreen(
     onSettings: () -> Unit,
     onOpen: (Service) -> Unit,
     onContinue: (ContinueItem) -> Unit,
+    canEditSites: Boolean,
+    onSaveSite: SaveSite,
+    onRemoveSite: (String) -> Unit,
 ) {
+    var editing by rememberSaveable { mutableStateOf<String?>(null) } // id strony, „new” albo null
     val mine = state.services.filter { it.id in state.mine }
     val others = state.services.filter { it.id !in state.mine }.sortedBy { if (it.id in state.installed) 0 else 1 }
     LazyVerticalGrid(
@@ -124,14 +133,18 @@ fun StartScreen(
                 )
             }
         }
-        if (mine.isNotEmpty()) {
-            full { SectionTitle(tr("My platforms")) }
-            items(mine, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
+        full { SectionTitle(tr("My platforms")) }
+        items(mine, key = { it.id }) { s ->
+            ServiceTile(s, state, onLongClick = if (s.custom) ({ editing = s.id }) else null) { onOpen(s) }
         }
+        item(key = "add-site") { AddSiteTile { editing = "new" } }
         if (others.isNotEmpty()) {
-            full { SectionTitle(if (mine.isEmpty()) tr("Services") else tr("Other")) }
+            full { SectionTitle(tr("Other")) }
             items(others, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
         }
+    }
+    editing?.let { id ->
+        SiteDialog(state.services.firstOrNull { it.id == id && it.custom }, canEditSites, onSaveSite, onRemoveSite) { editing = null }
     }
 }
 
@@ -139,7 +152,7 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) =
     item(span = { GridItemSpan(maxLineSpan) }) { content() }
 
 @Composable
-private fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit) {
+private fun ServiceTile(service: Service, state: UiState, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
     val installed = service.id in state.installed || service.custom
     val brand = Color(service.argb)
     Column(
@@ -147,7 +160,7 @@ private fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(Brush.verticalGradient(listOf(brand.copy(alpha = .45f), Wmv.navy2)))
             .border(1.dp, Color.White.copy(alpha = .07f), RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick)
+            .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .padding(vertical = 14.dp, horizontal = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

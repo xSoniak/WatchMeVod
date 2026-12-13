@@ -56,6 +56,8 @@ data class CloudData(
     val first: Boolean = true,
     val lastSync: Long = 0,
     val records: Map<String, Rec> = emptyMap(),
+    /** Zmiany spoza ustawień (własne strony), które czekają na wysłanie. */
+    val pending: List<Rec> = emptyList(),
 ) {
     val loggedIn: Boolean get() = token != null && urls.isNotEmpty()
 }
@@ -491,7 +493,8 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     suspend fun sync(local: LocalSettings): RemoteSettings {
         val d = data
         if (!d.loggedIn) return RemoteSettings()
-        val changes = CloudRecords.changes(local, d.records, now() + d.offset, d.first)
+        val sent = CloudRecords.changes(local, d.records, now() + d.offset, d.first)
+        val changes = sent.filter { c -> d.pending.none { it.k == c.k } } + d.pending
         val body = buildString {
             append("""{"cursor":""").append(if (d.first) 0 else d.cursor).append(""","changes":""")
             append(json.encodeToString(kotlinx.serialization.builtins.ListSerializer(Rec.serializer()), changes))
@@ -503,8 +506,11 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
             if (e.unauthorized) logout(remote = false)
             throw e
         }
-        val (records, winners) = CloudRecords.merge(d.records, changes, d.deviceId ?: res.deviceId, res.changes, res.full)
-        save(d.copy(records = records, cursor = res.cursor, offset = res.time - now(), first = false, lastSync = now()))
+        // Bieżące dane: w trakcie wysyłania mogła dojść kolejna zmiana strony – zostaje w kolejce.
+        val cur = data
+        val (records, winners) = CloudRecords.merge(cur.records, changes, d.deviceId ?: res.deviceId, res.changes, res.full)
+        val left = cur.pending.filter { p -> changes.none { it.k == p.k && it.t == p.t } }
+        save(cur.copy(records = records + left.associateBy { it.k }, pending = left, cursor = res.cursor, offset = res.time - now(), first = false, lastSync = now()))
         return CloudRecords.remoteSettings(winners)
     }
 
@@ -516,6 +522,19 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     suspend fun keyring(): JsonObject? {
         val o = json.parseToJsonElement(call("GET", "/v2/keyring", null)).jsonObject
         return o["keyring"] as? JsonObject
+    }
+
+    /** Zapisuje własną stronę (nowa albo zmieniona) – od razu lokalnie, na serwer przy najbliższej synchronizacji. */
+    fun putSite(id: String, name: String, url: String, color: String) {
+        val v = JsonObject(mapOf("name" to JsonPrimitive(name), "url" to JsonPrimitive(url), "color" to JsonPrimitive(color)))
+        queue(Rec("s:site:$id", v, now() + data.offset))
+    }
+
+    fun removeSite(id: String) = queue(Rec("s:site:$id", null, now() + data.offset, del = true))
+
+    private fun queue(r: Rec) {
+        val d = data
+        save(d.copy(records = d.records + (r.k to r.copy(d = d.deviceId.orEmpty())), pending = d.pending.filter { it.k != r.k } + r))
     }
 
     /** Zaszyfrowane logowanie x:<id> z kopii rekordów. */

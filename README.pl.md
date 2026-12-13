@@ -53,7 +53,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   jak przy serwisach (tylko strony https). Prawy przycisk na kafelku albo Ustawienia → Konta serwisów
   pozwala ją zmienić lub usunąć. Na Android TV otwiera się we wbudowanej przeglądarce sterowanej pilotem
   (kursor przesuwany strzałkami, OK klika, Wstecz cofa), a telewizor zalogowany do serwera hasłem dostaje
-  też logowania z komputera. Na telefonie i w wersji w przeglądarce otwiera się w przeglądarce.
+  też logowania z komputera. Na telefonie i w wersji w przeglądarce otwiera się w przeglądarce. Z serwerem
+  synchronizacji strony dodasz, zmienisz i usuniesz też na telefonie (kafelek **+** albo Ustawienia → Twoje
+  strony; przytrzymaj kafelek, żeby go edytować) i w wersji w przeglądarce.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,

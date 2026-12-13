@@ -315,6 +315,42 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     // ---------- ustawienia ----------
 
+    // ---------- własne strony (kafelek „+”) ----------
+
+    /** Czy można dodawać strony: zapisują się na serwerze synchronizacji (wspólne z komputerem i TV). */
+    val canEditSites: Boolean get() = cloud.data.loggedIn
+
+    /** Zapis nowej (id = null) albo zmienionej strony. Zwraca komunikat błędu albo null. */
+    fun saveSite(id: String?, name: String, address: String): String? {
+        if (!cloud.data.loggedIn) return tr("Your own websites are saved on the sync server. Connect to it in Settings first.")
+        val url = app.watchmevod.core.data.Sites.normalizeUrl(address)
+        val others = cloud.customSites().filter { it.id != id }
+        when (app.watchmevod.core.data.Sites.check(url, if (id == null) others else others.filter { it.home == url })) {
+            "bad_url" -> return tr("Enter the website address, e.g. arte.tv.")
+            "exists" -> return tr("This website is already on the list.")
+            "too_many" -> return tr("You can add up to 50 websites.")
+        }
+        val home = url!!
+        val clean = app.watchmevod.core.data.Sites.cleanName(name).ifEmpty { app.watchmevod.core.data.Sites.nameFromUrl(home) }
+        val old = cloud.customSites().firstOrNull { it.id == id }
+        val color = old?.takeIf { it.home == home }?.color ?: app.watchmevod.core.data.Sites.colorFor(home)
+        cloud.putSite(id ?: app.watchmevod.core.data.Sites.newId(), clean, home, color)
+        afterSiteChange(if (id == null) tr("Added: {name}.", "name" to clean) else tr("Saved."))
+        return null
+    }
+
+    fun removeSite(id: String) {
+        val name = cloud.customSites().firstOrNull { it.id == id }?.name ?: return
+        cloud.removeSite(id)
+        afterSiteChange(tr("Removed: {name}.", "name" to name))
+    }
+
+    private fun afterSiteChange(message: String) {
+        _state.update { it.copy(services = allServices()) }
+        toast(message)
+        viewModelScope.launch { syncNow(quiet = true) }
+    }
+
     fun toggleMine(id: String) {
         val now = _state.value.mine.filterNot { it.startsWith("site-") }.toSet() // własne strony są zawsze „moje”
         val next = if (id in now) now - id else now + id

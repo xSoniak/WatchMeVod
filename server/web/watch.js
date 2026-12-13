@@ -76,6 +76,109 @@ function customSites() {
     .filter(Boolean);
 }
 
+// --- własne strony: te same zasady co desktop/src/main/sites.js (adres, nazwa, id) ---
+const SITE_PALETTE = ['#7C4DFF', '#00A8E1', '#E50914', '#1DB954', '#F47521', '#E6007E', '#0B3D91', '#FFB300', '#00897B', '#8E24AA'];
+
+function normalizeSiteUrl(text) {
+  let v = String(text || '').trim();
+  if (!v || /\s/.test(v)) return null;
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(v)) v = `https://${v}`;
+  try {
+    const u = new URL(v);
+    if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) return null;
+    if (!u.hostname.includes('.') && u.hostname !== 'localhost') return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+function siteName(url) {
+  const host = new URL(url).hostname.replace(/^www\./, '');
+  const main = host.split('.').slice(-2, -1)[0] || host;
+  return main.charAt(0).toUpperCase() + main.slice(1);
+}
+
+// Kolor z nazwy hosta (prosty skrót – panel bywa otwierany po http, bez crypto.subtle).
+function siteColor(url) {
+  let h = 0;
+  for (const ch of new URL(url).hostname) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return SITE_PALETTE[h % SITE_PALETTE.length];
+}
+
+const newSiteId = () => 'site-' + [...crypto.getRandomValues(new Uint8Array(5))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+let siteEditing = null; // id edytowanej strony albo null dla nowej
+
+function openSiteDialog(id = null) {
+  const site = id ? customSites().find((x) => x.id === id) : null;
+  siteEditing = site ? site.id : null;
+  $('#site-title').textContent = site ? t('Edit website') : t('Add website');
+  $('#site-url').value = site ? site.home : '';
+  $('#site-url').placeholder = 'arte.tv'; // przykład, bez tłumaczenia
+  $('#site-name').value = site ? site.name : '';
+  $('#site-err').textContent = '';
+  $('#site-remove').hidden = !site;
+  $('#site-dlg').showModal();
+  $('#site-url').focus();
+}
+
+async function saveSiteDialog() {
+  const url = normalizeSiteUrl($('#site-url').value);
+  const others = customSites().filter((x) => x.id !== siteEditing);
+  const err = !url ? t('Enter the website address, e.g. arte.tv.')
+    : others.some((x) => x.home === url) ? t('This website is already on the list.')
+    : !siteEditing && others.length >= 50 ? t('You can add up to 50 websites.') : null;
+  if (err) {
+    $('#site-err').textContent = err;
+    return;
+  }
+  const old = siteEditing && customSites().find((x) => x.id === siteEditing);
+  const name = $('#site-name').value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || siteName(url);
+  const color = old && old.home === url ? old.color : siteColor(url);
+  $('#site-dlg').close();
+  await putRecs([{ k: `s:site:${siteEditing || newSiteId()}`, v: { name, url, color } }]);
+  toast(siteEditing ? t('Saved.') : t('Added: {name}.', { name }));
+  refreshSites();
+}
+
+async function removeSite(id) {
+  const site = customSites().find((x) => x.id === id);
+  if (!site) return;
+  $('#site-dlg').close();
+  await putRecs([{ k: `s:site:${id}`, del: true }]);
+  toast(t('Removed: {name}.', { name: site.name }));
+  refreshSites();
+}
+
+function refreshSites() {
+  if (currentTab === 'start') renderStart();
+  else if (currentTab === 'settings') renderSettings();
+}
+
+function renderSiteList() {
+  const ul = $('#site-list');
+  ul.textContent = '';
+  for (const site of customSites()) {
+    const li = el('li');
+    const info = el('div', 'grow');
+    info.append(el('div', null, site.name), el('div', 'site-url', site.home));
+    const edit = el('button', 'ghost', t('Edit'));
+    edit.type = 'button';
+    edit.onclick = () => openSiteDialog(site.id);
+    li.append(logoEl(site), info, edit);
+    ul.append(li);
+  }
+}
+
+$('#site-add').onclick = () => openSiteDialog();
+$('#site-cancel').onclick = () => $('#site-dlg').close();
+$('#site-remove').onclick = () => siteEditing && removeSite(siteEditing);
+$('#site-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  saveSiteDialog();
+});
+
 const svcById = (id) => services[id] || customSites().find((s) => s.id === id);
 
 // --- adresy serwisów (Plex/Jellyfin z adresem własnego serwera, jak w aplikacji) ---
@@ -247,12 +350,18 @@ function renderPlatforms(p) {
   const box = $('#platforms');
   box.textContent = '';
   const mine = serviceList().filter((s) => p.mine.includes(s.id)).concat(customSites());
+  const add = el('button', 'svc add');
+  add.type = 'button';
+  add.title = t('Add website');
+  const plus = el('div', 'logo', '+');
+  add.append(plus, el('span', null, t('Add website')));
+  add.onclick = () => openSiteDialog();
   if (!mine.length) {
     const msg = el('p', 'muted', t('No platforms chosen. '));
     const go = el('button', 'ghost', t('Choose in Settings'));
     go.onclick = () => renderTab('settings');
     msg.append(go);
-    box.append(msg);
+    box.append(msg, add);
     return;
   }
   for (const svc of mine) {
@@ -264,6 +373,7 @@ function renderPlatforms(p) {
     if (svc.custom) a.title = t('Website');
     box.append(a);
   }
+  box.append(add);
 }
 
 async function renderStart() {
@@ -385,6 +495,7 @@ async function search(q) {
 // --- ustawienia wspólne z aplikacjami ---
 function renderSettings() {
   const p = prefs();
+  renderSiteList();
   const pick = $('#mine-pick');
   pick.textContent = '';
   for (const svc of serviceList()) {

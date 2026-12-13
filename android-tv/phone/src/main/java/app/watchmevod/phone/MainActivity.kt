@@ -80,6 +80,9 @@ class MainActivity : ComponentActivity() {
                                 onSettings = { app.show(Screen.SETTINGS) },
                                 onOpen = app::openService,
                                 onContinue = app::openContinue,
+                                canEditSites = app.canEditSites,
+                                onSaveSite = app::saveSite,
+                                onRemoveSite = app::removeSite,
                             )
                             Screen.SEARCH -> SearchScreen(
                                 state, app.visibleResults(state), padding,
@@ -98,6 +101,9 @@ class MainActivity : ComponentActivity() {
                                 onSyncNow = { lan.syncNow() },
                                 onUnpair = { app.unpair() },
                                 cloud = lan.wrap(app.cloudActions()),
+                                canEditSites = app.canEditSites,
+                                onSaveSite = app::saveSite,
+                                onRemoveSite = app::removeSite,
                             )
                         }
                     }

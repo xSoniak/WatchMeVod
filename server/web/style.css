@@ -115,3 +115,11 @@ a.chip:hover { border-color: var(--accent); }
   .card { padding: 16px; }
   .row.wrap > * { flex: 1 1 100%; }
 }
+
+/* własne strony */
+.svc.add { border-style: dashed; cursor: pointer; font: inherit; font-weight: 600; }
+.svc.add .logo { background: var(--navy-2); font-size: 22px; }
+button.danger { color: var(--err); margin-right: auto; }
+#site-dlg { width: min(420px, 92vw); }
+#site-dlg h2 { margin-top: 0; }
+#site-list li .site-url { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
