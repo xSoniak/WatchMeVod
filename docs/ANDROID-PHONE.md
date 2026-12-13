@@ -17,6 +17,8 @@ interfejs (Material 3 zamiast Compose for TV).
 - **Też na moim Plex / Jellyfin** (od 26.17.0): jak na TV – film z Twojej biblioteki dostaje przycisk
   „Twój serwer” i otwiera się w okienku WebView już zalogowany. Wymaga logowania hasłem i synchronizacji
   logowań na komputerze; zapytanie idzie równolegle z JustWatch (limit 3 s).
+  Telefon zalogowany do serwera przed 26.17.0 nie ma klucza konta – wtedy wyszukiwarka prosi, żeby raz
+  wylogować się z serwera i zalogować ponownie hasłem.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj
   „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
 - **Pasek na dole:** pastylkę zakładek można przeciągać palcem (wskaźnik jedzie za palcem, po puszczeniu

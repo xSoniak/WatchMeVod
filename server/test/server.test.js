@@ -161,6 +161,11 @@ test('panel i pliki statyczne', async (t) => {
   const r = await fetch(s.base + '/');
   assert.equal(r.status, 200);
   assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  // Skrypty i style z wersją w adresie (proxy z długim czasem pamięci nie poda starego pliku po aktualizacji).
+  const html = await r.text();
+  assert.match(html, /src="\/watch\.js\?v=[^"]+"/);
+  assert.match(html, /href="\/style\.css\?v=[^"]+"/);
+  assert.equal((await fetch(s.base + '/watch.js?v=1')).status, 200);
   const link = await fetch(s.base + '/link?code=ABCD-EFGH<x>', { redirect: 'manual' });
   assert.equal(link.headers.get('location'), '/#link=ABCD-EFGHx');
   assert.equal((await fetch(s.base + '/services.json')).status, 200);

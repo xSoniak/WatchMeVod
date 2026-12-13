@@ -335,7 +335,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
             val servers = withContext(Dispatchers.IO) { cloud.libraryServers(vault.load()) }
             libServers = servers
             _state.update { it.copy(search = it.search.copy(libraryAvailable = servers.isNotEmpty() || cloud.hasLibrary())) }
-            if (servers.isEmpty()) return@launch
+            if (servers.isEmpty()) {
+                // Logowanie z komputera jest, ale to urządzenie nie ma klucza konta (połączone kodem albo
+                // zalogowane przed 26.17.0): trzeba raz zalogować się hasłem.
+                val locked = cloud.libraryIds().map { LibError(it, "locked") }
+                _state.update { it.copy(search = it.search.copy(library = emptyList(), libraryErrors = locked)) }
+                return@launch
+            }
             _state.update { it.copy(search = it.search.copy(libraryLoading = true)) }
             val r = mediaLibrary.search(query, servers)
             _state.update { it.copy(search = it.search.copy(libraryLoading = false, library = r.items, libraryErrors = r.errors)) }
@@ -364,8 +370,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
         if (s.search.library.isNotEmpty()) parts += tr("on your server: {n}", "n" to s.search.library.size)
         for (e in s.search.libraryErrors) {
             val name = s.services.firstOrNull { it.id == e.serviceId }?.name ?: e.serviceId
-            parts += if (e.error == "signed_out") tr("{name}: sign in on the computer to search your library", "name" to name)
-            else tr("{name}: server not responding", "name" to name)
+            parts += when (e.error) {
+                "signed_out" -> tr("{name}: sign in on the computer to search your library", "name" to name)
+                "locked" -> tr("{name}: to search your library, sign out of the sync server in Settings and sign in again with your password", "name" to name)
+                else -> tr("{name}: server not responding", "name" to name)
+            }
         }
         return parts.joinToString("") { " · $it" }
     }

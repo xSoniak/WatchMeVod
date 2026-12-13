@@ -563,7 +563,10 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     /** Czy jest co najmniej jeden serwer z adresem i zapisanym logowaniem (bez odszyfrowania). */
-    fun hasLibrary(): Boolean = data.loggedIn && listOf("jellyfin", "plex").any { id ->
+    fun hasLibrary(): Boolean = libraryIds().isNotEmpty()
+
+    /** Serwery z adresem i zapisanym logowaniem (bez odszyfrowania). */
+    fun libraryIds(): List<String> = if (!data.loggedIn) emptyList() else listOf("jellyfin", "plex").filter { id ->
         data.records["s:serviceUrl:$id"]?.let { !it.del } == true && sealedLogin("lib:$id") != null
     }
 }

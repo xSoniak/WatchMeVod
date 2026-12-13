@@ -475,17 +475,22 @@ function sameTitle(lib, item) {
 }
 
 // Serwery z adresem i zapisanym logowaniem; adresy w kolejności: w domu najpierw, gdy panel jest w domu.
-function libServers() {
+function libConfigured() {
   return LIB_IDS.map((id) => {
     const v = val('s:serviceUrl:' + id);
     const o = typeof v === 'string' ? { local: v } : v || {};
     const local = normalizeServerUrl(o.local);
     const remote = normalizeServerUrl(o.remote);
-    let bases = (LOCAL_HOST.test(location.hostname) ? [local, remote] : [remote, local]).filter(Boolean);
-    if (location.protocol === 'https:') bases = bases.filter((b) => b.startsWith('https:')); // http zablokowałaby przeglądarka
-    return { id, bases, rec: val('x:lib:' + id) };
-  }).filter((s) => s.bases.length && s.rec);
+    const all = (LOCAL_HOST.test(location.hostname) ? [local, remote] : [remote, local]).filter(Boolean);
+    // Strona https nie może pytać adresu http (mixed content), więc takie adresy odpadają.
+    const bases = location.protocol === 'https:' ? all.filter((b) => b.startsWith('https:')) : all;
+    return { id, bases, all, rec: val('x:lib:' + id) };
+  }).filter((s) => s.all.length && s.rec);
 }
+
+const libServers = () => libConfigured().filter((s) => s.bases.length);
+// Serwery, których panel otwarty przez https nie zapyta, bo mają tylko adresy http.
+const libHttpOnly = () => libConfigured().filter((s) => !s.bases.length);
 
 const libraryOn = () => libServers().length > 0 && localStorage.getItem(WITH_LIB) !== '0';
 
@@ -570,8 +575,14 @@ function renderLibNote() {
   $('#lib-check').hidden = !libServers().length;
   $('#with-lib').checked = libraryOn();
   const errs = W.lib?.errors || [];
-  box.hidden = !errs.length && !W.lib?.items.length;
+  const httpOnly = W.query ? libHttpOnly() : [];
+  box.hidden = !errs.length && !W.lib?.items.length && !httpOnly.length;
   if (box.hidden) return;
+  for (const s of httpOnly) {
+    const name = services[s.id]?.name || s.id;
+    box.append(t('{name} has only an http address, which this https page can’t reach, so the library isn’t searched. In WatchMeVod on the computer give {name} an https “Away from home” address, or at home open the panel at its local http address.', { name }), ' ');
+  }
+  if (!errs.length && !W.lib?.items.length) return;
   const parts = [];
   if (W.lib.items.length) parts.push(t('On your server: {n}', { n: W.lib.items.length }));
   for (const e of errs.filter((x) => x.error !== 'locked')) {

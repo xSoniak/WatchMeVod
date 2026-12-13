@@ -337,7 +337,10 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       file = path.join(webDir, STATIC[p][0]);
       type = STATIC[p][1];
     }
-    const buf = fs.readFileSync(file);
+    let buf = fs.readFileSync(file);
+    // Wersja w adresach skryptów i stylów: proxy (np. Cloudflare z własnym czasem pamięci przeglądarki) nie poda
+    // po aktualizacji starego pliku, bo nowy index.html wskazuje nowy adres.
+    if (p === '/') buf = Buffer.from(buf.toString('utf8').replace(/(src|href)="\/([\w-]+\.(?:js|css))"/g, `$1="/$2?v=${encodeURIComponent(version)}"`));
     res.writeHead(200, {
       'content-type': type,
       'content-length': buf.length,
