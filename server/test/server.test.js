@@ -129,6 +129,27 @@ test('łączenie telewizora kodem', async (t) => {
   assert.equal((await s.call('POST', '/v2/link/poll', { pollId: st.pollId })).status, 410, 'token wydany raz');
 });
 
+test('łączenie kodem z kopertą klucza konta (serwer tylko przekazuje)', async (t) => {
+  const s = await start(t);
+  const pc = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;
+  const pub = 'A'.repeat(43);
+  const st = (await s.call('POST', '/v2/link/start', { deviceName: 'TV', kind: 'tv', pub })).body;
+  const chk = (await s.call('POST', '/v2/link/check', { userCode: st.userCode }, pc)).body;
+  assert.equal(chk.pub, pub);
+  assert.equal(chk.userCode, st.userCode);
+  const key = { v: 1, epk: 'B'.repeat(43), iv: 'C'.repeat(16), ct: 'D'.repeat(64), extra: 'x' };
+  assert.equal((await s.call('POST', '/v2/link/approve', { userCode: st.userCode, key }, pc)).body.keyed, true);
+  const done = (await s.call('POST', '/v2/link/poll', { pollId: st.pollId })).body;
+  assert.deepEqual(done.key, { v: 1, epk: key.epk, iv: key.iv, ct: key.ct });
+  // bez pub (starszy TV) i ze złym pub koperta nie przechodzi
+  for (const bad of [undefined, 'zly klucz']) {
+    const o = (await s.call('POST', '/v2/link/start', { deviceName: 'TV', kind: 'tv', pub: bad })).body;
+    assert.equal((await s.call('POST', '/v2/link/check', { userCode: o.userCode }, pc)).body.pub, null);
+    await s.call('POST', '/v2/link/approve', { userCode: o.userCode, key }, pc);
+    assert.equal((await s.call('POST', '/v2/link/poll', { pollId: o.pollId })).body.key, undefined);
+  }
+});
+
 test('klucz i zaszyfrowane logowania; reset hasła przez administratora', async (t) => {
   const s = await start(t);
   const admin = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;

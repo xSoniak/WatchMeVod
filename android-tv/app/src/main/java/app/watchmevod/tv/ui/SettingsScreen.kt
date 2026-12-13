@@ -326,7 +326,7 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                         Pill(tr("Sign in"), { if (!badAddress) cloud.login(address, user, pass) }, active = true)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(tr("Signing in with the password also brings your website sign-ins from the computer (they stay encrypted)."), fontSize = 13.sp, color = Wmv.muted)
+                    Text(tr("Sign-ins from the computer (websites, Plex / Jellyfin) reach the TV encrypted – after a password sign-in, or after a code approved on a device that knows your account password."), fontSize = 13.sp, color = Wmv.muted)
                 }
             }
         }

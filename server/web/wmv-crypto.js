@@ -258,6 +258,93 @@
     return ctr(rk, iv, ct);
   }
 
+  // ---------- X25519 (RFC 7748) + HKDF-SHA256: klucz konta dla telewizora łączonego kodem ----------
+  // Telewizor przy /v2/link/start podaje swój jednorazowy klucz publiczny; zatwierdzający szyfruje klucz konta
+  // pod ten klucz („koperta”), więc serwer, który ją przekazuje, nie może jej otworzyć.
+  const P25519 = (1n << 255n) - 19n;
+  const md = (a) => {
+    const r = a % P25519;
+    return r < 0n ? r + P25519 : r;
+  };
+  function powmod(b, e) {
+    let r = 1n;
+    b = md(b);
+    while (e > 0n) {
+      if (e & 1n) r = (r * b) % P25519;
+      b = (b * b) % P25519;
+      e >>= 1n;
+    }
+    return r;
+  }
+  const leToBig = (bytes) => {
+    let n = 0n;
+    for (let i = bytes.length - 1; i >= 0; i--) n = (n << 8n) | BigInt(bytes[i]);
+    return n;
+  };
+  const bigToLe = (n) => {
+    const out = new Uint8Array(32);
+    for (let i = 0; i < 32; i++) {
+      out[i] = Number(n & 255n);
+      n >>= 8n;
+    }
+    return out;
+  };
+  function x25519(k, u) {
+    const kb = Uint8Array.from(k);
+    kb[0] &= 248;
+    kb[31] &= 127;
+    kb[31] |= 64;
+    const ub = Uint8Array.from(u);
+    ub[31] &= 127;
+    const n = leToBig(kb);
+    const x1 = leToBig(ub) % P25519;
+    let x2 = 1n, z2 = 0n, x3 = x1, z3 = 1n, swap = 0n;
+    for (let t = 254n; t >= 0n; t--) {
+      const kt = (n >> t) & 1n;
+      swap ^= kt;
+      if (swap) {
+        [x2, x3] = [x3, x2];
+        [z2, z3] = [z3, z2];
+      }
+      swap = kt;
+      const A = md(x2 + z2), AA = (A * A) % P25519, B = md(x2 - z2), BB = (B * B) % P25519, E = md(AA - BB);
+      const C = md(x3 + z3), D = md(x3 - z3), DA = (D * A) % P25519, CB = (C * B) % P25519;
+      x3 = md((DA + CB) * (DA + CB));
+      z3 = md(x1 * md((DA - CB) * (DA - CB)));
+      x2 = (AA * BB) % P25519;
+      z2 = md(E * (AA + 121665n * E));
+    }
+    if (swap) {
+      [x2, x3] = [x3, x2];
+      [z2, z3] = [z3, z2];
+    }
+    return bigToLe(md(x2 * powmod(z2, P25519 - 2n)));
+  }
+  const BASE9 = (() => {
+    const b = new Uint8Array(32);
+    b[0] = 9;
+    return b;
+  })();
+  function hmac(key, msg) {
+    const { inner, outer } = hmacStates(key);
+    return sha256(sha256(msg, inner, 64), outer, 64);
+  }
+  function hkdf32(ikm, salt, info) {
+    const prk = hmac(salt, ikm);
+    const m = new Uint8Array(info.length + 1);
+    m.set(info);
+    m[info.length] = 1;
+    return hmac(prk, m);
+  }
+  const LINK_INFO = 'wmv-link-key v1';
+  function linkKek(shared, epk, pub) {
+    if (shared.every((b) => b === 0)) throw new Error('bad_pub');
+    const salt = new Uint8Array(64);
+    salt.set(epk);
+    salt.set(pub, 32);
+    return hkdf32(shared, salt, te.encode(LINK_INFO));
+  }
+
   // ---------- API: crypto.subtle, gdy jest; inaczej czysty JS ----------
   const subtle = () => (root.crypto && root.crypto.subtle) || null;
 
@@ -317,6 +404,28 @@
         return null;
       }
     },
-    _js: { sha256, pbkdf2Js, gcmSealJs, gcmOpenJs }, // dla testów
+    // Koperta z kluczem konta dla urządzenia łączonego kodem (pub z /v2/link/check). AAD = kod z ekranu TV.
+    async linkSeal(dek, pubB64, userCode) {
+      const pub = b64u.dec(pubB64);
+      if (pub.length !== 32) throw new Error('bad_pub');
+      const e = random(32);
+      const epk = x25519(e, BASE9);
+      const kek = linkKek(x25519(e, pub), epk, pub);
+      const iv = random(12);
+      return { v: 1, epk: b64u.enc(epk), iv: b64u.enc(iv), ct: b64u.enc(await seal(kek, iv, dek, 'wmv-link-key:' + userCode)) };
+    },
+    // Strona telewizora (w panelu nieużywana, dla testów i zgodności z Androidem).
+    linkKeyPair() {
+      const priv = random(32);
+      return { priv, pub: b64u.enc(x25519(priv, BASE9)) };
+    },
+    async linkOpen(priv, env, userCode) {
+      if (!env || env.v !== 1) throw new Error('bad_key');
+      const epk = b64u.dec(env.epk);
+      const pub = x25519(priv, BASE9);
+      const kek = linkKek(x25519(priv, epk), epk, pub);
+      return open(kek, b64u.dec(env.iv), b64u.dec(env.ct), 'wmv-link-key:' + userCode);
+    },
+    _js: { sha256, pbkdf2Js, gcmSealJs, gcmOpenJs, x25519, hkdf32 }, // dla testów
   };
 })(typeof window !== 'undefined' ? window : globalThis);

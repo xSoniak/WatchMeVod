@@ -77,7 +77,7 @@ class Links {
     for (const [id, l] of this.pending) if (t > l.expires) this.pending.delete(id);
   }
 
-  start({ deviceName, kind }) {
+  start({ deviceName, kind, pub = null }) {
     this.sweep();
     if (this.pending.size >= MAX_PENDING_LINKS) return null;
     let userCode;
@@ -86,7 +86,7 @@ class Links {
       userCode = `${pick()}-${pick()}`;
     } while ([...this.pending.values()].some((l) => l.userCode === userCode));
     const pollId = newToken();
-    this.pending.set(pollId, { userCode, deviceName, kind, expires: this.now() + LINK_TTL_MS, result: null });
+    this.pending.set(pollId, { userCode, deviceName, kind, pub, expires: this.now() + LINK_TTL_MS, result: null });
     return { pollId, userCode, expiresIn: LINK_TTL_MS / 1000, interval: 3 };
   }
 

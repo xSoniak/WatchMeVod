@@ -35,8 +35,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   się w kafelku serwera. Zapytanie idzie równolegle z JustWatch, więc wolny albo wyłączony serwer nie
   opóźnia wyników z serwisów. Działa na komputerze, telefonie, TV i w panelu www: komputer przekazuje
   logowanie do serwera pozostałym urządzeniom zaszyfrowane kluczem konta (opcja „synchronizuj
-  logowania”), dlatego telefon i TV muszą być zalogowane hasłem, a panel pyta o hasło raz na kartę
-  przeglądarki. Plex – z adresem własnego serwera.
+  logowania”). Telefon loguje się hasłem; telewizor połączony kodem QR dostaje klucz konta w zaszyfrowanej
+  kopercie od urządzenia, które kod zatwierdza (panel w telefonie pyta wtedy raz o hasło). Panel pyta o hasło
+  raz na kartę przeglądarki. Plex – z adresem własnego serwera.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
 - **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.
@@ -60,8 +61,8 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   zalogowany, a z serwerem synchronizacji logowanie trafia na Twoje inne komputery zaszyfrowane, tak samo
   jak przy serwisach (tylko strony https). Prawy przycisk na kafelku albo Ustawienia → Konta serwisów
   pozwala ją zmienić lub usunąć. Na Android TV otwiera się we wbudowanej przeglądarce sterowanej pilotem
-  (kursor przesuwany strzałkami, OK klika, Wstecz cofa), a telewizor zalogowany do serwera hasłem dostaje
-  też logowania z komputera. Na telefonie i w wersji w przeglądarce otwiera się w przeglądarce. Z serwerem
+  (kursor przesuwany strzałkami, OK klika, Wstecz cofa), a telewizor połączony z serwerem (hasłem albo kodem
+  zatwierdzonym z kluczem konta) dostaje też logowania z komputera. Na telefonie i w wersji w przeglądarce otwiera się w przeglądarce. Z serwerem
   synchronizacji strony dodasz, zmienisz i usuniesz też na telefonie (kafelek **+** albo Ustawienia → Twoje
   strony; przytrzymaj kafelek, żeby go edytować) i w wersji w przeglądarce.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
@@ -136,8 +137,8 @@ serwisu to jeden wpis w tym pliku.
 - Własne strony: na telefonie i w wersji w przeglądarce dodasz je tylko z serwerem synchronizacji (tam są
   zapisane). Wbudowana przeglądarka na TV korzysta z systemowego WebView: część serwisów odrzuca
   przeglądarki wbudowane w aplikacje, a odtwarzanie z zabezpieczeniem (Widevine) zależy od telewizora.
-  Logowania przechodzą między urządzeniami tylko dla stron https, a na TV tylko wtedy, gdy jest połączony
-  z serwerem hasłem.
+  Logowania przechodzą między urządzeniami tylko dla stron https, a na TV tylko wtedy, gdy ma klucz konta
+  (logowanie hasłem albo kod zatwierdzony z kluczem).
 
 ## Uruchomienie ze źródeł
 

@@ -78,13 +78,13 @@ data class ServerInfo(
 data class CloudUser(val id: String = "", val name: String = "", val admin: Boolean = false)
 
 @Serializable
-data class LoginResult(val token: String = "", val deviceId: String = "", val user: CloudUser = CloudUser(), val pending: Boolean = false)
+data class LoginResult(val token: String = "", val deviceId: String = "", val user: CloudUser = CloudUser(), val pending: Boolean = false, val key: JsonObject? = null)
 
 @Serializable
 data class LinkStart(val pollId: String, val userCode: String, val expiresIn: Int = 600, val interval: Int = 3)
 
 @Serializable
-data class LinkCheck(val deviceName: String = "", val kind: String = "")
+data class LinkCheck(val deviceName: String = "", val kind: String = "", val userCode: String = "", val pub: String? = null)
 
 @Serializable
 private data class SyncResponse(val cursor: Long, val full: Boolean = false, val changes: List<Rec> = emptyList(), val time: Long = 0, val deviceId: String = "")
@@ -452,29 +452,29 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     /** Łączenie kodem (telewizor): kod do pokazania i adres do kodu QR. */
-    suspend fun linkStart(address: String, deviceName: String, kind: String): Triple<LinkStart, ServerInfo, String> {
+    suspend fun linkStart(address: String, deviceName: String, kind: String, pub: String? = null): Triple<LinkStart, ServerInfo, String> {
         val (info, url) = probe(address)
         if (info.setup) throw CloudException("needs_setup")
-        val body = """{"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)}}"""
+        val body = """{"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)},"pub":${JsonPrimitive(pub)}}"""
         val l = json.decodeFromString(LinkStart.serializer(), request(url, "POST", "/v2/link/start", body, null))
         return Triple(l, info, url)
     }
 
-    /** null = jeszcze nikt nie zatwierdził. Po zatwierdzeniu urządzenie jest zalogowane. */
-    suspend fun linkPoll(info: ServerInfo, url: String, address: String, pollId: String): Boolean {
+    /** null = jeszcze nikt nie zatwierdził. Po zatwierdzeniu urządzenie jest zalogowane (wynik ma kopertę `key`, jeśli była). */
+    suspend fun linkPoll(info: ServerInfo, url: String, address: String, pollId: String): LoginResult? {
         val text = request(url, "POST", "/v2/link/poll", """{"pollId":${JsonPrimitive(pollId)}}""", null)
         val r = json.decodeFromString(LoginResult.serializer(), text)
-        if (r.pending || r.token.isEmpty()) return false
+        if (r.pending || r.token.isEmpty()) return null
         usingUrl = url
         adopt(info, address, r)
-        return true
+        return r
     }
 
     suspend fun linkCheck(code: String): LinkCheck =
         json.decodeFromString(LinkCheck.serializer(), call("POST", "/v2/link/check", """{"userCode":${JsonPrimitive(code)}}"""))
 
-    suspend fun linkApprove(code: String) {
-        call("POST", "/v2/link/approve", """{"userCode":${JsonPrimitive(code)}}""")
+    suspend fun linkApprove(code: String, key: JsonObject? = null) {
+        call("POST", "/v2/link/approve", """{"userCode":${JsonPrimitive(code)}${if (key != null) ",\"key\":$key" else ""}}""")
     }
 
     fun setUrls(text: String) {

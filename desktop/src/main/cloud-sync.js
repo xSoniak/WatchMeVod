@@ -50,6 +50,31 @@ function open(key, { iv, ct }, aad) {
   return Buffer.concat([d.update(buf.subarray(0, buf.length - 16)), d.final()]);
 }
 
+// Koperta z kluczem konta dla urządzenia łączonego kodem (protokół: shared/sync-protocol-v2.md, „Łączenie kodem”).
+const X25519_SPKI = Buffer.from('302a300506032b656e032100', 'hex');
+const LINK_INFO = 'wmv-link-key v1';
+const xPub = (raw) => crypto.createPublicKey({ key: Buffer.concat([X25519_SPKI, raw]), format: 'der', type: 'spki' });
+const linkKek = (shared, epk, pub) => {
+  if (shared.every((b) => b === 0)) throw new Error('bad_pub');
+  return Buffer.from(crypto.hkdfSync('sha256', shared, Buffer.concat([epk, pub]), LINK_INFO, 32));
+};
+
+function linkSeal(dek, pubB64, userCode) {
+  const pub = unb64u(pubB64);
+  if (pub.length !== 32) throw new Error('bad_pub');
+  const { privateKey, publicKey } = crypto.generateKeyPairSync('x25519');
+  const epk = publicKey.export({ format: 'der', type: 'spki' }).subarray(12);
+  const kek = linkKek(crypto.diffieHellman({ privateKey, publicKey: xPub(pub) }), epk, pub);
+  return { v: 1, epk: b64u(epk), ...seal(kek, dek, 'wmv-link-key:' + userCode) };
+}
+
+function linkOpen(privateKey, env, userCode) {
+  const epk = unb64u(env.epk);
+  const pub = crypto.createPublicKey(privateKey).export({ format: 'der', type: 'spki' }).subarray(12);
+  const kek = linkKek(crypto.diffieHellman({ privateKey, publicKey: xPub(epk) }), epk, pub);
+  return open(kek, env, 'wmv-link-key:' + userCode);
+}
+
 async function wrapKey(dek, password) {
   const salt = crypto.randomBytes(16);
   const kek = await deriveKek(password, salt, PBKDF2_ITER);
@@ -279,8 +304,13 @@ class CloudSync {
     return this.call('POST', '/v2/link/check', { userCode });
   }
 
+  // Gdy urządzenie podało klucz publiczny, a ten komputer zna klucz konta, przekazuje go w kopercie –
+  // telewizor połączony kodem też otworzy wtedy logowania (własne strony, Plex/Jellyfin).
   async approveLink(userCode) {
-    return this.call('POST', '/v2/link/approve', { userCode });
+    const c = await this.checkLink(userCode);
+    const dek = this.dek;
+    const key = c.pub && dek ? linkSeal(dek, c.pub, c.userCode || userCode) : undefined;
+    return this.call('POST', '/v2/link/approve', { userCode, key });
   }
 
   // ---------- pętla ----------
@@ -482,4 +512,4 @@ function shadowOf(r) {
   return out;
 }
 
-module.exports = { CloudSync, CloudError, wrapKey, unwrapKey, seal, open, EXTRA_COOKIE_DOMAINS };
+module.exports = { CloudSync, CloudError, wrapKey, unwrapKey, seal, open, linkSeal, linkOpen, EXTRA_COOKIE_DOMAINS };

@@ -25,20 +25,22 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
 - **Też na moim Plex / Jellyfin** (od 26.17.0): obok JustWatch, równolegle (limit 3 s, wyniki w pamięci
   5 min), telewizor pyta Twój serwer Jellyfin/Plex. Film z biblioteki dostaje przycisk „Twój serwer”,
   który otwiera tę pozycję we wbudowanej przeglądarce, już zalogowaną. Adres serwera i logowanie
-  przychodzą z komputera (rekord `x:lib:<id>`, zaszyfrowany kluczem konta), więc TV musi być połączony
-  **hasłem**, a na komputerze musi być włączona synchronizacja logowań.
+  przychodzą z komputera (rekord `x:lib:<id>`, zaszyfrowany kluczem konta), więc TV potrzebuje klucza konta
+  (patrz „Serwer synchronizacji” niżej), a na komputerze musi być włączona synchronizacja logowań.
 - **Własne strony** (dodane kafelkiem „+” na komputerze, telefonie albo w panelu, przychodzą z serwera synchronizacji, z ostrą ikoną strony albo literami): otwierają się
   we wbudowanej przeglądarce (`BrowserActivity`, systemowy WebView). Strzałki przesuwają kursor (przytrzymanie
   przyspiesza), przy krawędzi ekranu strona się przewija, OK klika, Wstecz cofa (najpierw wychodzi z pełnego
   ekranu), Kanał +/− przewija o ekran, Play/Pauza steruje filmem na stronie. Filmy z DRM (Widevine) dostają
-  zgodę na odtwarzanie. Logowania zostają w aplikacji. Telewizor zalogowany do serwera **hasłem** rozpakowuje
-  klucz logowań, trzyma go w Android Keystore i przy otwieraniu strony wgrywa jej logowanie z komputera
-  (`x:<id>`), jeśli strona nie jest jeszcze zalogowana. Przy połączeniu kodem klucza nie ma – logujesz się
-  na TV raz.
+  zgodę na odtwarzanie. Logowania zostają w aplikacji. Telewizor z kluczem konta trzyma go w Android Keystore
+  i przy otwieraniu strony wgrywa jej logowanie z komputera (`x:<id>`), jeśli strona nie jest jeszcze
+  zalogowana. Bez klucza logujesz się na TV raz.
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
   „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www
-  (QR otwiera panel z kodem), bez wpisywania hasła pilotem. Logowanie hasłem też jest dostępne.
+  (QR otwiera panel z kodem), bez wpisywania hasła pilotem. Od 26.18.0 telewizor dołącza do kodu jednorazowy
+  klucz publiczny, a urządzenie, które zatwierdza (komputer, telefon zalogowany hasłem albo panel – ten raz
+  pyta o hasło konta), odsyła mu klucz konta w zaszyfrowanej kopercie. Serwer jej nie otworzy. Dzięki temu TV
+  połączony kodem też ma Plex/Jellyfin w wyszukiwarce i logowania stron. Logowanie hasłem też jest dostępne.
   Co minutę, gdy aplikacja jest na ekranie, ustawienia i „Oglądaj dalej” są dociągane z serwera.
   Bez połączenia aplikacja działa na zapisanej kopii.
 - **Synchronizacja z komputerem bez serwera:** adres i 6-cyfrowy kod z WatchMeVod na PC

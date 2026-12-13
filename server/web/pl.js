@@ -65,6 +65,8 @@
     '{name}: server not responding': '{name}: serwer nie odpowiada',
     'Enter your account password once in this tab to search your Plex / Jellyfin.': 'Wpisz raz w tej karcie hasło konta, żeby szukać w Plex / Jellyfin.',
   '{name} has only an http address, which this https page can’t reach, so the library isn’t searched. In WatchMeVod on the computer give {name} an https “Away from home” address, or at home open the panel at its local http address.': '{name} ma tylko adres http, a ta strona działa przez https, więc biblioteka nie jest przeszukiwana. W WatchMeVod na komputerze dodaj dla {name} adres https „Poza domem” albo w domu otwórz panel pod lokalnym adresem http.',
+  'Connect the device “{device}” to the account {name}? Type your account password to also pass it your sign-ins from the computer (Plex / Jellyfin in search, your sites) – or leave it empty.': 'Połączyć urządzenie „{device}” z kontem {name}? Wpisz hasło konta, żeby przekazać mu też logowania z komputera (Plex / Jellyfin w wyszukiwarce, własne strony) – albo zostaw puste.',
+  'Connected with your sign-ins: {device}': 'Połączono razem z logowaniami: {device}',
   'Enter password': 'Wpisz hasło',
     'Your WatchMeVod account password (it stays in this browser tab):': 'Hasło konta WatchMeVod (zostaje tylko w tej karcie przeglądarki):',
     'Unlock': 'Odblokuj',

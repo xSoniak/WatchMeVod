@@ -196,9 +196,21 @@ async function linkDevice(code) {
   $('#link-err').textContent = '';
   try {
     const d = await api('POST', '/v2/link/check', { userCode: code });
-    if (!(await ask(t('Connect the device “{device}” to the account {name}?', { device: d.deviceName, name: me.user.name }), { ok: t('Connect') }))) return;
-    await api('POST', '/v2/link/approve', { userCode: code });
-    toast(t('Connected: {device}', { device: d.deviceName }));
+    const q = { device: d.deviceName, name: me.user.name };
+    // Urządzenie z kluczem publicznym (TV od 26.18.0) może dostać klucz konta – wtedy otworzy logowania z komputera
+    // (Plex/Jellyfin w wyszukiwarce, własne strony). Bez klucza w tej karcie pytamy o hasło; puste = bez logowań.
+    if (d.pub && !dataKey()) {
+      for (;;) {
+        const pw = await ask(t('Connect the device “{device}” to the account {name}? Type your account password to also pass it your sign-ins from the computer (Plex / Jellyfin in search, your sites) – or leave it empty.', q), { input: true, ok: t('Connect') });
+        if (pw === null) return;
+        if (!pw || (await keepKey(pw))) break;
+        toast(t('Wrong account name or password.'));
+      }
+    } else if (!(await ask(t('Connect the device “{device}” to the account {name}?', q), { ok: t('Connect') }))) return;
+    const dek = d.pub ? dataKey() : null;
+    const key = dek ? await WmvCrypto.linkSeal(dek, d.pub, d.userCode || code) : undefined;
+    await api('POST', '/v2/link/approve', { userCode: code, key });
+    toast(key ? t('Connected with your sign-ins: {device}', { device: d.deviceName }) : t('Connected: {device}', { device: d.deviceName }));
     $('#f-link').reset();
     renderTab('devices');
   } catch (e) {

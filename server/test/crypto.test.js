@@ -65,3 +65,31 @@ test('PBKDF2 600 000 w czystym JS – rozsądny czas', async () => {
   assert.ok(ms < 8000, `${ms} ms`);
   console.log(`# PBKDF2 600k (JS): ${ms} ms`);
 });
+
+test('X25519 (RFC 7748) i koperta klucza przy łączeniu kodem: panel ↔ komputer', async () => {
+  const h = (s) => Uint8Array.from(Buffer.from(s, 'hex'));
+  const nine = new Uint8Array(32);
+  nine[0] = 9;
+  const alice = h('77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a');
+  const bob = h('5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb');
+  assert.equal(hex(js._js.x25519(alice, nine)), '8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a');
+  assert.equal(hex(js._js.x25519(bob, nine)), 'de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f');
+  assert.equal(hex(js._js.x25519(alice, js._js.x25519(bob, nine))), '4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742');
+  // HKDF = Node
+  const ikm = crypto.randomBytes(32);
+  const salt = crypto.randomBytes(64);
+  assert.equal(hex(js._js.hkdf32(ikm, salt, new TextEncoder().encode('wmv-link-key v1'))), Buffer.from(crypto.hkdfSync('sha256', ikm, salt, 'wmv-link-key v1', 32)).toString('hex'));
+
+  const { linkSeal, linkOpen } = require('../../desktop/src/main/cloud-sync');
+  const dek = crypto.randomBytes(32);
+  // panel zatwierdza → telewizor (tu: Node) otwiera
+  const tv = crypto.generateKeyPairSync('x25519');
+  const tvPub = tv.publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64url');
+  const env = await js.linkSeal(dek, tvPub, 'ABCD-EFGH');
+  assert.equal(hex(linkOpen(tv.privateKey, env, 'ABCD-EFGH')), hex(dek));
+  assert.throws(() => linkOpen(tv.privateKey, env, 'ABCD-EFGX')); // inny kod = inna AAD
+  // komputer zatwierdza → strona TV w JS otwiera
+  const pair = js.linkKeyPair();
+  assert.equal(hex(await js.linkOpen(pair.priv, linkSeal(dek, pair.pub, 'WXYZ-2345'), 'WXYZ-2345')), hex(dek));
+  await assert.rejects(js.linkOpen(pair.priv, { ...env }, 'WXYZ-2345'));
+});

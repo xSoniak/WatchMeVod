@@ -8,7 +8,8 @@ const os = require('node:os');
 const path = require('node:path');
 const { Settings } = require('../src/main/settings');
 const { ContinueStore } = require('../src/main/continue');
-const { CloudSync, wrapKey, unwrapKey } = require('../src/main/cloud-sync');
+const { CloudSync, wrapKey, unwrapKey, linkOpen } = require('../src/main/cloud-sync');
+const crypto = require('node:crypto');
 const R = require('../src/main/cloud-records');
 const { createApp } = require('../../server/src/app');
 
@@ -171,4 +172,17 @@ test('logowanie do Jellyfin idzie zaszyfrowane jako x:lib:jellyfin i drugi kompu
   await A.cloud.syncNow();
   await B.cloud.syncNow();
   assert.equal(B.cloud.libraryLogin('jellyfin').token, 'nowy');
+});
+
+test('zatwierdzenie kodu TV przekazuje klucz konta w kopercie, której serwer nie otworzy', async (t) => {
+  const srv = await server(t);
+  const A = pc(t, 'A', fakeCookies());
+  await A.cloud.login(srv.url, 'ola', 'tajnehaslo1');
+  const tv = crypto.generateKeyPairSync('x25519');
+  const pub = tv.publicKey.export({ format: 'der', type: 'spki' }).subarray(12).toString('base64url');
+  const post = async (p, body) => (await fetch(srv.url + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
+  const st = await post('/v2/link/start', { deviceName: 'TV', kind: 'tv', pub });
+  assert.equal((await A.cloud.approveLink(st.userCode.toLowerCase())).keyed, true);
+  const done = await post('/v2/link/poll', { pollId: st.pollId });
+  assert.equal(linkOpen(tv.privateKey, done.key, st.userCode).toString('hex'), A.cloud.dek.toString('hex'));
 });

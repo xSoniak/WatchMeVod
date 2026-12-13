@@ -61,14 +61,14 @@ Administrator (`admin: true`) ma dodatkowo:
 
 ## Łączenie telewizora kodem (bez wpisywania hasła pilotem)
 
-1. TV wysyła `POST /v2/link/start` z `{ deviceName, kind: "tv" }` i dostaje `{ pollId, userCode: "ABCD-EFGH", expiresIn: 600, interval: 3 }`.
+1. TV wysyła `POST /v2/link/start` z `{ deviceName, kind: "tv", pub? }` i dostaje `{ pollId, userCode: "ABCD-EFGH", expiresIn: 600, interval: 3 }`. `pub` (od 26.18.0) to jednorazowy klucz publiczny X25519 urządzenia, 32 bajty w base64url.
 2. TV pokazuje `userCode` i kod QR z adresem `<serwer>/link?code=ABCD-EFGH`. Adres otwiera panel www, który po zalogowaniu pyta „Połączyć urządzenie …?”.
 3. Zatwierdzić może dowolne zalogowane urządzenie:
-   - `POST /v2/link/check` z `{ userCode }` zwraca `{ deviceName, kind }`;
-   - `POST /v2/link/approve` z `{ userCode }` zatwierdza.
+   - `POST /v2/link/check` z `{ userCode }` zwraca `{ deviceName, kind, userCode, pub }` (`userCode` w postaci kanonicznej, `pub` albo `null`);
+   - `POST /v2/link/approve` z `{ userCode, key? }` zatwierdza. `key` to koperta z kluczem danych konta (patrz niżej), którą serwer przekazuje bez zmian.
 4. TV co `interval` sekund wysyła `POST /v2/link/poll` z `{ pollId }` i dostaje kolejno:
    - `{ pending: true }`, dopóki nikt nie zatwierdził;
-   - po zatwierdzeniu, jednorazowo, to samo co przy logowaniu;
+   - po zatwierdzeniu, jednorazowo, to samo co przy logowaniu, a jeśli była koperta – także `key`;
    - `410 expired`, gdy kod wygasł.
 
 ## Synchronizacja
@@ -156,7 +156,8 @@ PUT /v2/keyring { keyring, replace? }   (409 keyring_exists, gdy już jest, a re
 - Rekord `x:<serviceId>` ma postać `{ v: 1, iv, ct, at }`, gdzie `ct` = AES-256-GCM(klucz danych, JSON listy ciasteczek, AAD = `x:<serviceId>`).
 
 Zachowanie urządzeń:
-- Klucz rozpakowuje tylko urządzenie zalogowane hasłem: komputer, telewizor (od 26.14.0) i telefon (od 26.17.0) – trzymają go w Android Keystore – oraz panel www (od 26.17.0, w `sessionStorage` karty, po jednorazowym wpisaniu hasła). Telewizor czyta logowania własnych stron (`x:site-…`), a telefon, TV i panel także `x:lib:<id>` do wyszukiwania w bibliotece; same nic do `x:` nie zapisują. Urządzenie połączone kodem klucza nie zna.
+- Koperta przy łączeniu kodem (od 26.18.0): zatwierdzający losuje parę X25519 (`epk`), liczy wspólny sekret z `pub` urządzenia, z niego HKDF-SHA256 (sól = `epk` ‖ `pub`, info `wmv-link-key v1`, 32 bajty), i szyfruje klucz danych AES-256-GCM z AAD `wmv-link-key:<userCode>`: `key = { v: 1, epk, iv, ct }`. Urządzenie otwiera ją swoim kluczem prywatnym, który nigdy nie opuszcza pamięci. Implementacje: `server/web/wmv-crypto.js` (czysty JS), `desktop/src/main/cloud-sync.js` (Node), `android-tv/core/.../LinkKey.kt`; testy na wektorach RFC 7748 i koperta Node → Kotlin.
+- Klucz rozpakowuje urządzenie zalogowane hasłem albo połączone kodem z kopertą: komputer, telewizor (od 26.14.0) i telefon (od 26.17.0) – trzymają go w Android Keystore – oraz panel www (od 26.17.0, w `sessionStorage` karty, po jednorazowym wpisaniu hasła). Telewizor czyta logowania własnych stron (`x:site-…`), a telefon, TV i panel także `x:lib:<id>` do wyszukiwania w bibliotece; same nic do `x:` nie zapisują. Urządzenie połączone kodem bez koperty (zatwierdzone przez urządzenie bez klucza albo starsza wersja) klucza nie zna.
 - Panel liczy PBKDF2 i AES-GCM przez `crypto.subtle`, a na zwykłym http (gdzie `crypto.subtle` nie istnieje) – własną implementacją w `server/web/wmv-crypto.js`, zgodną bajt w bajt (testy w `server/test/crypto.test.js`).
 - Przy zmianie hasła klient przepakowuje klucz i wysyła go w `POST /v2/password`. Bez tego, a także po resecie hasła przez administratora, serwer usuwa klucz i rekordy `x:`.
 - Komputer wgrywa logowanie z `x:` tylko do serwisu, w którym **nie jest** zalogowany, więc nigdy nie nadpisuje działającej sesji.

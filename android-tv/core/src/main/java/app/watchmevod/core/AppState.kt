@@ -622,8 +622,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
         linkJob = viewModelScope.launch {
             _state.update { it.copy(syncBusy = true, cloudMessage = tr("Connecting to the server…")) }
             val started: Triple<app.watchmevod.core.data.LinkStart, ServerInfo, String>
+            // Jednorazowa para kluczy: zatwierdzający może pod nią przekazać klucz konta (logowania z komputera).
+            val pair = app.watchmevod.core.data.LinkKey.keyPair()
             try {
-                started = cloud.linkStart(address, deviceName(), kind)
+                started = cloud.linkStart(address, deviceName(), kind, pair.pub)
             } catch (e: CloudException) {
                 _state.update { it.copy(syncBusy = false, cloudMessage = e.text) }
                 return@launch
@@ -636,8 +638,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
             while (System.currentTimeMillis() < expires) {
                 delay(l.interval.coerceAtLeast(2) * 1000L)
                 try {
-                    if (cloud.linkPoll(info, url, address, l.pollId)) {
-                        vault.clear() // kod nie daje klucza logowań – tylko hasło
+                    val r = cloud.linkPoll(info, url, address, l.pollId)
+                    if (r != null) {
+                        val dek = withContext(Dispatchers.Default) { app.watchmevod.core.data.LinkKey.open(pair.priv, r.key, l.userCode) }
+                        if (dek != null) vault.save(dek) else vault.clear() // bez koperty: logowania tylko po haśle
                         afterLogin()
                         return@launch
                     }
@@ -661,8 +665,17 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun cloudApprove(code: String) = viewModelScope.launch {
         try {
             val c = cloud.linkCheck(code)
-            cloud.linkApprove(code)
-            _state.update { it.copy(cloudMessage = tr("Device connected: {device}.", "device" to c.deviceName)) }
+            val dek = if (c.pub != null) vault.load() else null
+            val key = if (dek != null) withContext(Dispatchers.Default) {
+                runCatching { app.watchmevod.core.data.LinkKey.seal(dek, c.pub!!, c.userCode.ifEmpty { code }) }.getOrNull()
+            } else null
+            cloud.linkApprove(code, key)
+            val msg = when {
+                key != null -> tr("Device connected with your sign-ins: {device}.", "device" to c.deviceName)
+                c.pub != null -> tr("Device connected: {device}. To pass it your sign-ins (Plex / Jellyfin, your sites), sign in on this phone with your password and connect it again.", "device" to c.deviceName)
+                else -> tr("Device connected: {device}.", "device" to c.deviceName)
+            }
+            _state.update { it.copy(cloudMessage = msg) }
         } catch (e: CloudException) {
             _state.update { it.copy(cloudMessage = e.text) }
         }

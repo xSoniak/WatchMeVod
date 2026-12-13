@@ -90,6 +90,7 @@ Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści por
 - Po 10 nieudanych logowaniach z jednego adresu albo na jedno konto następuje blokada na 15 minut.
 - Logowania do serwisów są szyfrowane **na komputerze** kluczem z hasła konta (PBKDF2 + AES-256-GCM). Serwer zapisuje tylko szyfrogram.
 - Serwer widzi hasło w chwili logowania, więc poza domem używaj HTTPS.
+- Łączenie telewizora kodem QR może przekazać mu klucz konta: TV podaje jednorazowy klucz publiczny, zatwierdzający odsyła klucz konta zaszyfrowany pod niego (X25519 + AES-GCM). Serwer przekazuje tę kopertę, ale jej nie otworzy.
 - Panel www odszyfrowuje logowania (np. do Jellyfin/Plex) w karcie przeglądarki; klucz trzyma w `sessionStorage`, więc znika po zamknięciu karty. Zmiana hasła w panelu przepakowuje klucz także na zwykłym http.
 - Polityka CSP panelu pozwala na `connect-src`/`img-src` do dowolnego adresu http(s), bo przeglądarka pyta bezpośrednio Twój serwer Jellyfin/Plex o bibliotekę i okładki. Skrypty ładują się wyłącznie z serwera (`script-src 'self'`).
 - Każde urządzenie można wylogować w panelu (Urządzenia → Usuń).

@@ -35,8 +35,10 @@ and any browser through the sync server.
   server gets a "Your server" button that opens that exact item. Sign in once on the server's tile. The
   query runs alongside JustWatch, so a slow or switched-off server never delays the services' results.
   It works on the computer, phone, TV and in the browser panel: the computer sends the server sign-in to
-  the other devices encrypted with your account key (the "sync sign-ins" option), so the phone and TV need
-  a password sign-in, and the panel asks for the password once per browser tab. Plex needs your own
+  the other devices encrypted with your account key (the "sync sign-ins" option), The phone signs in with
+  the password; a TV connected with the QR code gets the account key in an encrypted envelope from the device
+  that approves the code (the panel on your phone then asks for the password once). The panel asks for the
+  password once per browser tab. Plex needs your own
   server's address.
 - **Chrome extensions** (e.g. Bitwarden, uBlock Origin Lite) from the Chrome Web Store or a pasted link.
   They work in every service and their icons sit in the service toolbar.
@@ -61,8 +63,8 @@ and any browser through the sync server.
   so you stay signed in, and with a sync server its sign-in travels to your other computers encrypted, just
   like the services' (https sites only). Right-click the tile or use Settings → Service accounts to edit
   or remove it. On the Android TV it opens in a built-in browser driven by the remote (a pointer moved with
-  the arrows, OK clicks, Back goes back), and a TV signed in to the server with the password also gets the
-  sign-ins from the computer. On the phone and in the browser version it opens in the web browser. With a
+  the arrows, OK clicks, Back goes back), and a TV connected to the server (with the password, or with a
+  code approved together with the account key) also gets the sign-ins from the computer. On the phone and in the browser version it opens in the web browser. With a
   sync server you can also add, edit and remove websites on the phone (the **+** tile or Settings → Your
   websites; hold a tile to edit it) and in the browser version.
 - **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
@@ -136,7 +138,8 @@ adding a service is one entry in that file.
 - Your own websites: on the phone and in the browser version they can be added only with a sync server
   (they are stored there). The TV's built-in browser uses the system WebView: some services refuse
   embedded browsers, and protected (Widevine) video depends on the TV itself. Sign-ins move between
-  devices only for https sites, and to the TV only when it is connected to the server with the password.
+  devices only for https sites, and to the TV only when it has the account key (password sign-in or a code
+  approved with the key).
 
 ## Running from source
 

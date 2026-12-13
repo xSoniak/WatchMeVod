@@ -214,7 +214,10 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
 
     // --- łączenie telewizora kodem ---
     ['POST', /^\/v2\/link\/start$/, (req, body) => {
-      const l = links.start({ deviceName: body.deviceName, kind: body.kind || 'tv' });
+      // pub: jednorazowy klucz publiczny X25519 urządzenia (32 B, base64url) – zatwierdzający może pod nim
+      // przekazać klucz konta (koperta „key” w odpowiedzi poll); serwer jej nie otworzy.
+      const pub = typeof body.pub === 'string' && /^[A-Za-z0-9_-]{43}$/.test(body.pub) ? body.pub : null;
+      const l = links.start({ deviceName: body.deviceName, kind: body.kind || 'tv', pub });
       if (!l) throw new HttpError(503, 'busy');
       return l;
     }],
@@ -230,15 +233,19 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       auth(req);
       const l = links.find(body.userCode);
       if (!l) throw new HttpError(404, 'bad_code');
-      return { deviceName: l.deviceName, kind: l.kind };
+      return { deviceName: l.deviceName, kind: l.kind, userCode: l.userCode, pub: l.pub };
     }],
 
     ['POST', /^\/v2\/link\/approve$/, (req, body) => {
       const { user } = auth(req);
       const l = links.find(body.userCode);
       if (!l) throw new HttpError(404, 'bad_code');
-      l.result = issueDevice(user, l);
-      return { ok: true, deviceName: l.deviceName };
+      const k = body.key;
+      const key = l.pub && k && typeof k === 'object' && k.v === 1 &&
+        [k.epk, k.iv, k.ct].every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{1,200}$/.test(x))
+        ? { v: 1, epk: k.epk, iv: k.iv, ct: k.ct } : undefined;
+      l.result = { ...issueDevice(user, l), ...(key ? { key } : {}) };
+      return { ok: true, deviceName: l.deviceName, keyed: !!key };
     }],
 
     // --- synchronizacja ---
