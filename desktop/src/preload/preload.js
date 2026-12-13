@@ -18,6 +18,11 @@ contextBridge.exposeInMainWorld('wmv', {
   info: () => invoke('app:info'),
   services: () => invoke('services:list'),
   settings: { get: () => invoke('settings:get'), update: (p) => invoke('settings:update', p) },
+  sites: {
+    add: (name, url) => invoke('sites:add', { name, url }),
+    update: (id, name, url) => invoke('sites:update', { id, name, url }),
+    remove: (id) => invoke('sites:remove', id),
+  },
   search: (q) => invoke('search', q),
   logos: { get: () => invoke('logos:get'), refresh: () => invoke('logos:refresh') },
   adblock: {
@@ -74,6 +79,7 @@ contextBridge.exposeInMainWorld('wmv', {
   on: {
     views: on('views'),
     settings: on('settings'),
+    services: on('services'),
     widevine: on('widevine'),
     sync: on('sync'),
     cloud: on('cloud'),

@@ -109,11 +109,12 @@ Zasady:
 | `s:continueAccount:<serviceId>` | `false` wyłącza import z konta serwisu | PC |
 | `s:adblock:<serviceId>` | `true` / `false` | PC |
 | `s:serviceUrl:<serviceId>` | adres własnego serwera (Jellyfin/Plex) | PC |
+| `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color }`; `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | PC |
 | `s:pauseOnLeave`, `s:remoteOverlay` | `true` / `false` | PC |
 | `c:<key>` | pozycja historii: `{ serviceId, url, title, subtitle, image, position, duration, updatedAt }` | PC |
 | `i:<serviceId>` | wynik importu z konta: `{ at, items: [ { key, serviceId, url, title, subtitle, image, position, duration, progress, updatedAt } ] }` | PC |
 | `h:<key>` | czas ukrycia pozycji („Usuń z listy”) | wszyscy |
-| `x:<serviceId>` | zaszyfrowane logowanie do serwisu, patrz niżej | PC |
+| `x:<serviceId>` | zaszyfrowane logowanie do serwisu (także własnej strony `site-…`, tylko ciasteczka https), patrz niżej | PC |
 
 Lista „Oglądaj dalej” powstaje na każdym urządzeniu tym samym algorytmem (`desktop/src/main/continue.js` → `list`):
 - źródła z `c:` i z włączonych `i:`;

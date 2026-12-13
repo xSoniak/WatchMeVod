@@ -140,7 +140,7 @@ private fun LazyGridScope.full(content: @Composable () -> Unit) =
 
 @Composable
 private fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit) {
-    val installed = service.id in state.installed
+    val installed = service.id in state.installed || service.custom
     val brand = Color(service.argb)
     Column(
         Modifier
@@ -157,7 +157,8 @@ private fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit) {
             service.name, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
-        if (!installed) Text(tr("not installed"), fontSize = 10.sp, color = Wmv.muted, maxLines = 1)
+        if (service.custom) Text(tr("website"), fontSize = 10.sp, color = Wmv.muted, maxLines = 1)
+        else if (!installed) Text(tr("not installed"), fontSize = 10.sp, color = Wmv.muted, maxLines = 1)
     }
 }
 

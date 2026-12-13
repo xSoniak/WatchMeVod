@@ -81,7 +81,10 @@
       "searchUrl": "https://www.primevideo.com/search?phrase={q}",
       "justwatch": [
         "amazonprimevideo",
-        "amazon"
+        "amazon",
+        "amazoncrunchyroll",
+        "amazonmubi",
+        "amazonfilmbox"
       ],
       "match": [
         "^amazon prime video",
@@ -304,6 +307,140 @@
       ],
       "match": [
         "^cda"
+      ],
+      "android": {
+        "packages": [],
+        "verified": false,
+        "phone": []
+      }
+    },
+    {
+      "id": "pilotwp",
+      "name": "Pilot WP",
+      "color": "#E6007E",
+      "drm": true,
+      "home": "https://pilot.wp.pl/",
+      "searchUrl": "https://pilot.wp.pl/szukaj/?q={q}",
+      "justwatch": [
+        "pilotwp"
+      ],
+      "match": [
+        "^pilot( wp)?$"
+      ],
+      "android": {
+        "packages": [
+          "pl.videostar"
+        ],
+        "verified": false,
+        "phone": [
+          "pl.videostar"
+        ]
+      }
+    },
+    {
+      "id": "rakuten",
+      "name": "Rakuten TV",
+      "color": "#BF0000",
+      "drm": true,
+      "home": "https://www.rakuten.tv/pl",
+      "searchUrl": "https://www.rakuten.tv/pl/search?q={q}",
+      "justwatch": [
+        "wuaki"
+      ],
+      "match": [
+        "^rakuten"
+      ],
+      "android": {
+        "packages": [
+          "tv.wuaki.apptv"
+        ],
+        "verified": false,
+        "phone": [
+          "tv.wuaki"
+        ]
+      }
+    },
+    {
+      "id": "mubi",
+      "name": "MUBI",
+      "color": "#001489",
+      "drm": true,
+      "home": "https://mubi.com/pl",
+      "searchUrl": "https://mubi.com/pl/search/films?query={q}",
+      "justwatch": [
+        "mubi"
+      ],
+      "match": [
+        "^mubi$"
+      ],
+      "android": {
+        "packages": [
+          "com.mubi"
+        ],
+        "verified": false,
+        "phone": [
+          "com.mubi"
+        ]
+      }
+    },
+    {
+      "id": "crunchyroll",
+      "name": "Crunchyroll",
+      "color": "#F47521",
+      "drm": true,
+      "home": "https://www.crunchyroll.com/",
+      "searchUrl": "https://www.crunchyroll.com/search?q={q}",
+      "justwatch": [
+        "crunchyroll"
+      ],
+      "match": [
+        "^crunchyroll$"
+      ],
+      "android": {
+        "packages": [
+          "com.crunchyroll.crunchyroid"
+        ],
+        "verified": false,
+        "phone": [
+          "com.crunchyroll.crunchyroid"
+        ]
+      }
+    },
+    {
+      "id": "filmbox",
+      "name": "FILMBOX+",
+      "color": "#D7192D",
+      "drm": true,
+      "home": "https://play.filmboxplus.stream/",
+      "searchUrl": null,
+      "justwatch": [
+        "filmbox"
+      ],
+      "match": [
+        "^filmbox\\+?( stream)?$"
+      ],
+      "android": {
+        "packages": [
+          "com.spiintl.tv.filmbox"
+        ],
+        "verified": false,
+        "phone": [
+          "com.spiintl.filmbox"
+        ]
+      }
+    },
+    {
+      "id": "cinobo",
+      "name": "Cinobo",
+      "color": "#F05A28",
+      "drm": true,
+      "home": "https://cinobo.com/pl",
+      "searchUrl": null,
+      "justwatch": [
+        "cinobo"
+      ],
+      "match": [
+        "^cinobo$"
       ],
       "android": {
         "packages": [],

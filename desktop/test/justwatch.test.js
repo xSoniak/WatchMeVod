@@ -132,3 +132,27 @@ test('logo spoza JustWatch: ikona z serwera użytkownika, potem logoUrl', async 
   assert.match(b.jellyfin, /^data:image\/png;base64,/);
   assert.ok(log.some((u) => u.startsWith('https://github.com/jellyfin.png')));
 });
+
+test('logo własnej strony: ikona strony, a gdy jej nie ma w HTML – /favicon.ico', async (t) => {
+  const { siteService } = require('../src/main/sites');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-logo-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const ICO = Buffer.from([0, 0, 1, 0, 1, 0, 16, 16, 0, 0, 1, 0, 32, 0]);
+  const log = [];
+  const fetchImpl = async (url, opts = {}) => {
+    url = String(url);
+    log.push(url);
+    if (opts.body) return { ok: true, status: 200, json: async () => ({ data: { packages: [] } }) };
+    if (url === 'https://kino.example.org/') return { ok: true, status: 200, url, text: async () => '<html><head><title>Kino</title></head></html>' };
+    if (url === 'https://kino.example.org/favicon.ico') return { ok: true, status: 200, url, arrayBuffer: async () => ICO.buffer.slice(ICO.byteOffset, ICO.byteOffset + ICO.length) };
+    return { ok: false, status: 404 };
+  };
+  const cfg = settings();
+  const site = siteService({ id: 'site-abcdef', name: 'Kino', url: 'https://kino.example.org/', color: '#123456' });
+  const jw = new JustWatch({ services, getSettings: () => cfg, fetchImpl });
+  const logos = new Logos({ dir: path.join(dir, 'cache'), getSettings: () => cfg, justwatch: jw, services: () => [site], fetchImpl });
+  const a = await logos.all();
+  assert.match(a['site-abcdef'], /^data:image\/x-icon;base64,/);
+  assert.ok(log.includes('https://kino.example.org/apple-touch-icon.png'), 'najpierw apple-touch-icon');
+  assert.ok(!log.some((u) => u.includes('justwatch')), 'własna strona nie pyta JustWatch o ikony');
+});

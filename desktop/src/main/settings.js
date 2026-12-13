@@ -20,6 +20,7 @@ const DEFAULTS = Object.freeze({
   continueWatching: { history: true, accounts: {} },
   continuePerService: 3, // „Oglądaj dalej”: najwyżej tyle pozycji z jednego serwisu (1–5), wspólne z TV
   serviceUrls: {}, // serviceId -> adres własnego serwera (Jellyfin)
+  customSites: [], // własne strony z kafelkiem „+”: [{ id, name, url, color, at }] (sites.js)
   updatedAt: 0, // znacznik zmian synchronizowanych (pola SYNCED)
   sync: { enabled: false, port: 47800, devices: [] }, // protokół 1: ten komputer jako serwer dla TV
   cloud: { urls: [], sessions: true }, // protokół 2: serwer WatchMeVod Sync (token i klucz w cloud-secret)

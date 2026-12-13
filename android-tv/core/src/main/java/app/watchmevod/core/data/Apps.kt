@@ -92,6 +92,10 @@ class Apps(private val context: Context) {
         return launch(app)
     }
 
+    /** Adres w przeglądarce (własna strona użytkownika). false = brak przeglądarki. */
+    fun openWeb(url: String): Boolean =
+        (url.startsWith("https://") || url.startsWith("http://")) && start(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+
     /** Strona aplikacji w sklepie Google Play (dla niezainstalowanego serwisu). */
     fun openStore(service: Service): Boolean {
         val pkg = (if (isTv) service.android.packages else service.android.phone).firstOrNull()

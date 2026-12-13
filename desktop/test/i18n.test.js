@@ -29,7 +29,7 @@ function usedKeys() {
   }
   const app = read('renderer/app.js');
   const block = (name) => app.slice(app.indexOf(`const ${name} = {`), app.indexOf('};', app.indexOf(`const ${name} = {`)));
-  for (const b of [block('KIND_LABEL'), block('CLOUD_ERRORS')]) for (const m of b.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(unq(m[1]));
+  for (const b of [block('KIND_LABEL'), block('CLOUD_ERRORS'), block('SITE_ERRORS')]) for (const m of b.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(unq(m[1]));
   keys.add(/const BAD_ADDR = '([^']+)'/.exec(app)[1]);
   // Błędy z procesu głównego i z importerów „Oglądaj dalej” (tłumaczone przy wyświetlaniu).
   for (const f of ['main/continue-import.js', 'main/extensions.js', ...fs.readdirSync(path.join(SRC, 'main/importers')).map((x) => `main/importers/${x}`)]) {

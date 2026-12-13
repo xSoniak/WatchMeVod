@@ -104,7 +104,7 @@ fun SettingsScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for ((i, s) in state.services.withIndex()) {
+                    for ((i, s) in state.services.filter { !it.custom }.withIndex()) {
                         val on = s.id in state.mine
                         val note = if (s.id in state.installed) "" else "  " + tr("· no app")
                         Pill((if (on) "✓  " else "") + s.name + note, { onToggle(s.id) },

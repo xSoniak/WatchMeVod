@@ -102,7 +102,7 @@ fun SettingsScreen(
                     fontSize = 13.sp, color = Wmv.muted,
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (s in state.services) {
+                    for (s in state.services.filter { !it.custom }) {
                         val on = s.id in state.mine
                         FilterChip(
                             selected = on,

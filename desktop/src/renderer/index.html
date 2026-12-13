@@ -242,6 +242,13 @@
       </div>
 
       <div class="card" data-tab="konta">
+        <h3 data-t>Your websites</h3>
+        <p class="muted" data-t>Sites you added with the “+” tile on the Start screen. They are shared with your other devices through the sync server.</p>
+        <div id="site-list" class="checks"></div>
+        <button id="site-add2" class="ghost" data-t>+ Add website</button>
+      </div>
+
+      <div class="card" data-tab="konta">
         <h3 data-t>Service sign-in data</h3>
         <p class="muted" data-t>Sign-ins to services are independent of each other. “Clear” signs you out of one service
           and removes its cookies and site data.</p>
@@ -263,6 +270,24 @@
       <div id="picker-list"></div>
       <button id="picker-cancel" class="ghost" data-t>Cancel</button>
     </div>
+  </div>
+
+  <div id="site-dlg" class="modal" hidden>
+    <form id="site-form" class="modal-card" role="dialog" aria-modal="true" aria-labelledby="site-title" autocomplete="off">
+      <h3 id="site-title" data-t>Add website</h3>
+      <p class="muted small-note" data-t>Any streaming or video site. It opens inside WatchMeVod like the other services and stays signed in; with a sync server, the sign-in travels encrypted to your other computers.</p>
+      <label class="field"><span data-t>Address</span>
+        <input id="site-url" type="text" inputmode="url" placeholder="e.g. example.com/watch" maxlength="500" required></label>
+      <label class="field"><span data-t>Name (optional)</span>
+        <input id="site-name" type="text" placeholder="e.g. My cinema" maxlength="40"></label>
+      <p class="err" id="site-err" role="alert"></p>
+      <div class="row modal-actions">
+        <button type="button" id="site-remove" class="ghost danger" hidden data-t>Remove</button>
+        <span class="grow"></span>
+        <button type="button" id="site-cancel" class="ghost" data-t>Cancel</button>
+        <button type="submit" id="site-save" class="primary" data-t>Add</button>
+      </div>
+    </form>
   </div>
 
   <div id="toast" hidden></div>

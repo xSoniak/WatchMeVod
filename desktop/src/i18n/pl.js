@@ -5,6 +5,27 @@
 
 (function (root) {
   const PL = {
+    // ---- własne strony (kafelek „+”)
+    'Your websites': 'Twoje strony',
+    'Sites you added with the “+” tile on the Start screen. They are shared with your other devices through the sync server.': 'Strony dodane kafelkiem „+” na ekranie Start. Przez serwer synchronizacji trafiają też na Twoje inne urządzenia.',
+    '+ Add website': '+ Dodaj stronę',
+    'Add website': 'Dodaj stronę',
+    'Any streaming or video site. It opens inside WatchMeVod like the other services and stays signed in; with a sync server, the sign-in travels encrypted to your other computers.': 'Dowolny serwis albo strona z filmami. Otwiera się w WatchMeVod jak inne serwisy i pamięta logowanie; z serwerem synchronizacji logowanie trafia (zaszyfrowane) na Twoje inne komputery.',
+    'Address': 'Adres',
+    'Name (optional)': 'Nazwa (opcjonalnie)',
+    'Add': 'Dodaj',
+    'e.g. example.com/watch': 'np. example.com/filmy',
+    'e.g. My cinema': 'np. Moje kino',
+    'Edit website': 'Zmień stronę',
+    '{name} added – it’s on the Start screen.': '{name} – dodano, kafelek jest na ekranie Start.',
+    'Remove {name}? Its sign-in on this computer is removed too.': 'Usunąć {name}? Logowanie do tej strony na tym komputerze też zniknie.',
+    '{name}: removed.': '{name}: usunięto.',
+    'Edit': 'Zmień',
+    'No websites yet.': 'Nie ma jeszcze żadnej strony.',
+    'That doesn’t look like a website address. Example: example.com or https://example.com/watch': 'To nie wygląda na adres strony. Przykład: example.com albo https://example.com/filmy',
+    'This website is already on your list.': 'Ta strona już jest na liście.',
+    'You can add up to 50 websites.': 'Można dodać najwyżej 50 stron.',
+    'This website no longer exists – it may have been removed on another device.': 'Tej strony już nie ma – może została usunięta na innym urządzeniu.',
     // ---- nagłówek i ekran Start
     'Search': 'Szukaj',
     'Settings': 'Ustawienia',

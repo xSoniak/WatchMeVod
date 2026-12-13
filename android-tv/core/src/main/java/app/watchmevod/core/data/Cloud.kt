@@ -198,6 +198,22 @@ object CloudRecords {
         return r
     }
 
+    /**
+     * Własne strony z komputera (rekordy s:site:<id>, zob. desktop/src/main/sites.js). Na telefonie i TV
+     * otwierają się w przeglądarce. Tylko http(s) i identyfikatory site-…
+     */
+    fun customSites(records: Map<String, Rec>): List<Service> = records.values
+        .filter { !it.del && it.k.startsWith("s:site:") }
+        .sortedBy { it.t }
+        .mapNotNull { r ->
+            val id = r.k.removePrefix("s:site:").takeIf { Regex("^site-[a-z0-9]{6,16}$").matches(it) } ?: return@mapNotNull null
+            val o = r.v as? JsonObject ?: return@mapNotNull null
+            val url = o.str("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return@mapNotNull null
+            val name = o.str("name")?.trim()?.take(40)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+            val color = o.str("color")?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#7C4DFF"
+            Service(id = id, name = name, color = color, home = url, custom = true)
+        }
+
     // ---------- „Oglądaj dalej” z rekordów: ten sam algorytm co desktop/src/main/continue.js ----------
 
     private data class Raw(
@@ -493,4 +509,6 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     fun continueList(): List<ContinueItem> = CloudRecords.continueList(data.records)
+
+    fun customSites(): List<Service> = if (data.loggedIn) CloudRecords.customSites(data.records) else emptyList()
 }

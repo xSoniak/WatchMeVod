@@ -61,6 +61,23 @@ function prefs() {
 
 const serviceList = () => Object.values(services);
 
+// Własne strony dodane w aplikacji na komputer (rekordy s:site:<id>); zawsze należą do „Moich platform”.
+function customSites() {
+  return Object.entries(W.recs)
+    .filter(([k, r]) => k.startsWith('s:site:') && !r.del && /^site-[a-z0-9]{6,16}$/.test(k.slice(7)))
+    .sort((a, b) => a[1].t - b[1].t)
+    .map(([k, r]) => {
+      const v = r.v || {};
+      const name = typeof v.name === 'string' ? v.name.trim().slice(0, 40) : '';
+      if (!name || typeof v.url !== 'string' || !/^https?:\/\//.test(v.url)) return null;
+      const color = /^#[0-9a-f]{6}$/i.test(v.color || '') ? v.color : '#7C4DFF';
+      return { id: k.slice(7), name, home: v.url, color, custom: true };
+    })
+    .filter(Boolean);
+}
+
+const svcById = (id) => services[id] || customSites().find((s) => s.id === id);
+
 // --- adresy serwisów (Plex/Jellyfin z adresem własnego serwera, jak w aplikacji) ---
 const LOCAL_HOST = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.(local|lan)$/;
 
@@ -200,7 +217,7 @@ function renderContinue(p) {
     return;
   }
   for (const it of items) {
-    const svc = services[it.serviceId] || { id: it.serviceId, name: it.serviceId };
+    const svc = svcById(it.serviceId) || { id: it.serviceId, name: it.serviceId };
     const tile = el('div', 'tile');
     const a = el('a', 'open');
     const url = /^https:\/\//.test(it.url || '') ? it.url : homeOf(svc);
@@ -229,7 +246,7 @@ function renderContinue(p) {
 function renderPlatforms(p) {
   const box = $('#platforms');
   box.textContent = '';
-  const mine = serviceList().filter((s) => p.mine.includes(s.id));
+  const mine = serviceList().filter((s) => p.mine.includes(s.id)).concat(customSites());
   if (!mine.length) {
     const msg = el('p', 'muted', t('No platforms chosen. '));
     const go = el('button', 'ghost', t('Choose in Settings'));
@@ -244,6 +261,7 @@ function renderPlatforms(p) {
     if (home) extLink(a, home);
     else a.title = t('Set the server address in the computer app (Settings → Service accounts).');
     a.append(logoEl(svc), el('span', null, svc.name));
+    if (svc.custom) a.title = t('Website');
     box.append(a);
   }
 }

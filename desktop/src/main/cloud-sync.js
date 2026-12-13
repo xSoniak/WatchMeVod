@@ -63,7 +63,7 @@ async function unwrapKey(ring, password) {
 
 class CloudSync {
   /**
-   * settings: Settings, cont: ContinueStore, serviceIds: string[],
+   * settings: Settings, cont: ContinueStore, serviceIds: string[] | () => string[],
    * secrets: { load(): obj|null, save(obj) } – token i klucz (w Electronie przez safeStorage),
    * cookies: { export(serviceId) -> lista|null, import(serviceId, lista), has(serviceId) } – logowania do serwisów,
    * onStatus(status)
@@ -72,7 +72,7 @@ class CloudSync {
     this.file = path.join(dir, 'cloud-state.json');
     this.settings = settings;
     this.cont = cont;
-    this.serviceIds = serviceIds;
+    this._serviceIds = serviceIds; // tablica albo funkcja (własne strony dochodzą w trakcie działania)
     this.secrets = secrets;
     this.cookies = cookies;
     this.deviceName = deviceName;
@@ -371,6 +371,10 @@ class CloudSync {
     } finally {
       this.applying = false;
     }
+  }
+
+  get serviceIds() {
+    return typeof this._serviceIds === 'function' ? this._serviceIds() : this._serviceIds;
   }
 
   // ---------- logowania do serwisów (x:) ----------

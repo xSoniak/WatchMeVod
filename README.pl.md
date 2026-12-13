@@ -47,6 +47,12 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   polski, gdy system jest po polsku, w przeciwnym razie angielski), „Polski” albo „English”. Wybór zostaje na danym
   urządzeniu (nie synchronizuje się). Teksty w kodzie są po angielsku, polski słownik: `desktop/src/i18n/pl.js`,
   `server/web/pl.js`, `android-tv/core/.../Pl.kt` – testy pilnują, by żadnego tekstu nie brakowało.
+- **Własne strony:** kafelek **+** na ekranie głównym dodaje dowolną stronę po adresie (nazwę i kolor
+  program uzupełnia sam, logo to ikona strony). Otwiera się w WatchMeVod tak jak serwisy, więc zostajesz
+  zalogowany, a z serwerem synchronizacji logowanie trafia na Twoje inne komputery zaszyfrowane, tak samo
+  jak przy serwisach (tylko strony https). Prawy przycisk na kafelku albo Ustawienia → Konta serwisów
+  pozwala ją zmienić lub usunąć. Na Androidzie i w wersji w przeglądarce jest wśród Twoich platform
+  i otwiera się w przeglądarce.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
@@ -95,7 +101,9 @@ do ich właścicieli; *Big Buck Bunny* © Blender Foundation (CC BY 3.0).</sub>
 ## Obsługiwane serwisy
 
 Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, Netia Go, TVP VOD,
-Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv albo własny serwer) oraz **Jellyfin** (własny serwer).
+Canal+, YouTube, Twitch, CDA, Pilot WP, Rakuten TV, MUBI, Crunchyroll, FILMBOX+, Cinobo,
+Plex (app.plex.tv albo własny serwer) oraz **Jellyfin** (własny serwer). Każdą inną stronę dodasz
+kafelkiem **+** jako własną.
 Adresy serwerów wpisujesz w Ustawienia → Konta serwisów; repozytorium nie zawiera żadnego adresu.
 Logo Jellyfina program bierze z Twojego serwera. Lista jest w [`shared/services.json`](shared/services.json); dodanie
 serwisu to jeden wpis w tym pliku.

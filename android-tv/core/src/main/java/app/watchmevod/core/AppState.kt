@@ -66,8 +66,8 @@ data class UiState(
     /** Łączenie kodem w toku (telewizor): kod do pokazania i adres do kodu QR. */
     val link: LinkView? = null,
 ) {
-    /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów. */
-    val mine: Set<String> get() = settings?.myPlatforms ?: installed.keys
+    /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów, plus własne strony. */
+    val mine: Set<String> get() = (settings?.myPlatforms ?: installed.keys) + services.filter { it.custom }.map { it.id }
 
     /** „Oglądaj dalej” do pokazania: najwyżej N pozycji z jednego serwisu, kolejność z komputera. */
     val contVisible: List<ContinueItem> get() = limitPerService(cont, settings?.continuePerService ?: 3)
@@ -122,10 +122,14 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** Ostatnia lista „oglądaj dalej” – widoczna od razu po starcie, zanim odpowie komputer. */
     private val contFile = java.io.File(app.filesDir, "continue.json")
 
+    /** Serwisy z services.json; własne strony z serwera synchronizacji dochodzą w allServices(). */
+    private var baseServices: List<Service> = emptyList()
+    private fun allServices(): List<Service> = baseServices + cloud.customSites()
+
     init {
-        val services = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
-        _state.update { it.copy(services = services) }
-        if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(), cloud = cloudView()) }
+        baseServices = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
+        _state.update { it.copy(services = baseServices) }
+        if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(), cloud = cloudView(), services = allServices()) }
         else runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s) } } }
         refreshApps()
@@ -187,9 +191,15 @@ class AppState(app: Application) : AndroidViewModel(app) {
     // ---------- kafelki ----------
 
     fun openService(service: Service) {
+        if (service.custom) return openWebsite(service, service.home)
         val app = _state.value.installed[service.id]
         if (apps.launch(app)) return
         notInstalled(service)
+    }
+
+    /** Własna strona (dodana na komputerze): w przeglądarce telefonu albo telewizora. */
+    private fun openWebsite(service: Service, url: String?) {
+        if (url == null || !apps.openWeb(url)) toast(tr("{name}: no web browser on {where} to open the website.", "name" to service.name, "where" to apps.deviceName))
     }
 
     private fun notInstalled(service: Service) {
@@ -204,6 +214,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun openContinue(item: ContinueItem) {
         val s = _state.value
         val service = s.services.firstOrNull { it.id == item.serviceId } ?: return
+        if (service.custom) return openWebsite(service, item.url)
         val app = s.installed[service.id] ?: return notInstalled(service)
         if (!apps.open(app, item.url)) toast(tr("{name}: couldn’t open the app.", "name" to service.name))
     }
@@ -267,7 +278,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     // ---------- ustawienia ----------
 
     fun toggleMine(id: String) {
-        val now = _state.value.mine
+        val now = _state.value.mine.filterNot { it.startsWith("site-") }.toSet() // własne strony są zawsze „moje”
         val next = if (id in now) now - id else now + id
         viewModelScope.launch {
             prefs.update(myPlatforms = next)
@@ -383,7 +394,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             val remote = cloud.sync(LocalSettings(p.myPlatforms, p.region, p.language, p.continuePerService, p.updatedAt))
             prefs.applyCloud(remote)
             _state.update {
-                it.copy(cont = cloud.continueList(), cloud = cloudView(), syncBusy = false,
+                it.copy(cont = cloud.continueList(), cloud = cloudView(), syncBusy = false, services = allServices(),
                     cloudMessage = if (quiet) it.cloudMessage else tr("Settings match the server."))
             }
             if (remote.region != null) loadLogos()
@@ -484,7 +495,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun cloudLogout() = viewModelScope.launch {
         cloud.logout()
-        _state.update { it.copy(cloud = null, cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
+        _state.update { it.copy(cloud = null, services = allServices(), cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
     }
 
     /** Adresy, z którymi łączy się synchronizacja (serwer i komputer) – do zgody na sieć lokalną. */

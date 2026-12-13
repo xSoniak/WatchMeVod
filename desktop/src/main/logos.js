@@ -23,6 +23,7 @@ function sniffMime(buf, fallback = 'image/png') { // fallback null = „to nie o
   if (buf.subarray(0, 4).toString() === 'RIFF' && buf.subarray(8, 12).toString() === 'WEBP') return 'image/webp';
   if (buf[0] === 0xff && buf[1] === 0xd8) return 'image/jpeg';
   if (/^\s*(<\?xml|<svg)/i.test(buf.subarray(0, 200).toString())) return 'image/svg+xml';
+  if (buf.length > 6 && buf[0] === 0 && buf[1] === 0 && buf[2] === 1 && buf[3] === 0) return 'image/x-icon'; // favicon.ico
   return fallback;
 }
 
@@ -34,8 +35,12 @@ class Logos {
     this.dir = dir; // pamięć podręczna pobranych logotypów
     this.getSettings = getSettings;
     this.justwatch = justwatch;
-    this.services = services;
+    this._services = services; // tablica albo funkcja (z własnymi stronami)
     this.fetch = fetchImpl;
+  }
+
+  get services() {
+    return typeof this._services === 'function' ? this._services() : this._services;
   }
 
   async download(url) {
@@ -54,17 +59,19 @@ class Logos {
     return null;
   }
 
-  // Ikona strony (apple-touch-icon / icon) – np. z własnego serwera Jellyfin. Tylko PNG/SVG/WebP/JPEG.
+  // Ikona strony (apple-touch-icon / icon) – z własnego serwera Jellyfin albo z własnej strony użytkownika.
+  // Najpierw ikony z <link> (największa), potem standardowe /apple-touch-icon.png i /favicon.ico.
   async siteIcon(pageUrl) {
     const res = await this.fetch(pageUrl, { signal: AbortSignal.timeout(4000) });
     if (!res.ok) return null;
-    const html = (await res.text()).slice(0, 200e3);
+    const html = (await res.text()).slice(0, 1e6);
     const links = [...html.matchAll(/<link\b[^>]*>/gi)].map((m) => m[0]);
     const attr = (tag, name) => (tag.match(new RegExp(`\\b${name}\\s*=\\s*["']([^"']*)["']`, 'i')) || [])[1] || '';
     const icons = links
-      .filter((t) => /\bicon\b/i.test(attr(t, 'rel')) && attr(t, 'href') && !/\.ico(\?|$)/i.test(attr(t, 'href')))
-      .map((t) => ({ href: attr(t, 'href'), size: parseInt(attr(t, 'sizes'), 10) || (/apple-touch/i.test(attr(t, 'rel')) ? 180 : 32) }))
+      .filter((t) => /\bicon\b/i.test(attr(t, 'rel')) && attr(t, 'href'))
+      .map((t) => ({ href: attr(t, 'href'), size: (parseInt(attr(t, 'sizes'), 10) || (/apple-touch/i.test(attr(t, 'rel')) ? 180 : 32)) - (/\.ico(\?|$)/i.test(attr(t, 'href')) ? 16 : 0) }))
       .sort((a, b) => b.size - a.size);
+    icons.push({ href: '/apple-touch-icon.png' }, { href: '/favicon.ico' });
     for (const icon of icons) {
       try {
         const buf = await this.download(new URL(icon.href, res.url || pageUrl).href);
@@ -91,6 +98,9 @@ class Logos {
     if (!buf && service.server) {
       const base = await this.serverOf(service).catch(() => null);
       if (base) buf = await this.siteIcon(base + service.server.webPath).catch(() => null);
+    }
+    if (!buf && service.custom && /^https:\/\//i.test(service.home || '')) {
+      buf = await this.siteIcon(service.home).catch(() => null); // własna strona: jej ikona
     }
     if (!buf && /^https:\/\//i.test(service.logoUrl || '')) {
       buf = await this.download(service.logoUrl).catch(() => null);
@@ -123,8 +133,8 @@ class Logos {
             logo = this.fromFolder(custom.replace(/^~(?=\/)/, process.env.HOME || '~'), s.id);
           }
         } else {
-          if (!icons) icons = await this.justwatch.packageIcons();
-          logo = await this.fromJustWatch(s, icons);
+          if (!icons && !s.custom) icons = await this.justwatch.packageIcons();
+          logo = await this.fromJustWatch(s, s.custom ? {} : icons);
         }
       } catch {
         /* jedno brakujące logo nie blokuje reszty */
@@ -132,6 +142,12 @@ class Logos {
       if (logo) out[s.id] = logo;
     }
     return out;
+  }
+
+  // Jedno logo do pobrania od nowa (np. własna strona zmieniła adres).
+  forget(id) {
+    this.failed.delete(id);
+    fs.rmSync(path.join(this.dir, `${id}.png`), { force: true });
   }
 
   clearCache() {

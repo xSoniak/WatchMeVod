@@ -4,6 +4,7 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { validSite } = require('./sites');
 
 // Ustawienia przenoszone 1:1 (klucz s:<nazwa>). Synchronizowane też z TV w protokole 1: pierwsze cztery.
 const PLAIN = ['myPlatforms', 'region', 'language', 'continuePerService', 'pauseOnLeave', 'remoteOverlay'];
@@ -41,10 +42,12 @@ function localRecords(settings, cont, serviceIds) {
   const cw = s.continueWatching || {};
   out['s:continueHistory'] = { v: cw.history !== false, t: 1 };
   for (const id of serviceIds) {
+    if (id.startsWith('site-')) continue; // własne strony: bez importu z konta i bez wspólnej blokady reklam
     out[`s:continueAccount:${id}`] = { v: cw.accounts?.[id] !== false, t: 1 };
     out[`s:adblock:${id}`] = { v: !!s.adblock?.[id], t: 1 };
   }
   for (const [id, v] of Object.entries(s.serviceUrls || {})) if (v) out[`s:serviceUrl:${id}`] = { v, t: 1 };
+  for (const site of s.customSites || []) out[`s:site:${site.id}`] = { v: { name: site.name, url: site.url, color: site.color }, t: site.at || 1 };
   for (const it of cont.history || []) out[`c:${it.key}`] = { v: historyValue(it), t: it.updatedAt || 1 };
   for (const [id, acc] of Object.entries(cont.accounts || {})) out[`i:${id}`] = { v: acc, t: acc.at || 1 };
   for (const [key, at] of Object.entries(cont.hidden || {})) out[`h:${key}`] = { v: at, t: at || 1 };
@@ -55,7 +58,7 @@ function localRecords(settings, cont, serviceIds) {
 // Rekordy innych urządzeń i nowszych wersji (nieznane klucze) zostają nietknięte.
 function managed(k) {
   if (k.startsWith('c:') || k.startsWith('i:') || k.startsWith('h:')) return true;
-  if (k.startsWith('s:serviceUrl:')) return true;
+  if (k.startsWith('s:serviceUrl:') || k.startsWith('s:site:')) return true;
   return false;
 }
 
@@ -88,6 +91,7 @@ function applyRemote(remote, { settings, cont }) {
   let cw = null;
   let adblock = null;
   let urls = null;
+  let sites = null;
   let v1Time = 0;
   let contChanged = false;
   const sessions = [];
@@ -118,6 +122,14 @@ function applyRemote(remote, { settings, cont }) {
         const id = name.slice('serviceUrl:'.length);
         if (v && typeof v === 'object') urls[id] = v;
         else delete urls[id];
+      } else if (name.startsWith('site:')) {
+        sites ||= [...(s.customSites || [])];
+        const id = name.slice('site:'.length);
+        const site = v === undefined ? null : validSite(id, { ...v, at: r.t });
+        const i = sites.findIndex((x) => x.id === id);
+        if (site && i >= 0) sites[i] = site;
+        else if (site) sites.push(site);
+        else if (v === undefined && i >= 0) sites.splice(i, 1);
       }
     } else if (k.startsWith('c:')) {
       const key = k.slice(2);
@@ -144,6 +156,7 @@ function applyRemote(remote, { settings, cont }) {
   if (cw) patch.continueWatching = cw;
   if (adblock) patch.adblock = adblock;
   if (urls) patch.serviceUrls = urls;
+  if (sites) patch.customSites = sites;
   // Telewizor połączony starym sposobem (protokół 1) też ma dostać zmianę: znacznik musi urosnąć.
   if (v1Time) patch.updatedAt = Math.max(s.updatedAt || 0, v1Time);
   return { settingsPatch: Object.keys(patch).length ? patch : null, contChanged, sessions };

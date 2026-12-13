@@ -18,6 +18,7 @@ const { CloudSync, EXTRA_COOKIE_DOMAINS } = require('./cloud-sync');
 const { ContinueStore, Covers, continueSettings } = require('./continue');
 const { AccountImport } = require('./continue-import');
 const desktopEntry = require('./desktop-entry');
+const { makeSite, cleanSites, siteService } = require('./sites');
 const I18n = require('../i18n/i18n');
 const { t } = I18n;
 
@@ -48,8 +49,13 @@ function send(channel, payload) {
   if (win && !win.isDestroyed()) win.webContents.send(channel, payload);
 }
 
+// Serwisy z services.json + własne strony użytkownika (kafelek „+”).
+function allServices() {
+  return [...services, ...cleanSites(settings.get().customSites).map(siteService)];
+}
+
 function serviceById(id) {
-  const s = services.find((x) => x.id === id);
+  const s = allServices().find((x) => x.id === id);
   if (!s) throw new Error(`Unknown service: ${id}`);
   return resolveService(s, settings.get().serviceUrls);
 }
@@ -71,7 +77,7 @@ async function probe(url) {
 
 // Serwis z adresem serwera wybranym automatycznie (w domu / poza domem).
 async function serviceFor(id) {
-  const s = services.find((x) => x.id === id);
+  const s = allServices().find((x) => x.id === id);
   if (!s) throw new Error(`Unknown service: ${id}`);
   return (await pickServer(s, settings.get().serviceUrls, probe)).service;
 }
@@ -197,7 +203,47 @@ function registerIpc() {
     chrome: process.versions.chrome,
     widevine,
   }));
-  ipcMain.handle('services:list', () => services.map(publicService));
+  ipcMain.handle('services:list', () => allServices().map(publicService));
+  // Własne strony: dodanie, zmiana nazwy/adresu, usunięcie (razem z jej danymi logowania na tym komputerze).
+  ipcMain.handle('sites:add', (_e, { name, url }) => {
+    const list = cleanSites(settings.get().customSites);
+    const { site, error } = makeSite({ name, url }, list);
+    if (error) return { error };
+    settings.update({ customSites: [...list, site] });
+    logos.forget?.(site.id);
+    return { site };
+  });
+  ipcMain.handle('sites:update', (_e, { id, name, url }) => {
+    const list = cleanSites(settings.get().customSites);
+    const i = list.findIndex((x) => x.id === id);
+    if (i < 0) return { error: 'not_found' };
+    const { site, error } = makeSite({ name, url }, list.filter((x) => x.id !== id));
+    if (error) return { error };
+    const changedUrl = site.url !== list[i].url;
+    list[i] = { ...list[i], name: site.name, url: site.url, color: changedUrl ? site.color : list[i].color, at: Date.now() };
+    settings.update({ customSites: list });
+    if (changedUrl) {
+      logos.forget?.(id);
+      if (views.views.has(id)) views.close(id);
+    }
+    return { site: list[i] };
+  });
+  ipcMain.handle('sites:remove', async (_e, id) => {
+    const list = cleanSites(settings.get().customSites);
+    const site = list.find((x) => x.id === id);
+    if (!site) return { error: 'not_found' };
+    if (views.views.has(id)) views.close(id);
+    // Dane logowania usuwamy tylko wtedy, gdy żaden inny serwis nie korzysta z tej samej domeny.
+    const base = baseDomain(site.url);
+    const shared = allServices().some((x) => x.id !== id && x.home && /^https?:/.test(x.home) && baseDomain(x.home) === base);
+    if (!shared) await views.clearData(siteService(site), [site.url]).catch(() => {});
+    cloud?.forgetSession(id);
+    settings.update({
+      customSites: list.filter((x) => x.id !== id),
+      myPlatforms: settings.get().myPlatforms.filter((x) => x !== id),
+    });
+    return { ok: true };
+  });
   ipcMain.handle('settings:get', () => settings.get());
   ipcMain.handle('settings:update', (_e, patch) => {
     const allowed = ['myPlatforms', 'region', 'language', 'uiLanguage', 'uiMode', 'logoSource', 'logoCustom', 'pauseOnLeave', 'remoteOverlay', 'continueWatching', 'continuePerService'];
@@ -412,7 +458,7 @@ app.whenReady().then(async () => {
     dir: path.join(app.getPath('userData'), 'logos'),
     getSettings: () => settings.get(),
     justwatch,
-    services,
+    services: () => allServices(),
     serverOf: async (s) => (s.server ? (await serviceFor(s.id)).serverBase || null : null),
   });
   cont = new ContinueStore({ dir: app.getPath('userData') });
@@ -434,13 +480,19 @@ app.whenReady().then(async () => {
     dir: app.getPath('userData'),
     settings,
     cont,
-    serviceIds: services.map((x) => x.id),
+    serviceIds: () => allServices().map((x) => x.id),
     deviceName: `WatchMeVod – ${os.hostname()}`.slice(0, 60),
     secrets: cloudSecrets(path.join(app.getPath('userData'), 'cloud-secret.json')),
     cookies: serviceCookies(),
     onStatus: (st) => send('cloud', st),
   });
+  let sitesKey = JSON.stringify(settings.get().customSites || []);
   settings.onChange((s) => {
+    const k = JSON.stringify(s.customSites || []);
+    if (k !== sitesKey) {
+      sitesKey = k;
+      send('services', allServices().map(publicService));
+    }
     applyLang();
     send('settings', s);
     send('continue', cont.list(s));
@@ -480,7 +532,7 @@ function cloudSecrets(file) {
 // Serwery domowe (Plex, Jellyfin) pomijamy: tam logowanie jest w pamięci strony, nie w ciasteczkach.
 function serviceCookies() {
   const domainsOf = (id) => {
-    const s = services.find((x) => x.id === id);
+    const s = allServices().find((x) => x.id === id);
     if (!s || s.server || !/^https:/.test(s.home)) return null;
     return [baseDomain(s.home), ...(EXTRA_COOKIE_DOMAINS[id] || [])];
   };

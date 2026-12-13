@@ -141,4 +141,21 @@ class CloudTest {
         assertEquals("192.168.1.20:48000" to "wmv.example.com", CloudRecords.splitFields(listOf("https://wmv.example.com", "http://192.168.1.20:48000")))
         assertEquals("" to "wmv.example.com:8443", CloudRecords.splitFields(listOf("https://wmv.example.com:8443")))
     }
+
+    @Test fun customSitesFromRecords() {
+        val recs = listOf(
+            rec("s:site:site-0a1b2c3d4e", """{"name":"Arte","url":"https://www.arte.tv/pl","color":"#FA481C"}""", 20),
+            rec("s:site:site-ffffffffff", """{"name":"Old","url":"https://old.example.com","color":"#000000"}""", 10),
+            rec("s:site:site-1111111111", """{"name":"Bad","url":"javascript:alert(1)"}""", 30),
+            rec("s:site:Site-UPPER0000", """{"name":"Bad id","url":"https://example.com"}""", 30),
+            rec("s:site:site-2222222222", """{"name":"","url":"https://example.com"}""", 30),
+            rec("s:site:site-3333333333", """{"name":"No colour","url":"http://example.com"}""", 40),
+        ).associateBy { it.k }.toMutableMap()
+        recs["s:site:site-ffffffffff"] = recs.getValue("s:site:site-ffffffffff").copy(del = true)
+        val sites = CloudRecords.customSites(recs)
+        assertEquals(listOf("site-0a1b2c3d4e", "site-3333333333"), sites.map { it.id })
+        assertTrue(sites.all { it.custom })
+        assertEquals("https://www.arte.tv/pl", sites[0].home)
+        assertEquals("#7C4DFF", sites[1].color)
+    }
 }

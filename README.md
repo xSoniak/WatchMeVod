@@ -48,6 +48,12 @@ and any browser through the sync server.
   Polish when the system is in Polish, English otherwise), "Polski" or "English". The choice is per device
   (not synced). Strings in the code are English; the Polish dictionaries are `desktop/src/i18n/pl.js`,
   `server/web/pl.js` and `android-tv/core/.../Pl.kt`, and tests make sure no string is missing.
+- **Your own websites:** the **+** tile on the home screen adds any site by its address (a name and a
+  colour are filled in, the logo is the site's own icon). It opens inside WatchMeVod like the services do,
+  so you stay signed in, and with a sync server its sign-in travels to your other computers encrypted, just
+  like the services' (https sites only). Right-click the tile or use Settings → Service accounts to edit
+  or remove it. On Android and in the browser version it appears among your platforms and opens in the
+  browser.
 - **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away
@@ -95,7 +101,9 @@ and any browser through the sync server.
 ## Supported services
 
 Netflix, HBO Max, Disney+, Prime Video, Apple TV+, SkyShowtime, Player, Polsat Box Go, Netia Go, TVP VOD,
-Canal+, YouTube, Twitch, CDA, Plex (app.plex.tv or your own server) and **Jellyfin** (your own server).
+Canal+, YouTube, Twitch, CDA, Pilot WP, Rakuten TV, MUBI, Crunchyroll, FILMBOX+, Cinobo,
+Plex (app.plex.tv or your own server) and **Jellyfin** (your own server). Anything else can be added as
+your own website with the **+** tile.
 You enter server addresses in Settings → Service accounts; the repository contains no addresses.
 The Jellyfin logo is taken from your server. The list lives in [`shared/services.json`](shared/services.json);
 adding a service is one entry in that file.

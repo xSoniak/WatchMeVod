@@ -35,6 +35,7 @@
     'Remove from list: {title}': 'Usuń z listy: {title}',
     'No platforms chosen. ': 'Nie wybrano platform. ',
     'Choose in Settings': 'Wybierz w Ustawieniach',
+    'Website': 'Strona',
     'Set the server address in the computer app (Settings → Service accounts).': 'Ustaw adres serwera w aplikacji na komputerze (Ustawienia → Konta serwisów).',
 
     // ---- wyszukiwarka

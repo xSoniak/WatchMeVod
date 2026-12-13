@@ -45,7 +45,8 @@ function toast(msg, ms = 3500) {
 
 
 const svc = (id) => state.services.find((s) => s.id === id);
-const isMine = (id) => state.settings.myPlatforms.includes(id);
+// Własne strony (kafelek „+”) są zawsze „moje” – żeby je schować, usuwa się je.
+const isMine = (id) => id.startsWith('site-') || state.settings.myPlatforms.includes(id);
 
 // ---------- ekrany ----------
 
@@ -80,6 +81,7 @@ function tile(s) {
       'data-focus': true,
       title: s.name + (s.drm ? '' : t(' (no DRM)')) + (open ? t(' – open') : ''),
       onclick: () => openService(s.id),
+      oncontextmenu: s.custom ? (e) => { e.preventDefault(); openSiteDialog(s.id); } : undefined,
       onmouseenter: () => ambient(s.color),
       onfocus: () => ambient(s.color),
     },
@@ -89,6 +91,78 @@ function tile(s) {
         : h('span', { class: 'tile-mono', 'aria-hidden': 'true' }, s.name.slice(0, 1)),
       h('span', { class: 'tile-name' }, s.name)),
     open ? h('span', { class: 'tile-dot' }, t('open')) : null,
+  );
+}
+
+// Kafelek „+”: własna strona z własnym adresem.
+function addTile() {
+  return h('button', {
+    class: 'tile tile-add', 'data-id': '+', 'data-focus': true, title: t('Add website'),
+    onclick: () => openSiteDialog(), onmouseenter: () => ambient('#7c4dff'), onfocus: () => ambient('#7c4dff'),
+  }, h('span', { class: 'tile-inner' },
+    h('span', { class: 'tile-mono', 'aria-hidden': 'true' }, '+'),
+    h('span', { class: 'tile-name' }, t('Add website'))));
+}
+
+const SITE_ERRORS = {
+  bad_url: 'That doesn’t look like a website address. Example: example.com or https://example.com/watch',
+  exists: 'This website is already on your list.',
+  too_many: 'You can add up to 50 websites.',
+  not_found: 'This website no longer exists – it may have been removed on another device.',
+};
+
+// Okno dodawania / zmiany własnej strony. id = zmiana istniejącej.
+function openSiteDialog(id = null) {
+  const s = id ? svc(id) : null;
+  state.siteEdit = id;
+  state.siteReturn = document.activeElement;
+  $('#site-title').textContent = s ? t('Edit website') : t('Add website');
+  $('#site-save').textContent = s ? t('Save') : t('Add');
+  $('#site-url').value = s ? s.home : '';
+  $('#site-name').value = s ? s.name : '';
+  $('#site-err').textContent = '';
+  $('#site-remove').hidden = !s;
+  $('#site-dlg').hidden = false;
+  $('#site-url').focus();
+}
+
+function closeSiteDialog() {
+  $('#site-dlg').hidden = true;
+  state.siteEdit = null;
+  state.siteReturn?.focus?.();
+}
+
+async function saveSiteDialog() {
+  const url = $('#site-url').value;
+  const name = $('#site-name').value;
+  const id = state.siteEdit;
+  const res = id ? await wmv.sites.update(id, name, url) : await wmv.sites.add(name, url);
+  if (res.error) {
+    $('#site-err').textContent = t(SITE_ERRORS[res.error] || res.error);
+    return;
+  }
+  closeSiteDialog();
+  toast(id ? t('{name}: saved.', { name: res.site.name }) : t('{name} added – it’s on the Start screen.', { name: res.site.name }));
+}
+
+async function removeSite(id) {
+  const s = svc(id);
+  if (!s) return;
+  if (!confirm(t('Remove {name}? Its sign-in on this computer is removed too.', { name: s.name }))) return;
+  await wmv.sites.remove(id);
+  if (!$('#site-dlg').hidden) closeSiteDialog();
+  toast(t('{name}: removed.', { name: s.name }));
+}
+
+function renderSites() {
+  const sites = state.services.filter((x) => x.custom);
+  $('#site-list').replaceChildren(
+    ...(sites.length ? sites.map((x) =>
+      h('div', { class: 'check site-row', style: { '--c': x.color } },
+        h('b', {}, x.name), h('span', { class: 'muted site-url' }, x.home),
+        h('button', { class: 'ghost small', onclick: () => openSiteDialog(x.id) }, t('Edit')),
+        h('button', { class: 'ghost small danger', onclick: () => removeSite(x.id) }, t('Remove'))))
+      : [h('p', { class: 'muted' }, t('No websites yet.'))]),
   );
 }
 
@@ -104,6 +178,7 @@ function renderStart() {
   const focusedId = document.activeElement?.closest?.('.tile')?.dataset.id;
   $('#tiles-mine').replaceChildren(
     ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, t('No platforms chosen yet – pick them in Settings and they will show up here.'))]),
+    addTile(),
   );
   $('#tiles-others').replaceChildren(...others.map(tile));
   if (focusedId) $(`.tile[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
@@ -395,7 +470,7 @@ function renderSettings() {
   $('#ui-language').value = s.uiLanguage || 'system';
   syncPickers();
   $('#platform-checks').replaceChildren(
-    ...state.services.map((x) =>
+    ...state.services.filter((x) => !x.custom).map((x) =>
       h('label', { class: 'check', style: { '--c': x.color } },
         h('input', {
           type: 'checkbox',
@@ -424,6 +499,7 @@ function renderSettings() {
   renderAdblock();
   renderExtensions();
   renderServers();
+  renderSites();
   $('#svc-data').replaceChildren(
     ...state.services.map((x) =>
       h('div', { class: 'check' }, x.name,
@@ -798,6 +874,14 @@ async function init() {
   });
   enhanceSelects();
   $('#picker-cancel').addEventListener('click', () => closePicker());
+  $('#site-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    saveSiteDialog();
+  });
+  $('#site-cancel').addEventListener('click', () => closeSiteDialog());
+  $('#site-remove').addEventListener('click', () => removeSite(state.siteEdit));
+  $('#site-dlg').addEventListener('click', (e) => e.target.id === 'site-dlg' && closeSiteDialog());
+  $('#site-add2').addEventListener('click', () => openSiteDialog());
   $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
   $('#only-mine').addEventListener('change', renderResults);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
@@ -880,6 +964,13 @@ async function init() {
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (!$('#site-dlg').hidden) {
+      if (e.key === 'Escape' || e.key === 'BrowserBack') {
+        e.preventDefault();
+        closeSiteDialog();
+      }
+      return;
+    }
     if (state.picker) {
       if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
         e.preventDefault();
@@ -899,6 +990,11 @@ async function init() {
   });
 
   wmv.on.views(renderViews);
+  wmv.on.services((list) => {
+    state.services = list;
+    loadLogos();
+    if (state.screen === 'settings') renderSettings();
+  });
   wmv.on.settings((s) => {
     state.settings = s;
     renderStart();

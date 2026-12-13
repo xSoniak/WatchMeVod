@@ -195,7 +195,7 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
             scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
         ) {
             Box(
-                Modifier.fillMaxSize().alpha(if (app == null && !focused) .5f else 1f)
+                Modifier.fillMaxSize().alpha(if (app == null && !service.custom && !focused) .5f else 1f)
                     .background(Brush.verticalGradient(listOf(brand.copy(alpha = .55f), Wmv.navy))),
                 contentAlignment = Alignment.Center,
             ) {
@@ -217,7 +217,8 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
         }
         Spacer(Modifier.height(8.dp))
         Text(service.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text)
-        if (app == null) Text(tr("Not installed"), fontSize = 12.sp, color = Wmv.muted)
+        if (service.custom) Text(tr("Website"), fontSize = 12.sp, color = Wmv.muted)
+        else if (app == null) Text(tr("Not installed"), fontSize = 12.sp, color = Wmv.muted)
     }
 }
 
