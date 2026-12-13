@@ -64,7 +64,22 @@ function validSite(id, v) {
   const name = cleanName(v.name);
   if (!url || !name) return null;
   const color = /^#[0-9a-f]{6}$/i.test(v.color || '') ? v.color : colorFor(url);
-  return { id, name, url, color, at: Number.isFinite(v.at) ? v.at : 1 };
+  const site = { id, name, url, color, at: Number.isFinite(v.at) ? v.at : 1 };
+  const icon = validIcon(v.icon);
+  if (icon) site.icon = icon;
+  return site;
+}
+
+// Adres ikony strony (favicon w dobrej jakości, znaleziony przez site-icon.js na dowolnym urządzeniu).
+function validIcon(text) {
+  const t = String(text || '');
+  if (!t || t.length > 600) return null;
+  try {
+    const u = new URL(t);
+    return /^https?:$/.test(u.protocol) && !u.username && !u.password ? u.href : null;
+  } catch {
+    return null;
+  }
 }
 
 function cleanSites(list) {
@@ -93,8 +108,9 @@ function siteService(site) {
     match: [],
     _match: [],
     custom: true,
+    icon: site.icon || null,
     android: { packages: [], verified: false, phone: [] },
   };
 }
 
-module.exports = { normalizeSiteUrl, nameFromUrl, colorFor, makeSite, validSite, cleanSites, siteService, ID_RE, MAX_SITES };
+module.exports = { normalizeSiteUrl, nameFromUrl, colorFor, makeSite, validSite, validIcon, cleanSites, siteService, ID_RE, MAX_SITES };

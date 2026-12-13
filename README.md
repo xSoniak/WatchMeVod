@@ -49,7 +49,8 @@ and any browser through the sync server.
   (not synced). Strings in the code are English; the Polish dictionaries are `desktop/src/i18n/pl.js`,
   `server/web/pl.js` and `android-tv/core/.../Pl.kt`, and tests make sure no string is missing.
 - **Your own websites:** the **+** tile on the home screen adds any site by its address (a name and a
-  colour are filled in, the logo is the site's own icon). It opens inside WatchMeVod like the services do,
+  colour are filled in; the logo is the site's own icon, but only a sharp one of at least 96 px – a smaller
+  one is replaced by letters rather than a pixelated image). It opens inside WatchMeVod like the services do,
   so you stay signed in, and with a sync server its sign-in travels to your other computers encrypted, just
   like the services' (https sites only). Right-click the tile or use Settings → Service accounts to edit
   or remove it. On the Android TV it opens in a built-in browser driven by the remote (a pointer moved with

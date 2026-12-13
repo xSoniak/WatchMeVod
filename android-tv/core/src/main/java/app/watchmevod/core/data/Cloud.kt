@@ -213,7 +213,9 @@ object CloudRecords {
             val url = o.str("url")?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return@mapNotNull null
             val name = o.str("name")?.trim()?.take(40)?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val color = o.str("color")?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#7C4DFF"
-            Service(id = id, name = name, color = color, home = url, custom = true)
+            // icon: favicon ≥ 96 px znaleziony przez komputer albo serwer (site-icon.js); bez niego – litery
+            val icon = o.str("icon")?.takeIf { (it.startsWith("https://") || it.startsWith("http://")) && it.length <= 600 }
+            Service(id = id, name = name, color = color, home = url, custom = true, logoUrl = icon)
         }
 
     // ---------- „Oglądaj dalej” z rekordów: ten sam algorytm co desktop/src/main/continue.js ----------
@@ -525,10 +527,19 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     /** Zapisuje własną stronę (nowa albo zmieniona) – od razu lokalnie, na serwer przy najbliższej synchronizacji. */
-    fun putSite(id: String, name: String, url: String, color: String) {
-        val v = JsonObject(mapOf("name" to JsonPrimitive(name), "url" to JsonPrimitive(url), "color" to JsonPrimitive(color)))
+    fun putSite(id: String, name: String, url: String, color: String, icon: String? = null) {
+        val v = JsonObject(
+            mapOf("name" to JsonPrimitive(name), "url" to JsonPrimitive(url), "color" to JsonPrimitive(color)) +
+                (if (icon != null) mapOf("icon" to JsonPrimitive(icon)) else emptyMap()),
+        )
         queue(Rec("s:site:$id", v, now() + data.offset))
     }
+
+    /** Ostra ikona strony (favicon ≥ 96 px) szukana przez serwer: `GET /v2/web/siteicon`; null, gdy nie ma albo serwer starszy. */
+    suspend fun siteIcon(url: String): String? = runCatching {
+        val o = json.parseToJsonElement(call("GET", "/v2/web/siteicon?url=" + java.net.URLEncoder.encode(url, "UTF-8"), null)).jsonObject
+        (o["icon"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    }.getOrNull()
 
     fun removeSite(id: String) = queue(Rec("s:site:$id", null, now() + data.offset, del = true))
 

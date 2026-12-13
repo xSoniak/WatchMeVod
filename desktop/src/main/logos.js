@@ -9,6 +9,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { imageUrl } = require('./justwatch');
+const { findSiteIcon, imageSize, MIN_SIZE } = require('./site-icon');
 
 const MAX_AGE = 30 * 24 * 3600e3;
 const MAX_BYTES = 512 * 1024;
@@ -29,8 +30,9 @@ function sniffMime(buf, fallback = 'image/png') { // fallback null = „to nie o
 
 class Logos {
   // serverOf(service) -> adres serwera użytkownika (Plex/Jellyfin) albo null
-  constructor({ dir, getSettings, justwatch, services, serverOf = async () => null, fetchImpl = globalThis.fetch }) {
+  constructor({ dir, getSettings, justwatch, services, serverOf = async () => null, onSiteIcon = () => {}, fetchImpl = globalThis.fetch }) {
     this.serverOf = serverOf;
+    this.onSiteIcon = onSiteIcon;
     this.failed = new Map(); // id -> kiedy nie udało się znaleźć logo (nie pytamy od nowa co chwilę)
     this.dir = dir; // pamięć podręczna pobranych logotypów
     this.getSettings = getSettings;
@@ -82,9 +84,24 @@ class Logos {
     return null;
   }
 
+  // Własna strona: ikona zapisana w rekordzie (z dowolnego urządzenia), a bez niej – szukanie na stronie.
+  // Za mała ikona (< MIN_SIZE px) = null, kafelek pokaże wtedy literę zamiast rozmytego obrazka.
+  async customIcon(service) {
+    if (service.icon) {
+      const buf = await this.download(service.icon).catch(() => null);
+      const size = buf && imageSize(buf);
+      if (size && Math.min(size.w, size.h) >= MIN_SIZE) return buf;
+    }
+    const found = await findSiteIcon(service.home, { fetch: this.fetch });
+    if (!found) return null;
+    if (found.url !== service.icon) this.onSiteIcon(service.id, found.url);
+    return found.buf;
+  }
+
   // JustWatch, a gdy serwisu tam nie ma: ikona z serwera użytkownika albo logoUrl z services.json.
   async fromJustWatch(service, icons) {
-    const cacheFile = path.join(this.dir, `${service.id}.png`);
+    // Własne strony mają osobną nazwę pliku: stare (wcześniej przyjmowane także małe) ikony nie wracają z pamięci podręcznej.
+    const cacheFile = path.join(this.dir, service.custom ? `${service.id}.hq` : `${service.id}.png`);
     try {
       if (Date.now() - fs.statSync(cacheFile).mtimeMs < MAX_AGE) {
         const buf = fs.readFileSync(cacheFile);
@@ -99,8 +116,8 @@ class Logos {
       const base = await this.serverOf(service).catch(() => null);
       if (base) buf = await this.siteIcon(base + service.server.webPath).catch(() => null);
     }
-    if (!buf && service.custom && /^https:\/\//i.test(service.home || '')) {
-      buf = await this.siteIcon(service.home).catch(() => null); // własna strona: jej ikona
+    if (!buf && service.custom && /^https?:\/\//i.test(service.home || '')) {
+      buf = await this.customIcon(service).catch(() => null); // własna strona: jej favicon, o ile ostry
     }
     if (!buf && /^https:\/\//i.test(service.logoUrl || '')) {
       buf = await this.download(service.logoUrl).catch(() => null);
@@ -147,7 +164,7 @@ class Logos {
   // Jedno logo do pobrania od nowa (np. własna strona zmieniła adres).
   forget(id) {
     this.failed.delete(id);
-    fs.rmSync(path.join(this.dir, `${id}.png`), { force: true });
+    for (const ext of ['.png', '.hq']) fs.rmSync(path.join(this.dir, id + ext), { force: true });
   }
 
   clearCache() {

@@ -178,11 +178,10 @@ function renderStart() {
   const focusedId = document.activeElement?.closest?.('.tile')?.dataset.id;
   $('#tiles-mine').replaceChildren(
     ...(mine.length ? mine.map(tile) : [h('p', { class: 'muted' }, t('No platforms chosen yet – pick them in Settings and they will show up here.'))]),
-    addTile(),
   );
-  $('#tiles-others').replaceChildren(...others.map(tile));
+  // „+ Dodaj stronę” na końcu „Pozostałych” – sekcja jest więc zawsze widoczna.
+  $('#tiles-others').replaceChildren(...others.map(tile), addTile());
   if (focusedId) $(`.tile[data-id="${focusedId}"]`)?.focus({ preventScroll: true });
-  $('#others-h').hidden = !others.length;
   $('#hello').textContent = greeting();
   renderCont();
   const wv = state.widevine?.status;

@@ -16,10 +16,13 @@ interfejs (Material 3 zamiast Compose for TV).
   filtr „Tylko moje platformy”. Dotknięcie oferty otwiera film w aplikacji serwisu.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj
   „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
-- **Własne strony:** kafelek „+” na Starcie albo Ustawienia → Twoje strony: adres i (opcjonalnie) nazwa.
+- **Pasek na dole:** pastylkę zakładek można przeciągać palcem (wskaźnik jedzie za palcem, po puszczeniu
+  otwiera się zakładka pod nim) albo po prostu stukać zakładki.
+- **Własne strony:** kafelek „+” na końcu sekcji „Pozostałe” albo Ustawienia → Twoje strony: adres i (opcjonalnie) nazwa.
   Przytrzymanie kafelka strony otwiera edycję i usuwanie. Strona zapisuje się na serwerze synchronizacji
   (rekord `s:site:<id>`, więc trzeba być z nim połączonym) i pojawia się też na komputerze, TV i w panelu www.
-  Na telefonie otwiera się w przeglądarce. Zmiana czeka w kolejce, jeśli serwer chwilowo nie odpowiada.
+  Na telefonie otwiera się w przeglądarce. Ikonę (favicon strony, tylko ostry, ≥ 96 px) szuka serwer
+  synchronizacji; bez niej kafelek pokazuje litery. Zmiana czeka w kolejce, jeśli serwer chwilowo nie odpowiada.
 - **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
   serwisu (1–5), parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): logowanie nazwą konta i hasłem.

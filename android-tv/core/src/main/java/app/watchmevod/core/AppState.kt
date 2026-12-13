@@ -196,7 +196,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
             svc.id to (JustWatch.imageUrl(path, "s166", "png") ?: svc.logoUrl)
         }.filterValues { it != null }.mapValues { it.value!! }
         _state.update { it.copy(logos = logos) }
+        // Strony dodane bez ikony (np. przed 26.16.0): raz na uruchomienie pytamy serwer o ostry favicon.
+        if (cloud.data.loggedIn) {
+            s.services.filter { it.custom && it.logoUrl == null && iconTried.add(it.id) }.forEach { svc ->
+                val home = svc.home ?: return@forEach
+                viewModelScope.launch { findSiteIcon(svc.id, home) }
+            }
+        }
     }
+
+    private val iconTried = mutableSetOf<String>()
 
     // ---------- kafelki ----------
 
@@ -334,8 +343,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val clean = app.watchmevod.core.data.Sites.cleanName(name).ifEmpty { app.watchmevod.core.data.Sites.nameFromUrl(home) }
         val old = cloud.customSites().firstOrNull { it.id == id }
         val color = old?.takeIf { it.home == home }?.color ?: app.watchmevod.core.data.Sites.colorFor(home)
-        cloud.putSite(id ?: app.watchmevod.core.data.Sites.newId(), clean, home, color)
+        val icon = old?.takeIf { it.home == home }?.logoUrl
+        val siteId = id ?: app.watchmevod.core.data.Sites.newId()
+        cloud.putSite(siteId, clean, home, color, icon)
         afterSiteChange(if (id == null) tr("Added: {name}.", "name" to clean) else tr("Saved."))
+        if (icon == null) viewModelScope.launch { findSiteIcon(siteId, home) }
         return null
     }
 
@@ -343,6 +355,15 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val name = cloud.customSites().firstOrNull { it.id == id }?.name ?: return
         cloud.removeSite(id)
         afterSiteChange(tr("Removed: {name}.", "name" to name))
+    }
+
+    /** Favicon nowej strony (szuka serwer, tylko ostre ≥ 96 px). Adres trafia do rekordu – inne urządzenia go dostaną. */
+    private suspend fun findSiteIcon(id: String, home: String) {
+        val icon = cloud.siteIcon(home) ?: return
+        val cur = cloud.customSites().firstOrNull { it.id == id }?.takeIf { it.home == home } ?: return
+        cloud.putSite(id, cur.name, home, cur.color, icon)
+        _state.update { it.copy(services = allServices(), logos = it.logos + (id to icon)) }
+        syncNow(quiet = true)
     }
 
     private fun afterSiteChange(message: String) {

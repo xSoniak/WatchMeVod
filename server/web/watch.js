@@ -71,7 +71,8 @@ function customSites() {
       const name = typeof v.name === 'string' ? v.name.trim().slice(0, 40) : '';
       if (!name || typeof v.url !== 'string' || !/^https?:\/\//.test(v.url)) return null;
       const color = /^#[0-9a-f]{6}$/i.test(v.color || '') ? v.color : '#7C4DFF';
-      return { id: k.slice(7), name, home: v.url, color, custom: true };
+      const icon = typeof v.icon === 'string' && /^https?:\/\//.test(v.icon) ? v.icon : null;
+      return { id: k.slice(7), name, home: v.url, color, icon, custom: true };
     })
     .filter(Boolean);
 }
@@ -136,9 +137,24 @@ async function saveSiteDialog() {
   const old = siteEditing && customSites().find((x) => x.id === siteEditing);
   const name = $('#site-name').value.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 40) || siteName(url);
   const color = old && old.home === url ? old.color : siteColor(url);
+  const id = siteEditing || newSiteId();
+  const keepIcon = old && old.home === url ? old.icon : null;
+  const v = { name, url, color, ...(keepIcon ? { icon: keepIcon } : {}) };
   $('#site-dlg').close();
-  await putRecs([{ k: `s:site:${siteEditing || newSiteId()}`, v: { name, url, color } }]);
+  await putRecs([{ k: `s:site:${id}`, v }]);
   toast(siteEditing ? t('Saved.') : t('Added: {name}.', { name }));
+  refreshSites();
+  if (!keepIcon) findSiteIcon(id, v);
+}
+
+// Favicon strony szuka serwer (przeglądarka nie może czytać cudzych stron). Tylko ostre ikony (≥ 96 px),
+// inaczej kafelek zostaje z literami. Adres trafia do rekordu – komputer, telefon i TV nie szukają go od nowa.
+async function findSiteIcon(id, v) {
+  const r = await api('GET', '/v2/web/siteicon?url=' + encodeURIComponent(v.url)).catch(() => null);
+  if (!r?.icon) return;
+  const cur = customSites().find((x) => x.id === id);
+  if (!cur || cur.home !== v.url) return; // w międzyczasie zmieniona albo usunięta
+  await putRecs([{ k: `s:site:${id}`, v: { name: cur.name, url: cur.home, color: cur.color, icon: r.icon } }]);
   refreshSites();
 }
 
@@ -238,19 +254,27 @@ async function loadIcons(region) {
 }
 
 function logoEl(svc, cls = 'logo') {
-  const url = W.icons?.[svc.id] || svc.logoUrl;
+  const url = W.icons?.[svc.id] || svc.icon || svc.logoUrl;
   const box = document.createElement('div');
   box.className = cls;
-  if (/^https:\/\//.test(url || '')) {
+  const letters = () => {
+    box.textContent = (svc.name || svc.id).slice(0, 2);
+    if (/^#[0-9a-f]{6}$/i.test(svc.color || '')) box.style.background = svc.color;
+  };
+  // http tylko, gdy panel też jest po http (inaczej przeglądarka i tak zablokuje obrazek)
+  if (/^https:\/\//.test(url || '') || (location.protocol === 'http:' && /^http:\/\//.test(url || ''))) {
     const img = document.createElement('img');
     img.src = url;
     img.alt = '';
     img.loading = 'lazy';
     img.referrerPolicy = 'no-referrer';
+    img.onerror = () => {
+      img.remove();
+      letters();
+    };
     box.append(img);
   } else {
-    box.textContent = (svc.name || svc.id).slice(0, 2);
-    if (/^#[0-9a-f]{6}$/i.test(svc.color || '')) box.style.background = svc.color;
+    letters();
   }
   return box;
 }

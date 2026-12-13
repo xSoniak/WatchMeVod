@@ -228,3 +228,36 @@ test('wersja w przeglądarce: wyszukiwarka i ikony przez serwer', async (t) => {
   for (let i = 0; i < 30; i++) await s.call('GET', `/v2/web/search?q=q${i}`, undefined, token);
   assert.equal((await s.call('GET', '/v2/web/search?q=jeszcze', undefined, token)).status, 429, 'limit na minutę');
 });
+
+test('ikona własnej strony: ostry favicon, sieć lokalna zablokowana', async (t) => {
+  const { isPrivate, publicUrl } = require('../src/net-guard');
+  for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.20', '172.20.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:192.168.1.1', '0.0.0.0']) assert.ok(isPrivate(ip), ip);
+  for (const ip of ['1.1.1.1', '151.101.1.1', '2a00:1450:4001::1']) assert.ok(!isPrivate(ip), ip);
+  await assert.rejects(publicUrl('http://192.168.1.20/'), /private_address/);
+  await assert.rejects(publicUrl('https://x.example:22/'), /bad_port/);
+  await assert.rejects(publicUrl('https://kino.example/', { lookup: async () => [{ address: '10.0.0.5' }] }), /private_address/);
+
+  const png = (n) => {
+    const b = Buffer.alloc(24);
+    b.writeUInt32BE(0x89504e47, 0);
+    b.writeUInt32BE(n, 16);
+    b.writeUInt32BE(n, 20);
+    return b;
+  };
+  const fetchImpl = async (url) => {
+    if (url === 'https://kino.example/') return new Response('<link rel="icon" sizes="192x192" href="/i192.png">');
+    if (url === 'https://kino.example/i192.png') return new Response(png(192));
+    if (url === 'https://maly.example/favicon.ico') return new Response(png(32));
+    return new Response('', { status: 404 });
+  };
+  const urlGuard = async (u) => {
+    if (new URL(u).hostname === 'lan.example') throw new Error('private_address');
+  };
+  const s = await start(t, { fetchImpl, urlGuard });
+  const { body: { token } } = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', kind: 'web' });
+  assert.equal((await s.call('GET', '/v2/web/siteicon?url=https://kino.example/')).status, 401);
+  assert.deepEqual((await s.call('GET', '/v2/web/siteicon?url=' + encodeURIComponent('https://kino.example/'), undefined, token)).body, { icon: 'https://kino.example/i192.png', size: 192 });
+  assert.deepEqual((await s.call('GET', '/v2/web/siteicon?url=https://maly.example/', undefined, token)).body, { icon: null, size: null }, 'mała ikona = brak');
+  assert.deepEqual((await s.call('GET', '/v2/web/siteicon?url=https://lan.example/', undefined, token)).body, { icon: null, size: null });
+  assert.equal((await s.call('GET', '/v2/web/siteicon?url=file:///etc/passwd', undefined, token)).status, 400);
+});

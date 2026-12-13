@@ -200,7 +200,7 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
                 contentAlignment = Alignment.Center,
             ) {
                 val banner = app?.banner
-                val logo = state.logos[service.id]
+                val logo = state.logos[service.id] ?: service.logoUrl
                 when {
                     banner != null && banner.width > banner.height -> Image(
                         banner.asImageBitmap(), contentDescription = service.name,

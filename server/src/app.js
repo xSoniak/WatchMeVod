@@ -11,6 +11,8 @@ const { Db } = require('./db');
 const records = require('./records');
 const A = require('./auth');
 const { JustWatch, JustWatchError } = require('./justwatch');
+const { findSiteIcon } = require('./site-icon');
+const { publicUrl } = require('./net-guard');
 
 const MAX_BODY = 4 * 1024 * 1024;
 const KINDS = new Set(['pc', 'tv', 'phone', 'web']);
@@ -36,7 +38,7 @@ class HttpError extends Error {
   }
 }
 
-function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now, fetchImpl = globalThis.fetch }) {
+function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now, fetchImpl = globalThis.fetch, urlGuard = publicUrl }) {
   const db = new Db(dataDir);
   const limiter = new A.Limiter({ now });
   const links = new A.Links({ now });
@@ -279,6 +281,14 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     }))],
 
     ['GET', /^\/v2\/web\/icons$/, (req) => viaJustWatch(req, async (q) => ({ icons: await jw.icons(q.get('country')) }))],
+
+    // Ikona własnej strony (panel www i telefon): favicon ≥ 96 px albo null. Tylko adresy w publicznym internecie.
+    ['GET', /^\/v2\/web\/siteicon$/, (req) => viaJustWatch(req, async (q) => {
+      const url = String(q.get('url') || '');
+      if (!/^https?:\/\//i.test(url) || url.length > 2000) throw new HttpError(400, 'bad_url');
+      const found = await findSiteIcon(url, { fetch: fetchImpl, guard: (u) => urlGuard(u), timeout: 5000 }).catch(() => null);
+      return { icon: found ? found.url : null, size: found ? Math.min(found.w, found.h) : null };
+    })],
 
     ['DELETE', /^\/v2\/admin\/users\/([0-9a-f-]{36})$/, (req, _b, [id]) => {
       const { user } = admin(req);

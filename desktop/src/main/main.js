@@ -221,6 +221,7 @@ function registerIpc() {
     if (error) return { error };
     const changedUrl = site.url !== list[i].url;
     list[i] = { ...list[i], name: site.name, url: site.url, color: changedUrl ? site.color : list[i].color, at: Date.now() };
+    if (changedUrl) delete list[i].icon; // ikona starej strony – nowa zostanie znaleziona od nowa
     settings.update({ customSites: list });
     if (changedUrl) {
       logos.forget?.(id);
@@ -460,6 +461,15 @@ app.whenReady().then(async () => {
     justwatch,
     services: () => allServices(),
     serverOf: async (s) => (s.server ? (await serviceFor(s.id)).serverBase || null : null),
+    // Znaleziona ikona własnej strony trafia do jej rekordu – telefon, TV i panel www nie muszą jej szukać.
+    onSiteIcon: (id, icon) => {
+      const list = cleanSites(settings.get().customSites);
+      const site = list.find((x) => x.id === id);
+      if (!site || site.icon === icon) return;
+      site.icon = icon;
+      site.at = Date.now();
+      settings.update({ customSites: list });
+    },
   });
   cont = new ContinueStore({ dir: app.getPath('userData') });
   covers = new Covers({ dir: path.join(app.getPath('userData'), 'covers') });

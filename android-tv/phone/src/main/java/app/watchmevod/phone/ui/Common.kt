@@ -4,6 +4,37 @@ package app.watchmevod.phone.ui
 import app.watchmevod.core.tr
 import app.watchmevod.core.trn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -69,9 +100,69 @@ fun Brand(modifier: Modifier = Modifier) {
     }
 }
 
-/** Pastylka nawigacji na dole ekranu – ta sama co na górze w wersji na komputer i TV. */
+/**
+ * Pastylka nawigacji na dole ekranu – ta sama co na górze w wersji na komputer i TV.
+ * Zaznaczenie można przeciągać palcem (jak w HomeBox, bez efektu szkła): w trakcie jedzie za palcem
+ * i przyjmuje szerokość zakładki pod nim, przy każdej kolejnej zakładce telefon lekko „tyka”,
+ * a po puszczeniu wskakuje na zakładkę pod palcem i ją otwiera. Stuknięcie działa jak dotąd.
+ */
 @Composable
 fun NavPill(current: Screen, onNav: (Screen) -> Unit, modifier: Modifier = Modifier) {
+    val tabs = listOf(
+        Triple(Screen.START, tr("Start"), Icons.Filled.Home),
+        Triple(Screen.SEARCH, tr("Search"), Icons.Filled.Search),
+        Triple(Screen.SETTINGS, tr("Settings"), Icons.Filled.Settings),
+    )
+    val selected = tabs.indexOfFirst { it.first == current }.coerceAtLeast(0)
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val currentSelected by rememberUpdatedState(selected)
+    val currentOnNav by rememberUpdatedState(onNav)
+
+    // Położenie zakładek w rzędzie (px): początek i szerokość.
+    val tabStart = remember { mutableStateMapOf<Int, Float>() }
+    val tabSize = remember { mutableStateMapOf<Int, Float>() }
+    var dragging by remember { mutableStateOf(false) }
+    var finger by remember { mutableFloatStateOf(0f) }
+    var hover by remember { mutableIntStateOf(selected) }
+    // 0 = zaznaczenie leży na wybranej zakładce, 1 = jedzie za palcem.
+    val lift = remember { Animatable(0f) }
+
+    fun indexAt(x: Float): Int {
+        if (tabStart.size < tabs.size) return currentSelected
+        tabs.indices.forEach { i -> if (x >= tabStart[i]!! && x < tabStart[i]!! + tabSize[i]!!) return i }
+        return tabs.indices.minBy { i -> abs(tabStart[i]!! + tabSize[i]!! / 2 - x) }
+    }
+
+    fun begin(x: Float) {
+        dragging = true
+        finger = x
+        hover = indexAt(x)
+        haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+        scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)) }
+    }
+
+    fun move(dx: Float) {
+        finger += dx
+        val i = indexAt(finger)
+        if (i != hover) {
+            hover = i
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+        }
+    }
+
+    fun release() {
+        if (!dragging) return
+        dragging = false
+        val target = hover
+        if (target != currentSelected) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            currentOnNav(tabs[target].first)
+        }
+        scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMediumLow)) }
+    }
+
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(50),
@@ -79,24 +170,59 @@ fun NavPill(current: Screen, onNav: (Screen) -> Unit, modifier: Modifier = Modif
         border = BorderStroke(1.dp, Color.White.copy(alpha = .1f)),
         shadowElevation = 12.dp,
     ) {
-        Row(Modifier.padding(5.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((screen, label, icon) in listOf(
-                Triple(Screen.START, tr("Start"), Icons.Filled.Home),
-                Triple(Screen.SEARCH, tr("Search"), Icons.Filled.Search),
-                Triple(Screen.SETTINGS, tr("Settings"), Icons.Filled.Settings),
-            )) {
-                val active = screen == current
-                Row(
+        Box(Modifier.padding(5.dp)) {
+            // --- zaznaczenie (gradient) ---
+            val restStart = tabStart[selected]
+            val restSize = tabSize[selected]
+            if (restStart != null && restSize != null) {
+                val t = lift.value
+                val total = (tabStart[tabs.lastIndex] ?: 0f) + (tabSize[tabs.lastIndex] ?: 0f)
+                val dragSize = tabSize[hover] ?: restSize
+                val dragCenter = finger.coerceIn(dragSize / 2, (total - dragSize / 2).coerceAtLeast(dragSize / 2))
+                val size = lerp(restSize, dragSize, t)
+                val startPx = (lerp(restStart + restSize / 2, dragCenter, t) - size / 2).roundToInt()
+                Box(
                     Modifier
+                        .matchParentSize()
+                        .wrapContentWidth(Alignment.Start, unbounded = true)
+                        .offset { IntOffset(startPx, 0) }
+                        .width(with(density) { size.toDp() })
+                        .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .then(if (active) Modifier.background(Wmv.gradSoft) else Modifier)
-                        .clickable { onNav(screen) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(icon, null, Modifier.size(20.dp), tint = if (active) Color.White else Wmv.muted)
-                    Spacer(Modifier.width(7.dp))
-                    Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (active) Color.White else Wmv.muted)
+                        .background(Wmv.gradSoft),
+                )
+            }
+            // --- zakładki ---
+            Row(
+                Modifier.pointerInput(tabs.size) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { begin(it.x) },
+                        onHorizontalDrag = { change, dx -> change.consume(); move(dx) },
+                        onDragEnd = { release() },
+                        onDragCancel = { release() },
+                    )
+                },
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                tabs.forEachIndexed { i, (screen, label, icon) ->
+                    val lit = if (dragging) i == hover else i == selected
+                    val tint by animateColorAsState(if (lit) Color.White else Wmv.muted, label = "navTint")
+                    Row(
+                        Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable(role = Role.Tab) { onNav(screen) }
+                            .semantics { this.selected = i == selected }
+                            .onPlaced { c ->
+                                tabStart[i] = c.positionInParent().x
+                                tabSize[i] = c.size.width.toFloat()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+                        Spacer(Modifier.width(7.dp))
+                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                    }
                 }
             }
         }
@@ -144,7 +270,7 @@ fun MessageBar(text: String?, modifier: Modifier = Modifier) {
 @Composable
 fun ServiceLogo(service: Service, state: UiState, size: Dp, modifier: Modifier = Modifier) {
     val icon = state.installed[service.id]?.banner
-    val logo = state.logos[service.id]
+    val logo = state.logos[service.id] ?: service.logoUrl
     val shape = RoundedCornerShape(size / 4)
     when {
         icon != null -> Image(icon.asImageBitmap(), service.name, modifier.size(size).clip(shape))

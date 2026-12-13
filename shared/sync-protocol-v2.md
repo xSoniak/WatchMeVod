@@ -109,7 +109,7 @@ Zasady:
 | `s:continueAccount:<serviceId>` | `false` wyłącza import z konta serwisu | PC |
 | `s:adblock:<serviceId>` | `true` / `false` | PC |
 | `s:serviceUrl:<serviceId>` | adres własnego serwera (Jellyfin/Plex) | PC |
-| `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color }`; `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | PC, telefon, panel www |
+| `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color, icon? }` (`icon` – adres faviconu ≥ 96 px, znaleziony przez `site-icon.js` na komputerze albo serwerze; bez niego kafelek pokazuje litery); `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | PC, telefon, panel www |
 | `s:pauseOnLeave`, `s:remoteOverlay` | `true` / `false` | PC |
 | `c:<key>` | pozycja historii: `{ serviceId, url, title, subtitle, image, position, duration, updatedAt }` | PC |
 | `i:<serviceId>` | wynik importu z konta: `{ at, items: [ { key, serviceId, url, title, subtitle, image, position, duration, progress, updatedAt } ] }` | PC |
@@ -132,9 +132,11 @@ Przeglądarka nie może pytać JustWatch bezpośrednio (CORS), więc serwer poś
 ```
 GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, poster, link, providers: { flatrate, free, ads, rent, buy, cinema } }] }
 GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
+GET /v2/web/siteicon?url=<adres strony>                  -> { icon: <adres> | null, size: <px> | null }
 ```
 
 - Element `providers.*`: `{ serviceId | null, name, url | null (tylko https), icon, quality }` – jedna pozycja na pakiet i rodzaj oferty.
+- `siteicon` (panel www i telefon): najostrzejsza ikona z `<link rel=icon|apple-touch-icon>`, manifestu i `/favicon.ico`, tylko rastrowa i ≥ 96 px. Serwer pyta wyłącznie adresy w publicznym internecie (sieć lokalna, loopback i CGNAT są odrzucane, także po przekierowaniu).
 - Najwyżej 30 zapytań na minutę na konto (429 `too_many_requests`), wyniki w pamięci serwera 6 h.
 - Błędy JustWatch: 502 `justwatch_network` | `justwatch_rate` | `justwatch_http` | `justwatch_schema`.
 - Ustawienia i „Oglądaj dalej” przeglądarka czyta i zapisuje zwykłym `/v2/sync` (urządzenie rodzaju `web`).

@@ -48,7 +48,8 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   urządzeniu (nie synchronizuje się). Teksty w kodzie są po angielsku, polski słownik: `desktop/src/i18n/pl.js`,
   `server/web/pl.js`, `android-tv/core/.../Pl.kt` – testy pilnują, by żadnego tekstu nie brakowało.
 - **Własne strony:** kafelek **+** na ekranie głównym dodaje dowolną stronę po adresie (nazwę i kolor
-  program uzupełnia sam, logo to ikona strony). Otwiera się w WatchMeVod tak jak serwisy, więc zostajesz
+  program uzupełnia sam; logo to ikona strony, ale tylko ostra, co najmniej 96 px – mniejszą zastępują
+  litery, żeby nie było pikselozy). Otwiera się w WatchMeVod tak jak serwisy, więc zostajesz
   zalogowany, a z serwerem synchronizacji logowanie trafia na Twoje inne komputery zaszyfrowane, tak samo
   jak przy serwisach (tylko strony https). Prawy przycisk na kafelku albo Ustawienia → Konta serwisów
   pozwala ją zmienić lub usunąć. Na Android TV otwiera się we wbudowanej przeglądarce sterowanej pilotem

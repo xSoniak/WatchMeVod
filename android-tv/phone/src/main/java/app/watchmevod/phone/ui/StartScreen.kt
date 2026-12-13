@@ -133,15 +133,16 @@ fun StartScreen(
                 )
             }
         }
-        full { SectionTitle(tr("My platforms")) }
-        items(mine, key = { it.id }) { s ->
-            ServiceTile(s, state, onLongClick = if (s.custom) ({ editing = s.id }) else null) { onOpen(s) }
+        if (mine.isNotEmpty()) {
+            full { SectionTitle(tr("My platforms")) }
+            items(mine, key = { it.id }) { s ->
+                ServiceTile(s, state, onLongClick = if (s.custom) ({ editing = s.id }) else null) { onOpen(s) }
+            }
         }
+        // „Pozostałe” kończy kafelek „+ Dodaj stronę”, więc sekcja jest zawsze widoczna.
+        full { SectionTitle(if (mine.isEmpty()) tr("Services") else tr("Other")) }
+        items(others, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
         item(key = "add-site") { AddSiteTile { editing = "new" } }
-        if (others.isNotEmpty()) {
-            full { SectionTitle(tr("Other")) }
-            items(others, key = { it.id }) { ServiceTile(it, state) { onOpen(it) } }
-        }
     }
     editing?.let { id ->
         SiteDialog(state.services.firstOrNull { it.id == id && it.custom }, canEditSites, onSaveSite, onRemoveSite) { editing = null }

@@ -47,7 +47,7 @@ function localRecords(settings, cont, serviceIds) {
     out[`s:adblock:${id}`] = { v: !!s.adblock?.[id], t: 1 };
   }
   for (const [id, v] of Object.entries(s.serviceUrls || {})) if (v) out[`s:serviceUrl:${id}`] = { v, t: 1 };
-  for (const site of s.customSites || []) out[`s:site:${site.id}`] = { v: { name: site.name, url: site.url, color: site.color }, t: site.at || 1 };
+  for (const site of s.customSites || []) out[`s:site:${site.id}`] = { v: { name: site.name, url: site.url, color: site.color, ...(site.icon ? { icon: site.icon } : {}) }, t: site.at || 1 };
   for (const it of cont.history || []) out[`c:${it.key}`] = { v: historyValue(it), t: it.updatedAt || 1 };
   for (const [id, acc] of Object.entries(cont.accounts || {})) out[`i:${id}`] = { v: acc, t: acc.at || 1 };
   for (const [key, at] of Object.entries(cont.hidden || {})) out[`h:${key}`] = { v: at, t: at || 1 };
