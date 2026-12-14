@@ -237,7 +237,11 @@ object CloudRecords {
         )
     }
 
-    fun continueList(records: Map<String, Rec>, limit: Int = 30): List<ContinueItem> {
+    /**
+     * [library] – pozycje z własnego Plex/Jellyfin pobrane na tym urządzeniu (MediaLibrary.resume): adresy http
+     * są tu dozwolone (Twój serwer); wyłącza je s:continueAccount:<id>, ukryte wracają jak historia.
+     */
+    fun continueList(records: Map<String, Rec>, limit: Int = 30, library: List<ContinueItem> = emptyList()): List<ContinueItem> {
         fun value(k: String) = records[k]?.takeIf { !it.del }?.v
         val perMax = (value("s:continuePerService") as? JsonPrimitive)?.longOrNull?.takeIf { it in 1..5 }?.toInt() ?: 3
         val history = (value("s:continueHistory") as? JsonPrimitive)?.booleanOrNull != false
@@ -256,6 +260,10 @@ object CloudRecords {
                 }
                 r.k.startsWith("h:") -> (v as? JsonPrimitive)?.longOrNull?.let { hidden[r.k.substring(2)] = it }
             }
+        }
+        for (x in library) {
+            if ((value("s:continueAccount:${x.serviceId}") as? JsonPrimitive)?.booleanOrNull == false) continue
+            all += Raw(x.key, "library", x.serviceId, x.url, x.title, x.subtitle, x.image, null, null, x.progress, x.updatedAt)
         }
         all.sortByDescending { it.updatedAt }
         fun titleKey(x: Raw) = "${x.serviceId}|${x.title.orEmpty().trim().lowercase()}"
@@ -516,7 +524,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         return CloudRecords.remoteSettings(winners)
     }
 
-    fun continueList(): List<ContinueItem> = CloudRecords.continueList(data.records)
+    fun continueList(library: List<ContinueItem> = emptyList()): List<ContinueItem> = CloudRecords.continueList(data.records, library = library)
 
     fun customSites(): List<Service> = if (data.loggedIn) CloudRecords.customSites(data.records) else emptyList()
 

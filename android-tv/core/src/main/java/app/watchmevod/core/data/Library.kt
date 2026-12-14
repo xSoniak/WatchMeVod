@@ -36,6 +36,9 @@ data class LibServer(val id: String, val bases: List<String>, val auth: LibAuth)
 
 class LibLoginException(val code: String) : Exception(code)
 
+/** Pozycja „oglądaj dalej” z własnego serwera i to samo jako LibItem (otwieranie z logowaniem). */
+data class LibContinue(val item: ContinueItem, val lib: LibItem)
+
 data class LibItem(
     val serviceId: String,
     val key: String,
@@ -152,6 +155,7 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
     }
 
     private fun JsonObject.s(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull
+    private fun JsonObject.int(k: String) = (this[k] as? JsonPrimitive)?.intOrNull
 
     private fun jellyfin(base: String, a: LibAuth, q: String): List<LibItem> {
         val params = "searchTerm=${enc(q)}&IncludeItemTypes=Movie,Series&Recursive=true&Limit=8&Fields=ProductionYear,OriginalTitle&EnableTotalRecordCount=false"
@@ -253,6 +257,90 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
             }
         }
         throw LibLoginException(last)
+    }
+
+    // ---------- „oglądaj dalej” z biblioteki (jak desktop library.js resume) ----------
+
+    private fun episodeLabel(season: Int?, episode: Int?, name: String?): String? {
+        val se = listOfNotNull(season?.let { "S$it" }, episode?.let { "E$it" }).joinToString(" · ")
+        return listOf(se, name.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+    }
+
+    private fun JsonObject.l(k: String) = (this[k] as? JsonPrimitive)?.contentOrNull?.toDoubleOrNull()
+
+    private fun jellyfinResume(base: String, a: LibAuth): List<LibContinue> {
+        val params = "Limit=12&MediaTypes=Video&EnableTotalRecordCount=false&Fields=ProductionYear&EnableImageTypes=Primary"
+        val body = try {
+            get("$base/UserItems/Resume?$params&userId=${enc(a.userId.orEmpty())}", a)
+        } catch (e: SignedOut) {
+            throw e
+        } catch (e: IOException) {
+            get("$base/Users/${enc(a.userId.orEmpty())}/Items/Resume?$params", a) // starsze serwery
+        }
+        val items = (json.parseToJsonElement(body).jsonObject["Items"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+        return items.take(12).mapNotNull { x ->
+            val id = x.s("Id") ?: return@mapNotNull null
+            val ep = x.s("Type") == "Episode"
+            val ud = x["UserData"] as? JsonObject
+            val pos = (ud?.l("PlaybackPositionTicks") ?: 0.0) / 1e7
+            val dur = (x.l("RunTimeTicks") ?: 0.0) / 1e7
+            val pct = ud?.l("PlayedPercentage")?.takeIf { it > 0 }?.let { minOf(1.0, it / 100) }
+            val imgId = if (ep && x.s("SeriesId") != null && x.s("SeriesPrimaryImageTag") != null) x.s("SeriesId")
+                else if ((x["ImageTags"] as? JsonObject)?.containsKey("Primary") == true) id else null
+            val server = a.serverId ?: x.s("ServerId")
+            val title = (if (ep) x.s("SeriesName") else null) ?: x.s("Name") ?: return@mapNotNull null
+            val url = "$base/web/#/details?id=${enc(id)}" + (server?.let { "&serverId=${enc(it)}" } ?: "")
+            val poster = imgId?.let { "$base/Items/${enc(it)}/Images/Primary?fillHeight=300&quality=80" }
+            val sub = if (ep) episodeLabel(x.int("ParentIndexNumber"), x.int("IndexNumber"), x.s("Name")) else x.int("ProductionYear")?.toString()
+            val at = runCatching { java.time.Instant.parse(ud?.s("LastPlayedDate")).toEpochMilli() }.getOrDefault(0L)
+            LibContinue(
+                ContinueItem("jellyfin:$id", "jellyfin", title, sub, poster, url, pct ?: if (dur > 0) minOf(1.0, pos / dur) else null, at),
+                LibItem("jellyfin", id, title, null, null, ep, base, url, poster),
+            )
+        }
+    }
+
+    private fun plexResume(base: String, a: LibAuth): List<LibContinue> {
+        val body = get("$base/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=12", a)
+        val items = ((json.parseToJsonElement(body).jsonObject["MediaContainer"] as? JsonObject)?.get("Metadata") as? JsonArray)
+            .orEmpty().mapNotNull { it as? JsonObject }.filter { it.s("type") == "movie" || it.s("type") == "episode" }
+        return items.take(12).mapNotNull { x ->
+            val key = x.s("ratingKey") ?: return@mapNotNull null
+            val ep = x.s("type") == "episode"
+            val title = (if (ep) x.s("grandparentTitle") else null) ?: x.s("title") ?: return@mapNotNull null
+            val pos = (x.l("viewOffset") ?: 0.0) / 1000
+            val dur = (x.l("duration") ?: 0.0) / 1000
+            val thumb = (if (ep) x.s("grandparentThumb") else null) ?: x.s("thumb")
+            val url = "$base/web/index.html#!/server/${enc(a.machine.orEmpty())}/details?key=${enc("/library/metadata/$key")}"
+            val poster = thumb?.let { "$base/photo/:/transcode?width=200&height=300&minSize=1&upscale=1&url=${enc(it)}&X-Plex-Token=${enc(a.token)}" }
+            val sub = if (ep) episodeLabel(x.int("parentIndex"), x.int("index"), x.s("title")) else x.int("year")?.toString()
+            val at = ((x.l("lastViewedAt") ?: x.l("addedAt") ?: 0.0) * 1000).toLong()
+            LibContinue(
+                ContinueItem("plex:$key", "plex", title, sub, poster, url, if (dur > 0) minOf(1.0, pos / dur) else null, at),
+                LibItem("plex", key, title, null, null, ep, base, url, poster),
+            )
+        }
+    }
+
+    /** Rozpoczęte pozycje z każdego serwera, który odpowiedział (pierwszy działający adres); reszta pominięta. */
+    suspend fun resume(servers: List<LibServer>): Map<String, List<LibContinue>> = withContext(Dispatchers.IO) {
+        coroutineScope {
+            servers.map { s ->
+                async {
+                    for (base in s.bases) {
+                        if (base.toHttpUrlOrNull() == null) continue
+                        try {
+                            return@async s.id to (if (s.id == "jellyfin") jellyfinResume(base, s.auth) else plexResume(base, s.auth))
+                        } catch (e: SignedOut) {
+                            return@async null
+                        } catch (e: Exception) {
+                            // następny adres
+                        }
+                    }
+                    null
+                }
+            }.awaitAll().filterNotNull().toMap()
+        }
     }
 
     /** Wszystkie serwery równolegle; krótki limit czasu, żeby nie spowalniać wyników z JustWatch. */

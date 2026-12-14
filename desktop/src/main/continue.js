@@ -71,6 +71,7 @@ class ContinueStore {
     this.file = path.join(dir, 'continue.json');
     this.now = now;
     this.data = { history: [], accounts: {}, hidden: {} };
+    this.library = {}; // id -> pozycje z własnego Plex/Jellyfin (tylko w pamięci, nie idą na serwer synchronizacji)
     try {
       const saved = JSON.parse(fs.readFileSync(this.file, 'utf8'));
       this.data = { history: saved.history || [], accounts: saved.accounts || {}, hidden: saved.hidden || {} };
@@ -163,6 +164,19 @@ class ContinueStore {
     this.changed();
   }
 
+  // „Oglądaj dalej” z własnego serwera (library.js resume). Adresy http są tu w porządku – to Twój serwer.
+  setLibrary(serviceId, items) {
+    const list = (items || []).filter((it) => it && it.key && it.title && /^https?:\/\//i.test(it.url || '')).map((it) => ({
+      ...it,
+      source: 'library',
+      serviceId,
+      image: typeof it.image === 'string' && /^(https:\/\/|data:image\/)/.test(it.image) ? it.image : null,
+    }));
+    if (JSON.stringify(list) === JSON.stringify(this.library[serviceId] || [])) return;
+    this.library[serviceId] = list;
+    this.changed();
+  }
+
   clearAccount(serviceId) {
     if (!this.data.accounts[serviceId]) return;
     delete this.data.accounts[serviceId];
@@ -193,6 +207,10 @@ class ContinueStore {
     for (const [id, acc] of Object.entries(this.data.accounts)) {
       if (cfg.accounts[id] === false) continue;
       all.push(...acc.items);
+    }
+    for (const [id, items] of Object.entries(this.library)) {
+      if (cfg.accounts[id] === false) continue;
+      all.push(...items);
     }
     all.sort((a, b) => b.updatedAt - a.updatedAt);
     const seenKey = new Set();
@@ -235,6 +253,7 @@ class Covers {
   }
 
   async get(url) {
+    if (/^data:image\//.test(url)) return url; // okładka z własnego serwera (library.js) – już pobrana
     if (!httpsOrNull(url)) return null;
     if (this.mem.has(url)) return this.mem.get(url);
     const name = crypto.createHash('sha1').update(url).digest('hex');

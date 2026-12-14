@@ -528,6 +528,13 @@ app.whenReady().then(async () => {
   createWindow();
   initWidevine();
   contImport.start();
+  // „Oglądaj dalej” z własnego Plex/Jellyfin: co 5 minut i chwilę po starcie.
+  const refreshLibrary = async () => {
+    const got = await library.resume().catch(() => ({}));
+    for (const [id, items] of Object.entries(got)) cont.setLibrary(id, items);
+  };
+  setTimeout(refreshLibrary, 8000);
+  setInterval(refreshLibrary, 5 * 60e3);
   if (Object.values(settings.get().adblock).some(Boolean)) adblock.load().catch(() => {});
   if (settings.get().sync.enabled) sync.start().catch(() => settings.update({ sync: { enabled: false } }));
   cloud.start();

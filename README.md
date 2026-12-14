@@ -50,7 +50,9 @@ and any browser through the sync server.
 - **Continue watching** on the home screen: one row with everything you have started, across all services,
   with artwork, episode and progress bar. Clicking it takes you back to the film in the service. The list is
   built from two sources: what you watch inside WatchMeVod, and the "continue watching" lists of your accounts
-  (YouTube, Netflix, HBO Max, Disney+, SkyShowtime), so it includes what you watch on your TV or phone.
+  (YouTube, Netflix, HBO Max, Disney+, SkyShowtime), so it includes what you watch on your TV or phone. Since
+  26.21.0 it also shows what you have started on your own **Jellyfin** (Resume) and **Plex** (On Deck) – on the
+  computer, phone, TV and in the panel; each device asks your server itself with the same sign-in as the search.
   **Each service can be turned off separately** in Settings → General → Continue watching; for Netflix you pick
   the profile. At most 3 items per service are shown (adjustable from 1 to 5, shared by the computer and TV).
   Fetching runs in a hidden, muted tab signed in to your account (every 30 minutes). The list stays on your

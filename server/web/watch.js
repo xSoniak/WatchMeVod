@@ -25,12 +25,12 @@ Object.assign(ERRORS, {
   plex_no_server: 'There is no Plex Media Server on this Plex account.',
 });
 
-const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0 };
+const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0, libCont: [], libContAt: 0 };
 const ONLY_MINE = 'wmv.onlyMine';
 const WITH_LIB = 'wmv.withLibrary';
 
 function watchReset() {
-  Object.assign(W, { recs: {}, cursor: 0, offset: 0, loaded: false, results: null, query: '' });
+  Object.assign(W, { recs: {}, cursor: 0, offset: 0, loaded: false, results: null, query: '', libCont: [], libContAt: 0 });
 }
 
 // --- rekordy synchronizacji ---
@@ -306,7 +306,8 @@ function extLink(a, url) {
 }
 
 // --- Oglądaj dalej: ten sam algorytm co w aplikacjach (desktop/src/main/continue.js) ---
-function continueList(recs, perServiceMax, limit = 30) {
+// library – pozycje z własnego Plex/Jellyfin pobrane w tej karcie (libResume); adresy http dozwolone.
+function continueList(recs, perServiceMax, limit = 30, library = []) {
   const v = (k, d) => (recs[k] && !recs[k].del ? recs[k].v : d);
   const all = [];
   const hidden = {};
@@ -318,6 +319,7 @@ function continueList(recs, perServiceMax, limit = 30) {
     }
     if (r.k.startsWith('h:')) hidden[r.k.slice(2)] = r.v;
   }
+  for (const it of library) if (v('s:continueAccount:' + it.serviceId, true) !== false) all.push({ ...it, source: 'library' });
   all.sort((a, b) => b.updatedAt - a.updatedAt);
   const titleKey = (it) => `${it.serviceId}|${String(it.title || '').trim().toLowerCase()}`;
   const seenKey = new Set();
@@ -350,7 +352,7 @@ async function hideItem(it) {
 function renderContinue(p) {
   const box = $('#continue');
   box.textContent = '';
-  const items = continueList(W.recs, p.per);
+  const items = continueList(W.recs, p.per, 30, W.libCont);
   if (!items.length) {
     box.append(el('p', 'muted', t('Empty. The list shows up once one of your devices sends what you are watching.')));
     return;
@@ -359,10 +361,11 @@ function renderContinue(p) {
     const svc = svcById(it.serviceId) || { id: it.serviceId, name: it.serviceId };
     const tile = el('div', 'tile');
     const a = el('a', 'open');
-    const url = /^https:\/\//.test(it.url || '') ? it.url : homeOf(svc);
+    const lib = it.source === 'library';
+    const url = (lib ? /^https?:\/\//.test(it.url || '') : /^https:\/\//.test(it.url || '')) ? it.url : homeOf(svc);
     if (url) extLink(a, url);
     const img = el('div', 'img');
-    if (/^https:\/\//.test(it.image || '')) img.style.backgroundImage = `url("${it.image.replace(/["\\]/g, '')}")`;
+    if ((lib ? /^https?:\/\//.test(it.image || '') : /^https:\/\//.test(it.image || ''))) img.style.backgroundImage = `url("${it.image.replace(/["\\]/g, '')}")`;
     else img.append(logoEl(svc));
     const bar = el('div', 'bar');
     if (it.progress != null) {
@@ -418,6 +421,83 @@ async function renderStart() {
   if (currentTab !== 'start') return;
   renderContinue(p);
   renderPlatforms(p);
+  refreshLibCont();
+}
+
+// „Oglądaj dalej” z Twojego Plex/Jellyfin (Resume / On Deck) – najwyżej co 3 minuty; serwer, który nie
+// odpowiada, zostawia poprzednie pozycje. Ten sam kształt co android-tv MediaLibrary.resume i desktop library.js.
+async function refreshLibCont() {
+  const dek = dataKey();
+  if (!dek || Date.now() - W.libContAt < 3 * 60e3) return;
+  W.libContAt = Date.now();
+  const servers = libServers();
+  const got = {};
+  await Promise.all(servers.map(async (s) => {
+    const a = await WmvCrypto.openRecord(dek, 'x:lib:' + s.id, s.rec);
+    if (!a || a.kind !== s.id || !a.token) return;
+    for (const base of s.bases) {
+      try {
+        got[s.id] = s.id === 'jellyfin' ? await jellyfinResume(base, a) : await plexResume(base, a);
+        return;
+      } catch (e) {
+        if (e.code === 'signed_out') return;
+      }
+    }
+  }));
+  const ids = new Set(servers.map((s) => s.id));
+  W.libCont = [...W.libCont.filter((x) => ids.has(x.serviceId) && !(x.serviceId in got)), ...Object.values(got).flat()];
+  if (currentTab === 'start') renderContinue(prefs());
+}
+
+const episodeLabel = (season, episode, name) =>
+  [[season != null ? `S${season}` : null, episode != null ? `E${episode}` : null].filter(Boolean).join(' · '), name].filter(Boolean).join(' · ') || null;
+
+async function jellyfinResume(base, a) {
+  const headers = { accept: 'application/json', authorization: `MediaBrowser Client="WatchMeVod", Device="WatchMeVod web", DeviceId="watchmevod-web", Version="1", Token="${a.token}"` };
+  const params = new URLSearchParams({ Limit: '12', MediaTypes: 'Video', EnableTotalRecordCount: 'false', Fields: 'ProductionYear', EnableImageTypes: 'Primary' });
+  let d;
+  try {
+    d = await libFetch(`${base}/UserItems/Resume?${params}&userId=${encodeURIComponent(a.userId || '')}`, headers);
+  } catch (e) {
+    if (e.code === 'signed_out') throw e;
+    d = await libFetch(`${base}/Users/${encodeURIComponent(a.userId || '')}/Items/Resume?${params}`, headers); // starsze serwery
+  }
+  return (d.Items || []).slice(0, 12).map((x) => {
+    const ep = x.Type === 'Episode';
+    const ud = x.UserData || {};
+    const pos = (ud.PlaybackPositionTicks || 0) / 1e7;
+    const dur = (x.RunTimeTicks || 0) / 1e7;
+    const imgId = ep && x.SeriesId && x.SeriesPrimaryImageTag ? x.SeriesId : x.ImageTags?.Primary ? x.Id : null;
+    return {
+      key: `jellyfin:${x.Id}`, serviceId: 'jellyfin',
+      url: `${base}/web/#/details?id=${encodeURIComponent(x.Id)}${a.serverId ? `&serverId=${encodeURIComponent(a.serverId)}` : ''}`,
+      title: ep ? x.SeriesName || x.Name : x.Name,
+      subtitle: ep ? episodeLabel(x.ParentIndexNumber, x.IndexNumber, x.Name) : x.ProductionYear ? String(x.ProductionYear) : null,
+      image: imgId ? `${base}/Items/${encodeURIComponent(imgId)}/Images/Primary?fillHeight=300&quality=80` : null,
+      progress: ud.PlayedPercentage > 0 ? Math.min(1, ud.PlayedPercentage / 100) : dur ? Math.min(1, pos / dur) : null,
+      updatedAt: Date.parse(ud.LastPlayedDate || '') || 0,
+    };
+  }).filter((x) => x.title);
+}
+
+async function plexResume(base, a) {
+  const tok = encodeURIComponent(a.token);
+  const d = await libFetch(`${base}/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=12&X-Plex-Token=${tok}`, { accept: 'application/json' });
+  return (d.MediaContainer?.Metadata || []).filter((x) => x.type === 'movie' || x.type === 'episode').slice(0, 12).map((x) => {
+    const ep = x.type === 'episode';
+    const thumb = ep ? x.grandparentThumb || x.thumb : x.thumb;
+    const pos = (x.viewOffset || 0) / 1000;
+    const dur = (x.duration || 0) / 1000;
+    return {
+      key: `plex:${x.ratingKey}`, serviceId: 'plex',
+      url: `${base}/web/index.html#!/server/${encodeURIComponent(a.machine || '')}/details?key=${encodeURIComponent(`/library/metadata/${x.ratingKey}`)}`,
+      title: ep ? x.grandparentTitle || x.title : x.title,
+      subtitle: ep ? episodeLabel(x.parentIndex, x.index, x.title) : x.year ? String(x.year) : null,
+      image: thumb ? `${base}/photo/:/transcode?width=200&height=300&minSize=1&upscale=1&url=${encodeURIComponent(thumb)}&X-Plex-Token=${tok}` : null,
+      progress: dur ? Math.min(1, pos / dur) : null,
+      updatedAt: (x.lastViewedAt || x.addedAt || 0) * 1000,
+    };
+  }).filter((x) => x.title);
 }
 
 // --- wyszukiwarka ---
@@ -798,6 +878,7 @@ async function jfSignIn(bases, user, pass) {
 
 // Adres (s:serviceUrl:<id>) i logowanie zaszyfrowane kluczem konta (x:lib:<id>) – jak desktop knownAuth.
 async function saveLib(id, local, remote, auth) {
+  W.libContAt = 0; // „Oglądaj dalej” pobierze się od nowa
   const k = 'x:lib:' + id;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ct = await WmvCrypto.seal(dataKey(), iv, new TextEncoder().encode(JSON.stringify(auth)), k);

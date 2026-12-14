@@ -9,7 +9,8 @@ interfejs (Material 3 zamiast Compose for TV).
 
 ## Co potrafi
 
-- **Start:** wyszukiwarka, rząd „Oglądaj dalej” (po sparowaniu z komputerem) i kafelki serwisów:
+- **Start:** wyszukiwarka, rząd „Oglądaj dalej” (z komputera albo serwera synchronizacji; od 26.21.0 także rozpoczęte
+  filmy i odcinki z Twojego Jellyfin/Plex) i kafelki serwisów:
   „Moje platformy” na górze, „Pozostałe” niżej. Kafelek uruchamia aplikację serwisu, a gdy jej nie ma,
   otwiera jej stronę w Sklepie Play (bez Sklepu Play: w przeglądarce).
 - **Wyszukiwarka „Gdzie obejrzę?”:** ta sama co na TV: oferty z JustWatch pogrupowane według rodzaju,

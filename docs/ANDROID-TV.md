@@ -15,6 +15,7 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
 - **Oglądaj dalej:** po sparowaniu z komputerem na górze Startu jest rząd z tym, co zaczęte
   (lista z komputera: `GET /v1/continue`). Karta otwiera odcinek lub film w aplikacji serwisu, a bez
   aplikacji – jej stronę w Sklepie Play. Ostatnia lista jest zapamiętana, więc widać ją od razu po starcie;
+  od 26.21.0 dochodzą rozpoczęte pozycje z Twojego Jellyfin/Plex (otwierają się we wbudowanej przeglądarce, zalogowane);
   odświeża się przy każdym powrocie do aplikacji. Które serwisy trafiają na listę, ustawiasz na komputerze;
   ile pozycji z jednego serwisu (1–5, domyślnie 3) – w Ustawieniach na TV albo na komputerze (wartość jest wspólna).
 - **Wyszukiwarka „Gdzie obejrzę?”:** JustWatch (publiczne API, bez klucza). Oferty są pogrupowane

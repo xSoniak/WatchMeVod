@@ -117,3 +117,27 @@ test('limit pozycji z jednego serwisu (domyślnie 3, ustawienie 1–5)', (t) => 
   assert.equal(count(s.list({ continuePerService: 9 }), 'youtube'), 3, 'spoza zakresu = domyślnie');
   assert.equal(count(s.list({ continuePerService: 1 }), 'max'), 1);
 });
+
+test('biblioteka: pozycje z Plex/Jellyfin (http, okładka data:), wyłączenie i ukrycie', (t) => {
+  const s = store(t);
+  const now = 1_000_000_000_000;
+  s.record(sample({ updatedAt: now }));
+  s.setLibrary('jellyfin', [
+    { key: 'jellyfin:e1', url: 'http://nas:8096/web/#/details?id=e1', title: 'Fargo', subtitle: 'S1 · E1', image: 'data:image/png;base64,AA', progress: 0.25, updatedAt: now - 5 },
+    { key: 'jellyfin:x', url: 'javascript:alert(1)', title: 'Zły' },
+  ]);
+  let list = s.list({});
+  assert.deepEqual(list.map((x) => x.key), ['netflix:netflix.com/watch/1', 'jellyfin:e1']);
+  assert.equal(list[1].image, 'data:image/png;base64,AA');
+  assert.equal(list[1].resumeUrl, 'http://nas:8096/web/#/details?id=e1');
+  assert.equal(s.list({ continueWatching: { accounts: { jellyfin: false } } }).length, 1);
+  // Ukryta wraca dopiero, gdy obejrzysz ją znowu (nowsza data z serwera).
+  s.remove('jellyfin:e1');
+  assert.equal(s.list({}).length, 1);
+  s.tick(1000);
+  s.setLibrary('jellyfin', [{ key: 'jellyfin:e1', url: 'http://nas:8096/web/#/details?id=e1', title: 'Fargo', updatedAt: now + 10_000 }]);
+  assert.equal(s.list({})[0].key, 'jellyfin:e1');
+  // Nie idzie do pliku ani na serwer synchronizacji.
+  s.save();
+  assert.ok(!fs.readFileSync(path.join(s.dir, 'continue.json'), 'utf8').includes('Fargo'));
+});

@@ -49,7 +49,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
 - **Oglądaj dalej** na ekranie startowym: jeden rząd z tym, co zaczęte, ze wszystkich serwisów naraz –
   z okładką, odcinkiem i paskiem postępu. Kliknięcie wraca do filmu w serwisie. Lista powstaje z dwóch
   źródeł: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” Twoich kont (YouTube, Netflix,
-  HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie.
+  HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie. Od 26.21.0
+  dochodzą rozpoczęte filmy i odcinki z Twojego **Jellyfin** („wznów oglądanie”) i **Plex** („On Deck”) –
+  na komputerze, telefonie, TV i w panelu, każde urządzenie pyta serwer samo tym samym logowaniem co wyszukiwarka.
   **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
   Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na

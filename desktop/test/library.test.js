@@ -117,3 +117,54 @@ test('logowanie z innego komputera, gdy tu nikt się nie zalogował; knownAuth o
   lib.checked.clear();
   assert.deepEqual(await lib.knownAuth(), { jellyfin: { kind: 'jellyfin', token: 'z-serwera', userId: 'u1', serverId: 'srv' } });
 });
+
+test('„oglądaj dalej” z biblioteki: Jellyfin Resume i Plex On Deck', async () => {
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url);
+    if (u.port === '8096') {
+      if (!(init.headers.authorization || '').includes('Token="tok-1"')) return new Response('', { status: 401 });
+      if (u.pathname === '/UserItems/Resume') return new Response('', { status: 404 }); // starszy serwer
+      if (u.pathname === '/Users/u1/Items/Resume') {
+        return Response.json({ Items: [
+          { Id: 'e1', Name: 'Pilot', Type: 'Episode', SeriesName: 'Fargo', SeriesId: 's9', SeriesPrimaryImageTag: 't', ParentIndexNumber: 1, IndexNumber: 1,
+            RunTimeTicks: 36000000000, UserData: { PlaybackPositionTicks: 9000000000, PlayedPercentage: 25, LastPlayedDate: '2026-12-10T20:00:00Z' } },
+          { Id: 'm1', Name: 'Incepcja', Type: 'Movie', ProductionYear: 2010, RunTimeTicks: 88800000000, UserData: { PlaybackPositionTicks: 44400000000 } },
+        ] });
+      }
+      if (u.pathname === '/Items/s9/Images/Primary') return new Response(PNG, { headers: { 'content-type': 'image/png' } });
+    }
+    if (u.port === '32400') {
+      if (init.headers['x-plex-token'] !== 'ptok') return new Response('', { status: 401 });
+      if (u.pathname === '/library/onDeck') {
+        return Response.json({ MediaContainer: { Metadata: [
+          { type: 'episode', ratingKey: '77', title: 'Ep', grandparentTitle: 'Dark', parentIndex: 2, index: 3, viewOffset: 600000, duration: 3000000, lastViewedAt: 1797000000 },
+          { type: 'track', ratingKey: '1', title: 'Muzyka' },
+        ] } });
+      }
+    }
+    return new Response('', { status: 404 });
+  };
+  const lib = new Library({
+    servers: async () => [{ id: 'jellyfin', base: 'http://nas:8096' }, { id: 'plex', base: 'http://nas:32400' }],
+    readStorage: async () => null,
+    synced: (id) => (id === 'jellyfin' ? { kind: 'jellyfin', token: 'tok-1', userId: 'u1', serverId: 'srv' } : { kind: 'plex', token: 'ptok', machine: 'm9' }),
+    fetchImpl,
+  });
+  const r = await lib.resume();
+  assert.equal(r.jellyfin.length, 2);
+  const ep = r.jellyfin[0];
+  assert.equal(ep.key, 'jellyfin:e1');
+  assert.equal(ep.title, 'Fargo');
+  assert.equal(ep.subtitle, 'S1 · E1 · Pilot');
+  assert.equal(ep.url, 'http://nas:8096/web/#/details?id=e1&serverId=srv');
+  assert.match(ep.image, /^data:image\/png;base64,/);
+  assert.equal(ep.progress, 0.25);
+  assert.equal(ep.updatedAt, Date.parse('2026-12-10T20:00:00Z'));
+  assert.equal(r.jellyfin[1].progress, 0.5);
+  assert.deepEqual(r.plex.map((x) => [x.key, x.title, x.subtitle, x.progress, x.updatedAt]), [['plex:77', 'Dark', 'S2 · E3 · Ep', 0.2, 1797000000000]]);
+  assert.equal(r.plex[0].url, 'http://nas:32400/web/index.html#!/server/m9/details?key=%2Flibrary%2Fmetadata%2F77');
+
+  // Serwer nie odpowiada – brak wpisu (lista zostaje jak była).
+  const off = new Library({ servers: async () => [{ id: 'jellyfin', base: 'http://nas:8096' }], readStorage: async () => null, synced: () => ({ kind: 'jellyfin', token: 'zly', userId: 'u1' }), fetchImpl });
+  assert.deepEqual(await off.resume(), {});
+});

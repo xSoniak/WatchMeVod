@@ -40,6 +40,12 @@ function sameOrigin(a, b) {
   }
 }
 
+// „S2 · E5 · Tytuł odcinka”
+function episodeLabel(season, episode, name) {
+  const se = [season != null ? `S${season}` : null, episode != null ? `E${episode}` : null].filter(Boolean).join(' · ');
+  return [se, name].filter(Boolean).join(' · ') || null;
+}
+
 class Library {
   /**
    * servers: async () => [{ id: 'jellyfin'|'plex', name, base }] – serwery z adresem w ustawieniach
@@ -219,6 +225,78 @@ class Library {
     }
     this.cache.set(key, { at: this.now(), items });
     return items;
+  }
+
+  // ---------- „oglądaj dalej” z biblioteki ----------
+
+  // Rozpoczęte filmy i odcinki (Jellyfin: Resume, Plex: On Deck) – z każdego urządzenia, na którym oglądasz.
+  async resumeJellyfin(a) {
+    const params = new URLSearchParams({
+      Limit: '12', MediaTypes: 'Video', EnableTotalRecordCount: 'false',
+      Fields: 'ProductionYear', EnableImageTypes: 'Primary', userId: a.userId,
+    });
+    let res;
+    try {
+      res = await this.get(`${a.base}/UserItems/Resume?${params}`, a.token, 'jellyfin');
+    } catch (e) {
+      if (e.code === 'signed_out') throw e;
+      params.delete('userId'); // starsze serwery
+      res = await this.get(`${a.base}/Users/${encodeURIComponent(a.userId)}/Items/Resume?${params}`, a.token, 'jellyfin');
+    }
+    return Promise.all(((await res.json()).Items || []).slice(0, 12).map(async (x) => {
+      const ep = x.Type === 'Episode';
+      const imgId = ep && x.SeriesId && x.SeriesPrimaryImageTag ? x.SeriesId : x.ImageTags?.Primary ? x.Id : null;
+      const pos = (x.UserData?.PlaybackPositionTicks || 0) / 1e7;
+      const dur = (x.RunTimeTicks || 0) / 1e7;
+      return {
+        key: `jellyfin:${x.Id}`,
+        serviceId: 'jellyfin',
+        url: `${a.base}/web/#/details?id=${encodeURIComponent(x.Id)}${a.serverId || x.ServerId ? `&serverId=${encodeURIComponent(a.serverId || x.ServerId)}` : ''}`,
+        title: ep ? x.SeriesName || x.Name : x.Name,
+        subtitle: ep ? episodeLabel(x.ParentIndexNumber, x.IndexNumber, x.Name) : x.ProductionYear ? String(x.ProductionYear) : null,
+        image: imgId ? await this.poster(`${a.base}/Items/${encodeURIComponent(imgId)}/Images/Primary?fillHeight=${POSTER_H}&quality=80`, a.token, 'jellyfin') : null,
+        position: pos || null,
+        duration: dur || null,
+        progress: x.UserData?.PlayedPercentage > 0 ? Math.min(1, x.UserData.PlayedPercentage / 100) : dur ? Math.min(1, pos / dur) : null,
+        updatedAt: Date.parse(x.UserData?.LastPlayedDate || '') || 0,
+      };
+    }));
+  }
+
+  async resumePlex(a) {
+    const res = await this.get(`${a.base}/library/onDeck?X-Plex-Container-Start=0&X-Plex-Container-Size=12`, a.token, 'plex');
+    const items = ((await res.json())?.MediaContainer?.Metadata || []).filter((x) => x.type === 'movie' || x.type === 'episode').slice(0, 12);
+    return Promise.all(items.map(async (x) => {
+      const ep = x.type === 'episode';
+      const thumb = ep ? x.grandparentThumb || x.thumb : x.thumb;
+      const pos = (x.viewOffset || 0) / 1000;
+      const dur = (x.duration || 0) / 1000;
+      return {
+        key: `plex:${x.ratingKey}`,
+        serviceId: 'plex',
+        url: `${a.base}/web/index.html#!/server/${encodeURIComponent(a.machine)}/details?key=${encodeURIComponent(`/library/metadata/${x.ratingKey}`)}`,
+        title: ep ? x.grandparentTitle || x.title : x.title,
+        subtitle: ep ? episodeLabel(x.parentIndex, x.index, x.title) : x.year ? String(x.year) : null,
+        image: thumb ? await this.poster(`${a.base}/photo/:/transcode?width=${POSTER_H * 2 / 3}&height=${POSTER_H}&minSize=1&upscale=1&url=${encodeURIComponent(thumb)}`, a.token, 'plex') : null,
+        position: pos || null,
+        duration: dur || null,
+        progress: dur ? Math.min(1, pos / dur) : null,
+        updatedAt: (x.lastViewedAt || x.addedAt || 0) * 1000,
+      };
+    }));
+  }
+
+  /** { jellyfin: [items], plex: [items] } – tylko serwery, które odpowiedziały (reszta zostaje jak była). */
+  async resume() {
+    const out = {};
+    await Promise.all((await this.servers()).map(async (server) => {
+      try {
+        const a = await this.authFor(server);
+        if (!a) return;
+        out[server.id] = server.id === 'jellyfin' ? await this.resumeJellyfin(a) : await this.resumePlex(a);
+      } catch { /* serwer niedostępny – następnym razem */ }
+    }));
+    return out;
   }
 
   /** { items, errors: [{ serviceId, error: 'signed_out'|'unreachable' }], sources: [serviceId] } */

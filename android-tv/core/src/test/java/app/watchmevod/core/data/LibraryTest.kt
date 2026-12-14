@@ -109,4 +109,58 @@ class LibraryTest {
             srv.stop(0)
         }
     }
+
+    @Test fun resumeFromServers() {
+        val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        fun reply(ex: com.sun.net.httpserver.HttpExchange, code: Int, body: String) {
+            val b = body.toByteArray()
+            ex.sendResponseHeaders(code, if (b.isEmpty()) -1 else b.size.toLong())
+            if (b.isNotEmpty()) ex.responseBody.use { it.write(b) } else ex.close()
+        }
+        srv.createContext("/UserItems/Resume") { ex -> reply(ex, 404, "") } // starszy serwer – zapasowy adres
+        srv.createContext("/Users/u1/Items/Resume") { ex ->
+            reply(ex, 200, """{"Items":[{"Id":"e1","Name":"Pilot","Type":"Episode","SeriesName":"Fargo","SeriesId":"s9","SeriesPrimaryImageTag":"t","ParentIndexNumber":1,"IndexNumber":2,"RunTimeTicks":36000000000,"UserData":{"PlaybackPositionTicks":9000000000,"PlayedPercentage":25.0,"LastPlayedDate":"2026-12-10T20:00:00.0000000Z"}}]}""")
+        }
+        srv.createContext("/library/onDeck") { ex ->
+            if (ex.requestHeaders.getFirst("X-Plex-Token") != "ptok") reply(ex, 401, "")
+            else reply(ex, 200, """{"MediaContainer":{"Metadata":[{"type":"movie","ratingKey":"5","title":"Dune","year":2021,"viewOffset":600000,"duration":3000000,"lastViewedAt":1797000000,"thumb":"/t/5"},{"type":"track","ratingKey":"6","title":"x"}]}}""")
+        }
+        srv.start()
+        try {
+            val base = "http://127.0.0.1:${srv.address.port}"
+            val lib = MediaLibrary(okhttp3.OkHttpClient())
+            val got = kotlinx.coroutines.runBlocking {
+                lib.resume(listOf(
+                    LibServer("jellyfin", listOf("http://127.0.0.1:1", base), LibAuth("jellyfin", "tok", "u1", "srv")),
+                    LibServer("plex", listOf(base), LibAuth("plex", "ptok", machine = "m9")),
+                ))
+            }
+            val ep = got.getValue("jellyfin").single().item
+            assertEquals(ContinueItem("jellyfin:e1", "jellyfin", "Fargo", "S1 · E2 · Pilot", "$base/Items/s9/Images/Primary?fillHeight=300&quality=80",
+                "$base/web/#/details?id=e1&serverId=srv", 0.25, java.time.Instant.parse("2026-12-10T20:00:00Z").toEpochMilli()), ep)
+            val mv = got.getValue("plex").single()
+            assertEquals(listOf("plex:5", "Dune", "2021"), listOf(mv.item.key, mv.item.title, mv.item.subtitle))
+            assertEquals(0.2, mv.item.progress!!, 1e-9)
+            assertEquals(1797000000000L, mv.item.updatedAt)
+            assertEquals(base, mv.lib.base)
+            // Zły token – serwer pominięty.
+            val none = kotlinx.coroutines.runBlocking { lib.resume(listOf(LibServer("plex", listOf(base), LibAuth("plex", "zly", machine = "m")))) }
+            assertTrue(none.isEmpty())
+        } finally {
+            srv.stop(0)
+        }
+    }
+
+    @Test fun continueListWithLibrary() {
+        fun rec(k: String, v: kotlinx.serialization.json.JsonElement?) = Rec(k, v, t = 1)
+        val h = Json.parseToJsonElement("""{"serviceId":"netflix","url":"https://www.netflix.com/watch/1","title":"Film","position":600,"duration":3600,"updatedAt":100}""")
+        val lib = listOf(
+            ContinueItem("jellyfin:e1", "jellyfin", "Fargo", null, null, "http://nas:8096/web/#/details?id=e1", 0.3, 200),
+            ContinueItem("jellyfin:e2", "jellyfin", "Ukryty", null, null, "http://nas:8096/web/#/details?id=e2", 0.3, 50),
+        )
+        val recs = mapOf("c:netflix:x" to rec("c:netflix:x", h), "h:jellyfin:e2" to rec("h:jellyfin:e2", JsonPrimitive(60)))
+        assertEquals(listOf("jellyfin:e1", "netflix:x"), CloudRecords.continueList(recs, library = lib).map { it.key })
+        val off = recs + ("s:continueAccount:jellyfin" to rec("s:continueAccount:jellyfin", JsonPrimitive(false)))
+        assertEquals(listOf("netflix:x"), CloudRecords.continueList(off, library = lib).map { it.key })
+    }
 }

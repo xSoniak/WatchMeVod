@@ -180,6 +180,9 @@ class AppState(app: Application) : AndroidViewModel(app) {
         PlexLogin(http, id)
     }
     private var libServers: List<LibServer> = emptyList()
+    /** „Oglądaj dalej” z własnego Plex/Jellyfin (pobrane na tym urządzeniu, tylko w pamięci). */
+    private var libCont: List<app.watchmevod.core.data.LibContinue> = emptyList()
+    private var libContAt = 0L
     @Volatile private var foreground = false
     private val justWatch = JustWatch(http) { _state.value.services }
 
@@ -198,7 +201,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     init {
         baseServices = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
         _state.update { it.copy(services = baseServices) }
-        if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(), cloud = cloudView(), services = allServices()) }
+        if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(libCont.map { c -> c.item }), cloud = cloudView(), services = allServices()) }
         else runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s, search = it.search.copy(withLibrary = s.searchLibrary)) } } }
         refreshApps()
@@ -429,6 +432,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Pozycja z „Oglądaj dalej”: odcinek/film w aplikacji serwisu, a gdy link nie zadziała – sama aplikacja. */
     fun openContinue(item: ContinueItem) {
+        libCont.firstOrNull { it.item.key == item.key }?.let { return openLibrary(it.lib) }
         val s = _state.value
         val service = s.services.firstOrNull { it.id == item.serviceId } ?: return
         if (service.custom) return openWebsite(service, item.url)
@@ -724,15 +728,34 @@ class AppState(app: Application) : AndroidViewModel(app) {
             val remote = cloud.sync(LocalSettings(p.myPlatforms, p.region, p.language, p.continuePerService, p.updatedAt))
             prefs.applyCloud(remote)
             _state.update {
-                it.copy(cont = cloud.continueList(), cloud = cloudView(), syncBusy = false, services = allServices(),
+                it.copy(cont = cloud.continueList(libCont.map { c -> c.item }), cloud = cloudView(), syncBusy = false, services = allServices(),
                     cloudMessage = if (quiet) it.cloudMessage else tr("Settings match the server."))
             }
             if (remote.region != null) loadLogos()
+            refreshLibraryContinue(force = !quiet)
         } catch (e: CloudException) {
             _state.update {
                 it.copy(cloud = cloudView(), syncBusy = false,
                     cloudMessage = if (quiet && !e.unauthorized) it.cloudMessage else e.text)
             }
+        }
+    }
+
+    /**
+     * Rozpoczęte filmy i odcinki z Twojego Plex/Jellyfin (Resume / On Deck) – do „Oglądaj dalej”.
+     * Najwyżej co 3 minuty; serwer, który nie odpowiada (np. poza domem), zostawia poprzednie pozycje.
+     */
+    private fun refreshLibraryContinue(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - libContAt < 3 * 60_000) return
+        libContAt = now
+        viewModelScope.launch {
+            val servers = withContext(Dispatchers.IO) { cloud.libraryServers(vault.load()) }
+            val got = if (servers.isEmpty()) emptyMap() else mediaLibrary.resume(servers)
+            if (servers.isNotEmpty()) libServers = servers
+            val ids = servers.map { it.id }.toSet()
+            libCont = libCont.filter { it.item.serviceId in ids && it.item.serviceId !in got } + got.values.flatten()
+            if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(libCont.map { c -> c.item })) }
         }
     }
 

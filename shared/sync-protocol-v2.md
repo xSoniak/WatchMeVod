@@ -118,7 +118,10 @@ Zasady:
 | `x:lib:<jellyfin\|plex>` | zaszyfrowane logowanie do własnego serwera do wyszukiwania w bibliotece: JSON `{ kind: "jellyfin", token, userId, serverId }` albo `{ kind: "plex", token, machine }`, AAD = `x:lib:<id>`. Komputer wysyła je, gdy jest zalogowany w kafelku serwera i synchronizacja logowań jest włączona; od 26.19.0 Jellyfin można też połączyć nazwą i hasłem na telefonie albo w panelu (`POST /Users/AuthenticateByName`, hasło Jellyfin nie jest zapisywane), a od 26.20.0 Plex – PIN plex.tv (`POST /api/v2/pins?strong=true`, logowanie na `app.plex.tv/auth`, token z `GET /api/v2/pins/<id>`, serwer i adresy z `GET /api/v2/resources`: najpierw własny, w domu `http://<adres lokalny>:<port>`, poza domem adres https bez przekaźnika; `token` = `accessToken` serwera) | PC; także telefon i panel www |
 
 Lista „Oglądaj dalej” powstaje na każdym urządzeniu tym samym algorytmem (`desktop/src/main/continue.js` → `list`):
-- źródła z `c:` i z włączonych `i:`;
+- źródła z `c:` i z włączonych `i:`, a od 26.21.0 także pozycje z własnego Plex/Jellyfin, które każde urządzenie pobiera samo
+  (Jellyfin `GET /UserItems/Resume`, starsze `/Users/<id>/Items/Resume`; Plex `GET /library/onDeck`) logowaniem z `x:lib:<id>`.
+  Nie są zapisywane jako rekordy; klucz `jellyfin:<ItemId>` / `plex:<ratingKey>`, adres http dozwolony (własny serwer),
+  wyłącza je `s:continueAccount:<id>` = `false`, a ukryte (`h:`) wracają, gdy obejrzysz je znowu (nowsza data z serwera);
 - bez ukrytych `h:`;
 - bez powtórzeń tytułu;
 - najwyżej `s:continuePerService` pozycji z jednego serwisu;
