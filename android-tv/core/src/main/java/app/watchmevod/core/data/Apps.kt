@@ -111,6 +111,18 @@ class Apps(private val context: Context) {
             start(Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/search?q=$q&c=apps")))
     }
 
+    /**
+     * Pozycja z Twojego Jellyfin w aplikacji Jellyfin na Android TV: StartupActivity z dodatkiem „ItemId”
+     * (tak otwiera ją też kanał na ekranie głównym) – strona filmu/odcinka z „Wznów”. Aplikacja musi być
+     * zalogowana do tego samego serwera.
+     */
+    fun openJellyfinItem(itemId: String): Boolean {
+        if (!Regex("^[0-9a-fA-F-]{32,36}$").matches(itemId)) return false
+        val intent = Intent().setClassName("org.jellyfin.androidtv", "org.jellyfin.androidtv.ui.startup.StartupActivity")
+            .putExtra("ItemId", itemId)
+        return start(intent)
+    }
+
     private fun start(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true

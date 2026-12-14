@@ -527,6 +527,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     fun openLibrary(item: LibItem) {
+        // TV z aplikacją Jellyfin: tam, nie w przeglądarce (odtwarzanie, wznawianie, pilot).
+        if (apps.isTv && item.serviceId == "jellyfin" && _state.value.installed["jellyfin"] != null && apps.openJellyfinItem(item.key)) return
         val auth = libServers.firstOrNull { it.id == item.serviceId }?.auth
         val name = _state.value.services.firstOrNull { it.id == item.serviceId }?.name ?: item.serviceId
         val storage = auth?.let { LibraryMatch.storage(item, it) }.orEmpty()
