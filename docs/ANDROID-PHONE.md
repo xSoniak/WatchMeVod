@@ -18,7 +18,9 @@ interfejs (Material 3 zamiast Compose for TV).
   „Twój serwer” i otwiera się w okienku WebView już zalogowany. Logowanie do Jellyfin przychodzi z komputera
   (synchronizacja logowań) albo – od 26.19.0, bez komputera – wpisujesz je raz w Ustawieniach → **Twój Jellyfin**
   (adres w domu, poza domem, użytkownik i hasło Jellyfin; hasło nie jest zapisywane, tylko zaszyfrowany token,
-  który dostają też TV, panel i komputer). Zapytanie idzie równolegle z JustWatch (limit 3 s).
+  który dostają też TV, panel i komputer). Plex – od 26.20.0 w Ustawieniach → **Twój Plex**: aplikacja otwiera
+  stronę logowania Plex w przeglądarce, po zatwierdzeniu sama znajduje serwer na koncie (hasło Plex nie
+  przechodzi przez WatchMeVod). Zapytanie idzie równolegle z JustWatch (limit 3 s).
   Telefon zalogowany do serwera przed 26.17.0 nie ma klucza konta – wtedy wyszukiwarka prosi, żeby raz
   wylogować się z serwera i zalogować ponownie hasłem.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj

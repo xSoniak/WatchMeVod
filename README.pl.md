@@ -38,7 +38,8 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   logowania”). Telefon loguje się hasłem; telewizor połączony kodem QR dostaje klucz konta w zaszyfrowanej
   kopercie od urządzenia, które kod zatwierdza (panel w telefonie pyta wtedy raz o hasło). Panel pyta o hasło
   raz na kartę przeglądarki. Plex – z adresem własnego serwera. Bez komputera? Zaloguj się raz do Jellyfin
-  na telefonie (Ustawienia → Twój Jellyfin) albo w panelu www (Ustawienia → Twój Jellyfin) – logowanie
+  na telefonie (Ustawienia → Twój Jellyfin) albo w panelu www (Ustawienia → Twój Jellyfin), a Plex połączysz
+  w Ustawieniach → Twój Plex (logujesz się na stronie Plex, WatchMeVod sam znajduje serwer) – logowanie
   trafia na pozostałe urządzenia tak samo zaszyfrowane.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.

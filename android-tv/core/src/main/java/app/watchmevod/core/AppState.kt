@@ -5,6 +5,7 @@ import app.watchmevod.core.data.LibItem
 import app.watchmevod.core.data.LibServer
 import app.watchmevod.core.data.LibError
 import app.watchmevod.core.data.LibLoginException
+import app.watchmevod.core.data.PlexLogin
 import app.watchmevod.core.data.MediaLibrary
 import app.watchmevod.core.data.LibraryMatch
 import android.app.Application
@@ -89,6 +90,8 @@ data class UiState(
     val libMessage: String? = null,
     /** Licznik udanych połączeń Jellyfin – formularz na telefonie się wtedy zamyka. */
     val libSaved: Int = 0,
+    /** Której karty dotyczy libMessage: „jellyfin” albo „plex”. */
+    val libFor: String = "jellyfin",
     val message: String? = null,
     /** „Oglądaj dalej” z komputera (puste bez połączenia). */
     val cont: List<ContinueItem> = emptyList(),
@@ -114,6 +117,7 @@ data class CloudView(
     val library: Boolean = false,
     /** Jellyfin: adresy z s:serviceUrl:jellyfin i czy jest zapisane logowanie (x:lib:jellyfin). */
     val jellyfin: LibSetup = LibSetup(),
+    val plex: LibSetup = LibSetup(),
     /** To urządzenie ma klucz konta (logowanie hasłem albo kod z hasłem). */
     val hasKey: Boolean = false,
 )
@@ -132,7 +136,11 @@ data class CloudActions(
     val logout: () -> Unit,
     /** Logowanie do Jellyfin wpisane na tym urządzeniu: adres w domu, poza domem, użytkownik, hasło, hasło konta (gdy brak klucza). */
     val libraryConnect: (local: String, remote: String, user: String, password: String, accountPassword: String) -> Unit = { _, _, _, _, _ -> },
-    val libraryForget: () -> Unit = {},
+    /** Logowanie do Plex przez stronę plex.tv (PIN); argument: hasło konta, gdy urządzenie nie zna klucza. */
+    val plexConnect: (accountPassword: String) -> Unit = {},
+    val plexCancel: () -> Unit = {},
+    /** Zapomina logowanie „jellyfin” albo „plex” na wszystkich urządzeniach. */
+    val libraryForget: (id: String) -> Unit = {},
     /** Zapamiętane adresy (podpowiedź w polach po wylogowaniu). */
     val savedUrls: List<String>,
 )
@@ -162,6 +170,15 @@ class AppState(app: Application) : AndroidViewModel(app) {
     var libraryOpener: ((name: String, url: String, storage: Map<String, String>) -> Boolean)? = null
     private val mediaLibrary = MediaLibrary(http)
     private var libJob: Job? = null
+    private var plexJob: Job? = null
+
+    /** Stały identyfikator tej instalacji dla plex.tv (X-Plex-Client-Identifier). */
+    private val plexLogin by lazy {
+        val f = java.io.File(app.filesDir, "plex-client-id")
+        val id = runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.length >= 16 }
+            ?: java.util.UUID.randomUUID().toString().also { runCatching { f.writeText(it) } }
+        PlexLogin(http, id)
+    }
     private var libServers: List<LibServer> = emptyList()
     @Volatile private var foreground = false
     private val justWatch = JustWatch(http) { _state.value.services }
@@ -307,18 +324,15 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Logowanie do Jellyfin wpisane na telefonie – trafia zaszyfrowane na konto, jak z komputera. */
     fun libraryConnect(local: String, remote: String, user: String, password: String, accountPassword: String) {
-        fun fail(text: String) = _state.update { it.copy(libBusy = false, libMessage = text) }
+        fun fail(text: String) = _state.update { it.copy(libBusy = false, libMessage = text, libFor = "jellyfin") }
         val l = local.trim().takeIf { it.isNotEmpty() }?.let { LibraryMatch.normalizeServer(it) ?: return fail(libText("lib_bad_address")) }
         val r = remote.trim().takeIf { it.isNotEmpty() }?.let { LibraryMatch.normalizeServer(it) ?: return fail(libText("lib_bad_address")) }
         if (l == null && r == null) return fail(libText("lib_no_address"))
         if (user.isBlank()) return fail(tr("Enter the Jellyfin user name."))
         viewModelScope.launch {
-            _state.update { it.copy(libBusy = true, libMessage = tr("Connecting to Jellyfin…")) }
+            _state.update { it.copy(libBusy = true, libMessage = tr("Connecting to Jellyfin…"), libFor = "jellyfin") }
             try {
-                val dek = withContext(Dispatchers.IO) { vault.load() } ?: run {
-                    if (accountPassword.isEmpty()) return@launch fail(tr("Enter your WatchMeVod account password."))
-                    withContext(Dispatchers.Default) { accountKey(accountPassword) }.also { vault.save(it) }
-                }
+                val dek = keyFor(accountPassword) ?: return@launch fail(tr("Enter your WatchMeVod account password."))
                 val (_, auth) = mediaLibrary.jellyfinSignIn(listOfNotNull(l, r), user.trim(), password)
                 val sealed = withContext(Dispatchers.Default) { WebCrypto.sealLibrary(dek, auth, System.currentTimeMillis()) }
                 cloud.putLibrary("jellyfin", l, r, sealed)
@@ -334,6 +348,62 @@ class AppState(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Klucz konta z Keystore albo z hasła konta (zakłada go, gdy konto nie ma); null – trzeba podać hasło. */
+    private suspend fun keyFor(accountPassword: String): ByteArray? =
+        withContext(Dispatchers.IO) { vault.load() } ?: if (accountPassword.isEmpty()) null
+        else withContext(Dispatchers.Default) { accountKey(accountPassword) }.also { vault.save(it) }
+
+    /**
+     * Plex bez komputera: PIN na plex.tv, strona Plex w przeglądarce (tam użytkownik się loguje i zatwierdza),
+     * potem token i serwer z konta – zapis jak z komputera (x:lib:plex, s:serviceUrl:plex).
+     */
+    fun plexConnect(accountPassword: String) {
+        plexJob?.cancel()
+        plexJob = viewModelScope.launch {
+            fun fail(text: String) = _state.update { it.copy(libBusy = false, libMessage = text, libFor = "plex") }
+            _state.update { it.copy(libBusy = true, libMessage = tr("Opening the Plex sign-in…"), libFor = "plex") }
+            try {
+                val dek = keyFor(accountPassword) ?: return@launch fail(tr("Enter your WatchMeVod account password."))
+                val pin = plexLogin.pin()
+                if (!apps.openWeb(plexLogin.authUrl(pin))) return@launch fail(tr("No web browser on this device to sign in to Plex."))
+                _state.update { it.copy(libMessage = tr("Sign in to Plex in the browser and allow WatchMeVod, then come back here.")) }
+                val until = System.currentTimeMillis() + 10 * 60_000
+                var token: String? = null
+                while (token == null && System.currentTimeMillis() < until) {
+                    delay(2000)
+                    token = runCatching { plexLogin.check(pin) }.getOrNull()
+                }
+                if (token == null) return@launch fail(tr("The Plex sign-in has expired. Try again."))
+                val server = plexLogin.servers(token).firstOrNull()
+                    ?: return@launch fail(tr("There is no Plex Media Server on this Plex account."))
+                val sealed = withContext(Dispatchers.Default) {
+                    WebCrypto.sealLibrary(dek, app.watchmevod.core.data.LibAuth("plex", server.token, machine = server.machine), System.currentTimeMillis())
+                }
+                cloud.putLibrary("plex", server.local, server.remote, sealed)
+                _state.update {
+                    it.copy(
+                        cloud = cloudView(), libBusy = false, libSaved = it.libSaved + 1,
+                        libMessage = tr("Plex connected: {name}. The search on all your devices now also looks in your library.", "name" to server.name),
+                    )
+                }
+                syncNow(quiet = true)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: LibLoginException) {
+                fail(tr("Plex didn’t accept the sign-in. Try again."))
+            } catch (e: CloudException) {
+                fail(if (e.code == "bad_credentials") tr("Wrong WatchMeVod account password.") else e.text)
+            } catch (e: Exception) {
+                fail(tr("No connection to plex.tv. Check the internet and try again."))
+            }
+        }
+    }
+
+    fun plexCancel() {
+        plexJob?.cancel()
+        _state.update { it.copy(libBusy = false, libMessage = null) }
+    }
+
     private fun libText(code: String): String = when (code) {
         "lib_bad_login" -> tr("Jellyfin didn’t accept this user name or password.")
         "lib_not_jellyfin" -> tr("There is no Jellyfin server at this address.")
@@ -342,9 +412,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
         else -> tr("Jellyfin doesn’t answer at this address. Check the address and port (usually 8096).")
     }
 
-    fun libraryForget() {
-        cloud.forgetLibrary("jellyfin")
-        _state.update { it.copy(cloud = cloudView(), libMessage = tr("The Jellyfin sign-in is forgotten on all your devices.")) }
+    fun libraryForget(id: String) {
+        cloud.forgetLibrary(id)
+        val name = if (id == "plex") "Plex" else "Jellyfin"
+        _state.update { it.copy(cloud = cloudView(), libMessage = tr("The {name} sign-in is forgotten on all your devices.", "name" to name), libFor = id) }
         viewModelScope.launch { syncNow(quiet = true) }
     }
 
@@ -637,10 +708,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun cloudView(): CloudView? {
         val d = cloud.data
         if (!d.loggedIn) return null
-        val (jl, jr) = cloud.libraryUrls("jellyfin")
+        fun setup(id: String) = cloud.libraryUrls(id).let { (l, r) -> LibSetup(l, r, cloud.sealedLogin("lib:$id") != null) }
         return CloudView(
             d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync, cloud.hasLibrary(),
-            LibSetup(jl, jr, cloud.sealedLogin("lib:jellyfin") != null), vault.exists(),
+            setup("jellyfin"), setup("plex"), vault.exists(),
         )
     }
 
@@ -791,6 +862,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
         logout = { cloudLogout() },
         libraryConnect = ::libraryConnect,
         libraryForget = ::libraryForget,
+        plexConnect = ::plexConnect,
+        plexCancel = ::plexCancel,
         savedUrls = cloud.data.urls,
     )
 }

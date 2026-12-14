@@ -110,6 +110,17 @@
           </div>
         </div>
         <div class="card">
+          <h2 data-t>Your Plex</h2>
+          <p class="muted" data-t>Sign in to Plex on the Plex website – WatchMeVod finds your server by itself, and the search on all your devices also shows what you have in your Plex library. WatchMeVod never sees your Plex password.</p>
+          <p id="plex-status"></p>
+          <p id="plex-wait" class="muted" hidden><span data-t>Sign in to Plex in the new tab and allow WatchMeVod.</span> <a id="plex-link" target="_blank" rel="noopener" data-t>Open the Plex sign-in</a></p>
+          <div class="row wrap">
+            <button type="button" id="plex-connect" data-t>Connect Plex</button>
+            <button type="button" id="plex-cancel" class="ghost" hidden data-t>Cancel</button>
+            <button type="button" id="plex-forget" class="ghost" hidden data-t>Forget the sign-in</button>
+          </div>
+        </div>
+        <div class="card">
           <h2 data-t>Region and language</h2>
           <div class="row wrap">
             <label><span data-t>Availability region</span>

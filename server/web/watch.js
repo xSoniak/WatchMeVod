@@ -19,6 +19,10 @@ Object.assign(ERRORS, {
   lib_bad_address: 'That doesn’t look like an address, e.g. 192.168.1.20:8096 or https://jellyfin.example.com.',
   lib_https_only: 'This page works over https, so it can’t reach an http address. Add an https address away from home, or open the panel at its local http address at home.',
   lib_bad_account: 'Wrong WatchMeVod account password.',
+  plex_network: 'No connection to plex.tv. Check the internet and try again.',
+  plex_denied: 'Plex didn’t accept the sign-in. Try again.',
+  plex_expired: 'The Plex sign-in has expired. Try again.',
+  plex_no_server: 'There is no Plex Media Server on this Plex account.',
 });
 
 const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0 };
@@ -792,6 +796,17 @@ async function jfSignIn(bases, user, pass) {
   throw new Error(last);
 }
 
+// Adres (s:serviceUrl:<id>) i logowanie zaszyfrowane kluczem konta (x:lib:<id>) – jak desktop knownAuth.
+async function saveLib(id, local, remote, auth) {
+  const k = 'x:lib:' + id;
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await WmvCrypto.seal(dataKey(), iv, new TextEncoder().encode(JSON.stringify(auth)), k);
+  await putRecs([
+    { k: 's:serviceUrl:' + id, v: { ...(local ? { local } : {}), ...(remote ? { remote } : {}) } },
+    { k, v: { v: 1, at: Date.now(), iv: WmvCrypto.b64u.enc(iv), ct: WmvCrypto.b64u.enc(ct) } },
+  ]);
+}
+
 async function saveLibDialog() {
   const raw = { local: $('#lib-local').value.trim(), remote: $('#lib-remote').value.trim() };
   const local = raw.local ? normalizeServerUrl(raw.local) : null;
@@ -803,13 +818,7 @@ async function saveLibDialog() {
   if (!bases.length) throw new Error('lib_https_only');
   if (!dataKey() && !(await keepKey($('#lib-acct').value))) throw new Error('lib_bad_account');
   const a = await jfSignIn(bases, $('#lib-user').value.trim(), $('#lib-pass').value);
-  const k = 'x:lib:jellyfin';
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await WmvCrypto.seal(dataKey(), iv, new TextEncoder().encode(JSON.stringify({ kind: 'jellyfin', ...a })), k);
-  await putRecs([
-    { k: 's:serviceUrl:jellyfin', v: { ...(local ? { local } : {}), ...(remote ? { remote } : {}) } },
-    { k, v: { v: 1, at: Date.now(), iv: WmvCrypto.b64u.enc(iv), ct: WmvCrypto.b64u.enc(ct) } },
-  ]);
+  await saveLib('jellyfin', local, remote, { kind: 'jellyfin', ...a });
   $('#lib-dlg').close();
   toast(t('Jellyfin connected. The search on all your devices now also looks in your library.'));
   renderSettings();
@@ -836,10 +845,114 @@ $('#lib-form').addEventListener('submit', async (ev) => {
   }
 });
 
+// --- Plex bez komputera: PIN plex.tv (logowanie na stronie Plex, panel nie widzi hasła) ---
+// Ta sama droga co android-tv/core/.../PlexLogin.kt. WMV_PLEX_TV – tylko dla testów.
+const plexTv = () => window.WMV_PLEX_TV || 'https://plex.tv';
+let plexRun = 0;
+
+function plexClientId() {
+  let id = localStorage.getItem('wmv.plexClient');
+  if (!id) {
+    id = 'wmv-' + Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+    localStorage.setItem('wmv.plexClient', id);
+  }
+  return id;
+}
+
+async function plexApi(method, path, token) {
+  const headers = { accept: 'application/json', 'x-plex-product': 'WatchMeVod', 'x-plex-client-identifier': plexClientId() };
+  if (token) headers['x-plex-token'] = token;
+  const r = await fetch(plexTv() + path, { method, headers, referrerPolicy: 'no-referrer' });
+  if (!r.ok) throw new Error(r.status === 401 ? 'plex_denied' : 'plex_network');
+  return r.json();
+}
+
+// Serwery z /api/v2/resources: najpierw własne; w domu http na adres lokalny, poza domem https serwera (bez przekaźnika).
+function plexServers(list, accountToken) {
+  return (Array.isArray(list) ? list : [])
+    .filter((r) => String(r.provides || '').split(',').includes('server') && r.clientIdentifier)
+    .map((r) => {
+      const conns = (r.connections || []).filter((c) => !c.relay && !c.IPv6);
+      const lc = conns.find((c) => c.local && c.address);
+      const rc = conns.find((c) => !c.local && /^https:\/\//.test(c.uri || ''));
+      return {
+        name: r.name || 'Plex', machine: r.clientIdentifier, token: r.accessToken || accountToken, owned: !!r.owned,
+        local: lc ? `http://${lc.address}:${lc.port || 32400}` : null, remote: rc ? rc.uri.replace(/\/+$/, '') : null,
+      };
+    })
+    .filter((s) => s.local || s.remote)
+    .sort((a, b) => Number(b.owned) - Number(a.owned));
+}
+
+function plexWaiting(url) {
+  $('#plex-wait').hidden = !url;
+  $('#plex-cancel').hidden = !url;
+  $('#plex-connect').disabled = !!url;
+  if (url) $('#plex-link').href = url;
+}
+
+async function connectPlex() {
+  const run = ++plexRun;
+  if (!dataKey()) {
+    const pw = await ask(t('Your WatchMeVod account password (it stays in this browser tab):'), { input: true, ok: t('Unlock') });
+    if (!pw) return;
+    if (!(await keepKey(pw))) return toast(t('Wrong WatchMeVod account password.'));
+  }
+  const win = window.open('', '_blank'); // jeszcze w geście kliknięcia – inaczej przeglądarka zablokuje kartę
+  try {
+    const pin = await plexApi('POST', '/api/v2/pins?strong=true');
+    const url = `https://app.plex.tv/auth#?clientID=${encodeURIComponent(plexClientId())}&code=${encodeURIComponent(pin.code)}&context%5Bdevice%5D%5Bproduct%5D=WatchMeVod`;
+    if (win) win.location.href = url;
+    plexWaiting(url);
+    const until = Date.now() + 10 * 60e3;
+    let token = null;
+    while (!token && Date.now() < until) {
+      await new Promise((r) => setTimeout(r, 2000));
+      if (run !== plexRun) return;
+      token = (await plexApi('GET', `/api/v2/pins/${encodeURIComponent(pin.id)}`).catch(() => ({}))).authToken || null;
+    }
+    if (!token) throw new Error('plex_expired');
+    const s = plexServers(await plexApi('GET', '/api/v2/resources?includeHttps=1&includeRelay=0', token), token)[0];
+    if (!s) throw new Error('plex_no_server');
+    await saveLib('plex', s.local, s.remote, { kind: 'plex', token: s.token, machine: s.machine });
+    toast(t('Plex connected: {name}. The search on all your devices now also looks in your library.', { name: s.name }));
+  } catch (e) {
+    if (win && !win.closed && win.location.href === 'about:blank') win.close();
+    if (run === plexRun) toast(errText(e.message === 'Failed to fetch' ? 'plex_network' : e.message));
+  } finally {
+    if (run === plexRun) {
+      plexWaiting(null);
+      renderSettings();
+    }
+  }
+}
+
+$('#plex-connect').onclick = () => connectPlex();
+$('#plex-cancel').onclick = () => {
+  plexRun++;
+  plexWaiting(null);
+};
+$('#plex-forget').onclick = async () => {
+  if (!(await ask(t('Forget the Plex sign-in on all your devices? The search stops looking in your library until you connect it again.'), { ok: t('Forget') }))) return;
+  await putRecs([{ k: 'x:lib:plex', del: true }]);
+  renderSettings();
+};
+
+function renderPlexSetup() {
+  const v = val('s:serviceUrl:plex');
+  const o = typeof v === 'string' ? { local: v } : v || {};
+  const address = [normalizeServerUrl(o.local), normalizeServerUrl(o.remote)].filter(Boolean).join(' · ');
+  const signed = !!val('x:lib:plex');
+  $('#plex-status').textContent = signed ? t('Connected: {address}', { address: address || '–' }) : t('Not connected.');
+  $('#plex-connect').textContent = signed ? t('Change') : t('Connect Plex');
+  $('#plex-forget').hidden = !signed;
+}
+
 function renderSettings() {
   const p = prefs();
   renderSiteList();
   renderLibSetup();
+  renderPlexSetup();
   const pick = $('#mine-pick');
   pick.textContent = '';
   for (const svc of serviceList()) {

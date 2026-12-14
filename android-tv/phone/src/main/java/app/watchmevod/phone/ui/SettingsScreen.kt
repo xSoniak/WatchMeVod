@@ -170,6 +170,7 @@ fun SettingsScreen(
         }
         item { ServerCard(state, cloud, onSyncNow) }
         if (state.cloud != null) item { JellyfinCard(state, cloud) }
+        if (state.cloud != null) item { PlexCard(state, cloud) }
         if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
         item {
             CardBox {
@@ -421,7 +422,7 @@ private fun JellyfinCard(state: UiState, cloud: CloudActions) {
                 Button(
                     onClick = { keyboard?.hide(); cloud.libraryConnect(local, remote, user, pass, account) },
                     enabled = !state.libBusy, colors = violet,
-                ) { Text(if (state.libBusy) tr("Connecting…") else tr("Connect")) }
+                ) { Text(if (state.libBusy && state.libFor == "jellyfin") tr("Connecting…") else tr("Connect")) }
                 TextButton(onClick = { editing = false }) { Text(tr("Cancel")) }
             }
         } else {
@@ -429,10 +430,64 @@ private fun JellyfinCard(state: UiState, cloud: CloudActions) {
                 Button(onClick = { local = jf.local; remote = jf.remote; editing = true }, colors = violet) {
                     Text(if (jf.signedIn) tr("Change") else tr("Connect Jellyfin"))
                 }
-                if (jf.signedIn) OutlinedButton(onClick = cloud.libraryForget) { Text(tr("Forget the sign-in")) }
+                if (jf.signedIn) OutlinedButton(onClick = { cloud.libraryForget("jellyfin") }) { Text(tr("Forget the sign-in")) }
             }
         }
-        state.libMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
+        state.libMessage?.takeIf { state.libFor == "jellyfin" }?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
+    }
+}
+
+/** Plex bez komputera: logowanie na stronie Plex (PIN plex.tv), serwer i adresy z konta Plex. */
+@Composable
+private fun PlexCard(state: UiState, cloud: CloudActions) {
+    val c = state.cloud ?: return
+    val px = c.plex
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var account by rememberSaveable { mutableStateOf("") }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Wmv.cyan, unfocusedBorderColor = Wmv.navy3, cursorColor = Wmv.cyan,
+        focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
+    )
+    val violet = ButtonDefaults.buttonColors(containerColor = Wmv.violet)
+    androidx.compose.runtime.LaunchedEffect(state.libSaved) {
+        if (state.libSaved > 0) {
+            asking = false
+            account = ""
+        }
+    }
+    CardBox {
+        SectionTitle(tr("Your Plex"))
+        Text(
+            tr("Sign in to Plex on the Plex website – WatchMeVod finds your server by itself, and the search on all your devices also shows what you have in your Plex library. WatchMeVod never sees your Plex password."),
+            fontSize = 13.sp, color = Wmv.muted,
+        )
+        val address = listOf(px.local, px.remote).filter { it.isNotEmpty() }.joinToString(" · ")
+        Text(
+            when {
+                px.signedIn -> tr("Connected: {address}", "address" to address.ifEmpty { "–" })
+                else -> tr("Not connected.")
+            },
+            fontSize = 13.sp, color = Wmv.text,
+        )
+        if (asking && !c.hasKey) {
+            LibField(account, { account = it }, tr("Your WatchMeVod account password"), fieldColors, password = true)
+            Text(tr("Needed once – this phone doesn’t know your account key yet."), fontSize = 12.sp, color = Wmv.muted)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (state.libBusy && state.libFor == "plex") {
+                OutlinedButton(onClick = cloud.plexCancel) { Text(tr("Cancel")) }
+            } else {
+                Button(
+                    onClick = {
+                        if (!c.hasKey && !asking) asking = true
+                        else { asking = false; cloud.plexConnect(account) }
+                    },
+                    enabled = !state.libBusy, colors = violet,
+                ) { Text(if (px.signedIn) tr("Change") else tr("Connect Plex")) }
+                if (px.signedIn) OutlinedButton(onClick = { cloud.libraryForget("plex") }) { Text(tr("Forget the sign-in")) }
+            }
+        }
+        state.libMessage?.takeIf { state.libFor == "plex" }?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
     }
 }
 
