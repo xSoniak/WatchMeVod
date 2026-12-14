@@ -49,6 +49,8 @@ data class LibItem(
     val base: String,
     val url: String,
     val poster: String?,
+    /** Plex „On Deck”: miejsce wznowienia w ms (aplikacja Plex na TV wznawia od niego). */
+    val offsetMs: Long? = null,
 )
 
 /** error: "signed_out" | "unreachable" */
@@ -317,7 +319,7 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
             val at = ((x.l("lastViewedAt") ?: x.l("addedAt") ?: 0.0) * 1000).toLong()
             LibContinue(
                 ContinueItem("plex:$key", "plex", title, sub, poster, url, if (dur > 0) minOf(1.0, pos / dur) else null, at),
-                LibItem("plex", key, title, null, null, ep, base, url, poster),
+                LibItem("plex", key, title, null, null, ep, base, url, poster, (x.l("viewOffset") ?: 0.0).toLong().takeIf { it > 0 }),
             )
         }
     }

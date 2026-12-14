@@ -61,4 +61,14 @@ class PlexLoginTest {
             srv.stop(0)
         }
     }
+
+    @Test
+    fun plexAppLink() {
+        val m = "abc123def456abc123def456abc123def456abcd"
+        assertEquals("plex://server://$m/com.plexapp.plugins.library/library/metadata/42", Apps.plexLink(m, "42", null))
+        assertEquals("plex://server://$m/com.plexapp.plugins.library/library/metadata/42?viewOffset=61000&autoPlay=1", Apps.plexLink(m, "42", 61000))
+        assertEquals("plex://server://$m/com.plexapp.plugins.library/library/metadata/42", Apps.plexLink(m, "42", 0))
+        assertNull(Apps.plexLink("evil/../x", "42", null))
+        assertNull(Apps.plexLink(m, "42?x=1", null))
+    }
 }

@@ -123,6 +123,16 @@ class Apps(private val context: Context) {
         return start(intent)
     }
 
+    /**
+     * Pozycja z Twojego Plex w aplikacji Plex na Android TV: ACTION_VIEW z
+     * plex://server://<machineIdentifier>/com.plexapp.plugins.library/library/metadata/<ratingKey>.
+     * Z offsetMs dochodzi ?viewOffset=…&autoPlay=1 – wznowienie odtwarzania (format z aplikacji z 2025 r.).
+     */
+    fun openPlexItem(machine: String, ratingKey: String, offsetMs: Long?): Boolean {
+        val link = plexLink(machine, ratingKey, offsetMs) ?: return false
+        return start(Intent(Intent.ACTION_VIEW, Uri.parse(link)).setPackage("com.plexapp.android"))
+    }
+
     private fun start(intent: Intent): Boolean = try {
         context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
@@ -138,6 +148,13 @@ class Apps(private val context: Context) {
             val l = label.trim()
             if (l.equals(service.name, ignoreCase = true)) return true
             return service.matchers.any { it.containsMatchIn(l) }
+        }
+
+        /** Link aplikacji Plex do pozycji z biblioteki; null przy podejrzanych danych z serwera. */
+        fun plexLink(machine: String, ratingKey: String, offsetMs: Long?): String? {
+            if (!Regex("^[0-9A-Za-z]{8,64}$").matches(machine) || !Regex("^[0-9]{1,12}$").matches(ratingKey)) return null
+            val query = offsetMs?.takeIf { it > 0 }?.let { "?viewOffset=$it&autoPlay=1" }.orEmpty()
+            return "plex://server://$machine/com.plexapp.plugins.library/library/metadata/$ratingKey$query"
         }
     }
 }

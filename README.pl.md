@@ -51,7 +51,7 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   źródeł: z tego, co oglądasz w WatchMeVod, i z list „oglądaj dalej” Twoich kont (YouTube, Netflix,
   HBO Max, Disney+, SkyShowtime) – czyli także z tego, co oglądasz na telewizorze czy telefonie. Od 26.21.0
   dochodzą rozpoczęte filmy i odcinki z Twojego **Jellyfin** („wznów oglądanie”) i **Plex** („On Deck”) –
-  na komputerze, telefonie, TV i w panelu, każde urządzenie pyta serwer samo tym samym logowaniem co wyszukiwarka. Na Android TV pozycja z Jellyfin otwiera się w aplikacji Jellyfin, jeśli jest zainstalowana (od 26.21.1).
+  na komputerze, telefonie, TV i w panelu, każde urządzenie pyta serwer samo tym samym logowaniem co wyszukiwarka. Na Android TV pozycja z Jellyfin otwiera się w aplikacji Jellyfin (od 26.21.1), a z Plex wznawia się w aplikacji Plex (od 26.22.0), jeśli aplikacja jest zainstalowana.
   **Każdy serwis wyłączysz osobno** w Ustawienia → Ogólne → Oglądaj dalej; dla Netflixa wybierasz profil.
   Z jednego serwisu pokazuje najwyżej 3 pozycje (do ustawienia od 1 do 5, na komputerze i na TV – wspólne).
   Pobieranie działa w ukrytej, wyciszonej karcie na Twoim koncie (co 30 minut); lista zostaje na

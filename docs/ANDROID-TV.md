@@ -15,7 +15,7 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
 - **Oglądaj dalej:** po sparowaniu z komputerem na górze Startu jest rząd z tym, co zaczęte
   (lista z komputera: `GET /v1/continue`). Karta otwiera odcinek lub film w aplikacji serwisu, a bez
   aplikacji – jej stronę w Sklepie Play. Ostatnia lista jest zapamiętana, więc widać ją od razu po starcie;
-  od 26.21.0 dochodzą rozpoczęte pozycje z Twojego Jellyfin/Plex (otwierają się we wbudowanej przeglądarce, zalogowane; od 26.21.1 pozycja z Jellyfin otwiera się w aplikacji Jellyfin na TV, jeśli jest zainstalowana – na stronie filmu z przyciskiem „Wznów”);
+  od 26.21.0 dochodzą rozpoczęte pozycje z Twojego Jellyfin/Plex (otwierają się we wbudowanej przeglądarce, zalogowane; od 26.21.1 pozycja z Jellyfin otwiera się w aplikacji Jellyfin na TV, jeśli jest zainstalowana – na stronie filmu z przyciskiem „Wznów”; od 26.22.0 pozycja z Plex – w aplikacji Plex, od razu wznawiając odtwarzanie (link `plex://server://<serwer>/…/library/metadata/<ratingKey>?viewOffset=…&autoPlay=1`), a gdy aplikacji Plex nie ma, w przeglądarce);
   odświeża się przy każdym powrocie do aplikacji. Które serwisy trafiają na listę, ustawiasz na komputerze;
   ile pozycji z jednego serwisu (1–5, domyślnie 3) – w Ustawieniach na TV albo na komputerze (wartość jest wspólna).
 - **Wyszukiwarka „Gdzie obejrzę?”:** JustWatch (publiczne API, bez klucza). Oferty są pogrupowane
@@ -25,7 +25,7 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
 - **Też na moim Plex / Jellyfin** (od 26.17.0): obok JustWatch, równolegle (limit 3 s, wyniki w pamięci
   5 min), telewizor pyta Twój serwer Jellyfin/Plex. Film z biblioteki dostaje przycisk „Twój serwer”,
-  który otwiera tę pozycję we wbudowanej przeglądarce, już zalogowaną (Jellyfin od 26.21.1 – w aplikacji Jellyfin, jeśli jest na TV). Adres serwera i logowanie
+  który otwiera tę pozycję we wbudowanej przeglądarce, już zalogowaną (Jellyfin od 26.21.1, Plex od 26.22.0 – w aplikacji serwisu, jeśli jest na TV). Adres serwera i logowanie
   przychodzą z komputera albo – od 26.19.0/26.20.0 – z telefonu lub panelu www (Ustawienia → Twój Jellyfin / Twój Plex; rekord
   `x:lib:<id>`, zaszyfrowany kluczem konta), więc TV potrzebuje klucza konta (patrz „Serwer synchronizacji” niżej).
 - **Własne strony** (dodane kafelkiem „+” na komputerze, telefonie albo w panelu, przychodzą z serwera synchronizacji, z ostrą ikoną strony albo literami): otwierają się

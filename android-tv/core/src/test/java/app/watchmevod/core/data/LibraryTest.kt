@@ -140,6 +140,7 @@ class LibraryTest {
                 "$base/web/#/details?id=e1&serverId=srv", 0.25, java.time.Instant.parse("2026-12-10T20:00:00Z").toEpochMilli()), ep)
             val mv = got.getValue("plex").single()
             assertEquals(listOf("plex:5", "Dune", "2021"), listOf(mv.item.key, mv.item.title, mv.item.subtitle))
+            assertEquals(600000L, mv.lib.offsetMs)
             assertEquals(0.2, mv.item.progress!!, 1e-9)
             assertEquals(1797000000000L, mv.item.updatedAt)
             assertEquals(base, mv.lib.base)
