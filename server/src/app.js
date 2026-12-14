@@ -206,6 +206,9 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       const { user } = auth(req);
       const store = db.records(user.id);
       if (!validKeyring(body.keyring)) throw new HttpError(400, 'bad_keyring');
+      // Telefon i panel zakładają klucz hasłem wpisanym w tej chwili – serwer sprawdza, że to hasło konta
+      // (inaczej klucz byłby zapakowany złym hasłem i nikt by go nie otworzył).
+      if (body.password !== undefined && !A.verifyPassword(String(body.password), user.pw)) throw new HttpError(403, 'bad_credentials');
       if (store.keyring && !body.replace) throw new HttpError(409, 'keyring_exists');
       store.keyring = body.keyring;
       db.touchUser(user.id);

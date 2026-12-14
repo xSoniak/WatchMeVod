@@ -39,7 +39,8 @@ and any browser through the sync server.
   the password; a TV connected with the QR code gets the account key in an encrypted envelope from the device
   that approves the code (the panel on your phone then asks for the password once). The panel asks for the
   password once per browser tab. Plex needs your own
-  server's address.
+  server's address. No computer? Sign in to Jellyfin once on the phone (Settings → Your Jellyfin) or in the
+  browser panel (Settings → Your Jellyfin): the sign-in goes to your other devices the same encrypted way.
 - **Chrome extensions** (e.g. Bitwarden, uBlock Origin Lite) from the Chrome Web Store or a pasted link.
   They work in every service and their icons sit in the service toolbar.
 - **One film at a time:** when something starts playing in one service, the others pause.

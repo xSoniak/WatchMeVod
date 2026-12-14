@@ -158,7 +158,10 @@ test('klucz i zaszyfrowane logowania; reset hasła przez administratora', async 
   assert.equal((await s.call('GET', '/v2/admin/users', undefined, k)).status, 403);
 
   const ring = { v: 1, salt: 'c2FsdA', iter: 600000, iv: 'aXY', ct: 'Y3Q' };
-  assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring }, k)).status, 200);
+  // Telefon/panel zakładają klucz z hasłem do sprawdzenia: złe hasło – bez klucza.
+  assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring, password: 'zlehaslo1' }, k)).status, 403);
+  assert.equal((await s.call('GET', '/v2/keyring', undefined, k)).body.keyring, null);
+  assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring, password: 'innehaslo1' }, k)).status, 200);
   assert.equal((await s.call('PUT', '/v2/keyring', { keyring: ring }, k)).status, 409);
   await s.call('POST', '/v2/sync', { cursor: 0, changes: [{ k: 'x:netflix', v: { iv: 'a', ct: 'b' }, t: 10 }] }, k);
 

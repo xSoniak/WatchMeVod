@@ -282,11 +282,22 @@ async function rewrap(ring, oldPass, newPass) {
 }
 
 // Klucz danych konta na czas tej karty (sessionStorage znika po zamknięciu przeglądarki) – potrzebny,
-// żeby odczytać logowanie do Plex/Jellyfin z komputera (x:lib:<id>). Serwer go nie widzi.
+// żeby odczytać i zapisać logowanie do Plex/Jellyfin (x:lib:<id>). Serwer go nie widzi.
+// Konto bez komputera nie ma jeszcze klucza: panel zakłada go sam (serwer sprawdza, że hasło jest właściwe).
 async function keepKey(password) {
   try {
-    const { keyring } = await api('GET', '/v2/keyring');
-    if (!keyring) return false;
+    let { keyring } = await api('GET', '/v2/keyring');
+    if (!keyring) {
+      const dek = crypto.getRandomValues(new Uint8Array(32));
+      try {
+        await api('PUT', '/v2/keyring', { keyring: await WmvCrypto.wrapKeyring(dek, password, 600000), password });
+        sessionStorage.setItem(DEK, WmvCrypto.b64u.enc(dek));
+        return true;
+      } catch (e) {
+        if (e.message !== 'keyring_exists') return false;
+        ({ keyring } = await api('GET', '/v2/keyring')); // w tej chwili założyło go inne urządzenie
+      }
+    }
     sessionStorage.setItem(DEK, WmvCrypto.b64u.enc(await WmvCrypto.unwrapKeyring(keyring, password)));
     return true;
   } catch {
@@ -322,6 +333,7 @@ form('#f-setup', async (v) => {
   if (v.password !== v.password2) throw new Error('password_mismatch');
   const r = await api('POST', '/v2/setup', { username: v.username, password: v.password, deviceName: deviceName(), kind: 'web' });
   setToken(r.token);
+  keepKey(v.password);
   route();
 });
 

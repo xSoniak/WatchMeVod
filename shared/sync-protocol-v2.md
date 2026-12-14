@@ -108,14 +108,14 @@ Zasady:
 | `s:continueHistory` | `true` / `false`: czy własna historia trafia do „Oglądaj dalej” | PC |
 | `s:continueAccount:<serviceId>` | `false` wyłącza import z konta serwisu | PC |
 | `s:adblock:<serviceId>` | `true` / `false` | PC |
-| `s:serviceUrl:<serviceId>` | adres własnego serwera (Jellyfin/Plex) | PC |
+| `s:serviceUrl:<serviceId>` | adres własnego serwera (Jellyfin/Plex): `{ local?, remote? }` (starsze: tekst) | PC; Jellyfin także telefon i panel www (od 26.19.0) |
 | `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color, icon? }` (`icon` – adres faviconu ≥ 96 px, znaleziony przez `site-icon.js` na komputerze albo serwerze; bez niego kafelek pokazuje litery); `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | PC, telefon, panel www |
 | `s:pauseOnLeave`, `s:remoteOverlay` | `true` / `false` | PC |
 | `c:<key>` | pozycja historii: `{ serviceId, url, title, subtitle, image, position, duration, updatedAt }` | PC |
 | `i:<serviceId>` | wynik importu z konta: `{ at, items: [ { key, serviceId, url, title, subtitle, image, position, duration, progress, updatedAt } ] }` | PC |
 | `h:<key>` | czas ukrycia pozycji („Usuń z listy”) | wszyscy |
 | `x:<serviceId>` | zaszyfrowane logowanie do serwisu (także własnej strony `site-…`, tylko ciasteczka https), patrz niżej | PC |
-| `x:lib:<jellyfin\|plex>` | zaszyfrowane logowanie do własnego serwera do wyszukiwania w bibliotece: JSON `{ kind: "jellyfin", token, userId, serverId }` albo `{ kind: "plex", token, machine }`, AAD = `x:lib:<id>`. Wysyła tylko komputer, który jest zalogowany w kafelku serwera, i tylko gdy synchronizacja logowań jest włączona | PC |
+| `x:lib:<jellyfin\|plex>` | zaszyfrowane logowanie do własnego serwera do wyszukiwania w bibliotece: JSON `{ kind: "jellyfin", token, userId, serverId }` albo `{ kind: "plex", token, machine }`, AAD = `x:lib:<id>`. Komputer wysyła je, gdy jest zalogowany w kafelku serwera i synchronizacja logowań jest włączona; od 26.19.0 Jellyfin można też połączyć nazwą i hasłem na telefonie albo w panelu (`POST /Users/AuthenticateByName`, hasło Jellyfin nie jest zapisywane) | PC; `x:lib:jellyfin` także telefon i panel www |
 
 Lista „Oglądaj dalej” powstaje na każdym urządzeniu tym samym algorytmem (`desktop/src/main/continue.js` → `list`):
 - źródła z `c:` i z włączonych `i:`;
@@ -148,7 +148,8 @@ Serwer nie widzi ciasteczek serwisów. Każde konto ma losowy klucz danych (32 b
 
 ```
 GET /v2/keyring            -> { keyring: null | { v: 1, salt, iter, iv, ct } }
-PUT /v2/keyring { keyring, replace? }   (409 keyring_exists, gdy już jest, a replace nie jest ustawione)
+PUT /v2/keyring { keyring, replace?, password? }   (409 keyring_exists, gdy już jest, a replace nie jest ustawione;
+                                                  403 bad_credentials, gdy podane password nie jest hasłem konta)
 ```
 
 - Klucz z hasła: PBKDF2-SHA256, `iter` = 600 000, sól 16 bajtów.
@@ -157,7 +158,8 @@ PUT /v2/keyring { keyring, replace? }   (409 keyring_exists, gdy już jest, a re
 
 Zachowanie urządzeń:
 - Koperta przy łączeniu kodem (od 26.18.0): zatwierdzający losuje parę X25519 (`epk`), liczy wspólny sekret z `pub` urządzenia, z niego HKDF-SHA256 (sól = `epk` ‖ `pub`, info `wmv-link-key v1`, 32 bajty), i szyfruje klucz danych AES-256-GCM z AAD `wmv-link-key:<userCode>`: `key = { v: 1, epk, iv, ct }`. Urządzenie otwiera ją swoim kluczem prywatnym, który nigdy nie opuszcza pamięci. Implementacje: `server/web/wmv-crypto.js` (czysty JS), `desktop/src/main/cloud-sync.js` (Node), `android-tv/core/.../LinkKey.kt`; testy na wektorach RFC 7748 i koperta Node → Kotlin.
-- Klucz rozpakowuje urządzenie zalogowane hasłem albo połączone kodem z kopertą: komputer, telewizor (od 26.14.0) i telefon (od 26.17.0) – trzymają go w Android Keystore – oraz panel www (od 26.17.0, w `sessionStorage` karty, po jednorazowym wpisaniu hasła). Telewizor czyta logowania własnych stron (`x:site-…`), a telefon, TV i panel także `x:lib:<id>` do wyszukiwania w bibliotece; same nic do `x:` nie zapisują. Urządzenie połączone kodem bez koperty (zatwierdzone przez urządzenie bez klucza albo starsza wersja) klucza nie zna.
+- Klucz rozpakowuje urządzenie zalogowane hasłem albo połączone kodem z kopertą: komputer, telewizor (od 26.14.0) i telefon (od 26.17.0) – trzymają go w Android Keystore – oraz panel www (od 26.17.0, w `sessionStorage` karty, po jednorazowym wpisaniu hasła). Telewizor czyta logowania własnych stron (`x:site-…`), a telefon, TV i panel także `x:lib:<id>` do wyszukiwania w bibliotece. Telefon i panel zapisują tylko `x:lib:jellyfin` (od 26.19.0).
+- Konto bez klucza (np. bez komputera): od 26.19.0 zakłada go pierwszy telefon albo panel, w którym ktoś poda hasło – przy logowaniu albo przy łączeniu Jellyfin. Wysyła wtedy `password`, a serwer sprawdza je przed zapisaniem klucza, żeby klucz nie został zapakowany złym hasłem. Gdy dwa urządzenia zakładają klucz naraz, drugie dostaje 409 i rozpakowuje klucz pierwszego. Urządzenie połączone kodem bez koperty (zatwierdzone przez urządzenie bez klucza albo starsza wersja) klucza nie zna.
 - Panel liczy PBKDF2 i AES-GCM przez `crypto.subtle`, a na zwykłym http (gdzie `crypto.subtle` nie istnieje) – własną implementacją w `server/web/wmv-crypto.js`, zgodną bajt w bajt (testy w `server/test/crypto.test.js`).
 - Przy zmianie hasła klient przepakowuje klucz i wysyła go w `POST /v2/password`. Bez tego, a także po resecie hasła przez administratora, serwer usuwa klucz i rekordy `x:`.
 - Komputer wgrywa logowanie z `x:` tylko do serwisu, w którym **nie jest** zalogowany, więc nigdy nie nadpisuje działającej sesji.

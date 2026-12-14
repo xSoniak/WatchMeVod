@@ -526,6 +526,34 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         return o["keyring"] as? JsonObject
     }
 
+    /**
+     * Zakłada klucz konta (`PUT /v2/keyring`), gdy konto go jeszcze nie ma. Serwer sprawdza [password];
+     * wyjątek „keyring_exists”, gdy w międzyczasie założyło go inne urządzenie.
+     */
+    suspend fun putKeyring(ring: JsonObject, password: String) {
+        call("PUT", "/v2/keyring", JsonObject(mapOf("keyring" to ring, "password" to JsonPrimitive(password))).toString())
+    }
+
+    /** Adres i zaszyfrowane logowanie Plex/Jellyfin wpisane na tym urządzeniu (rekordy jak z komputera). */
+    fun putLibrary(id: String, local: String?, remote: String?, sealed: JsonObject) {
+        val urls = JsonObject(listOfNotNull(local?.let { "local" to JsonPrimitive(it) }, remote?.let { "remote" to JsonPrimitive(it) }).toMap())
+        queue(Rec("s:serviceUrl:$id", urls, now() + data.offset))
+        queue(Rec("x:lib:$id", sealed, now() + data.offset))
+    }
+
+    fun forgetLibrary(id: String) = queue(Rec("x:lib:$id", null, now() + data.offset, del = true))
+
+    /** Zapisane adresy serwera (w domu, poza domem) z s:serviceUrl:<id>. */
+    fun libraryUrls(id: String): Pair<String, String> {
+        val v = data.records["s:serviceUrl:$id"]?.takeIf { !it.del }?.v
+        fun f(k: String) = when (v) {
+            is JsonPrimitive -> if (k == "local") v.contentOrNull else null
+            is JsonObject -> (v[k] as? JsonPrimitive)?.contentOrNull
+            else -> null
+        }?.let(LibraryMatch::normalizeServer).orEmpty()
+        return f("local") to f("remote")
+    }
+
     /** Zapisuje własną stronę (nowa albo zmieniona) – od razu lokalnie, na serwer przy najbliższej synchronizacji. */
     fun putSite(id: String, name: String, url: String, color: String, icon: String? = null) {
         val v = JsonObject(

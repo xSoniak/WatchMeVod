@@ -37,7 +37,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   logowanie do serwera pozostałym urządzeniom zaszyfrowane kluczem konta (opcja „synchronizuj
   logowania”). Telefon loguje się hasłem; telewizor połączony kodem QR dostaje klucz konta w zaszyfrowanej
   kopercie od urządzenia, które kod zatwierdza (panel w telefonie pyta wtedy raz o hasło). Panel pyta o hasło
-  raz na kartę przeglądarki. Plex – z adresem własnego serwera.
+  raz na kartę przeglądarki. Plex – z adresem własnego serwera. Bez komputera? Zaloguj się raz do Jellyfin
+  na telefonie (Ustawienia → Twój Jellyfin) albo w panelu www (Ustawienia → Twój Jellyfin) – logowanie
+  trafia na pozostałe urządzenia tak samo zaszyfrowane.
 - **Dodatki Chrome** (np. Bitwarden, uBlock Origin Lite) ze sklepu Chrome albo z wklejonego linku.
   Działają we wszystkich serwisach, a ich ikony są na pasku serwisu.
 - **Jeden film naraz:** gdy coś rusza w jednym serwisie, pozostałe same się pauzują.

@@ -4,6 +4,7 @@ package app.watchmevod.core
 import app.watchmevod.core.data.LibItem
 import app.watchmevod.core.data.LibServer
 import app.watchmevod.core.data.LibError
+import app.watchmevod.core.data.LibLoginException
 import app.watchmevod.core.data.MediaLibrary
 import app.watchmevod.core.data.LibraryMatch
 import android.app.Application
@@ -83,6 +84,11 @@ data class UiState(
     val syncMessage: String? = null,
     /** Komunikat serwera synchronizacji (osobno od połączenia bezpośrednio z komputerem). */
     val cloudMessage: String? = null,
+    /** Karta „Twój Jellyfin” (telefon): trwa logowanie / komunikat. */
+    val libBusy: Boolean = false,
+    val libMessage: String? = null,
+    /** Licznik udanych połączeń Jellyfin – formularz na telefonie się wtedy zamyka. */
+    val libSaved: Int = 0,
     val message: String? = null,
     /** „Oglądaj dalej” z komputera (puste bez połączenia). */
     val cont: List<ContinueItem> = emptyList(),
@@ -106,7 +112,13 @@ data class CloudView(
     val lastSync: Long,
     /** Jest serwer Plex/Jellyfin z logowaniem z komputera (wyszukiwarka może sprawdzać bibliotekę). */
     val library: Boolean = false,
+    /** Jellyfin: adresy z s:serviceUrl:jellyfin i czy jest zapisane logowanie (x:lib:jellyfin). */
+    val jellyfin: LibSetup = LibSetup(),
+    /** To urządzenie ma klucz konta (logowanie hasłem albo kod z hasłem). */
+    val hasKey: Boolean = false,
 )
+
+data class LibSetup(val local: String = "", val remote: String = "", val signedIn: Boolean = false)
 
 data class LinkView(val code: String, val qrUrl: String, val expiresAt: Long)
 
@@ -118,6 +130,9 @@ data class CloudActions(
     val approve: (code: String) -> Unit,
     val setUrls: (text: String) -> Unit,
     val logout: () -> Unit,
+    /** Logowanie do Jellyfin wpisane na tym urządzeniu: adres w domu, poza domem, użytkownik, hasło, hasło konta (gdy brak klucza). */
+    val libraryConnect: (local: String, remote: String, user: String, password: String, accountPassword: String) -> Unit = { _, _, _, _, _ -> },
+    val libraryForget: () -> Unit = {},
     /** Zapamiętane adresy (podpowiedź w polach po wylogowaniu). */
     val savedUrls: List<String>,
 )
@@ -268,12 +283,69 @@ class AppState(app: Application) : AndroidViewModel(app) {
         cm.flush()
     }
 
-    /** Po logowaniu hasłem na TV: klucz logowań do stron, zapisany w Android Keystore. */
+    /** Po logowaniu hasłem: klucz konta (logowania do stron, biblioteka Plex/Jellyfin), zapisany w Android Keystore. */
     private suspend fun storeWebKey(password: String) = withContext(Dispatchers.Default) {
-        runCatching {
-            val ring = cloud.keyring() ?: return@runCatching vault.clear()
-            WebCrypto.unwrapKey(ring, password)?.let(vault::save) ?: vault.clear()
+        runCatching { vault.save(accountKey(password)) }.onFailure { vault.clear() }
+    }
+
+    /**
+     * Klucz danych konta z hasła. Konto bez klucza (nikt nie logował się jeszcze na komputerze) dostaje nowy –
+     * serwer sprawdza hasło, zanim go przyjmie. CloudException „bad_credentials” przy złym haśle.
+     */
+    private suspend fun accountKey(password: String): ByteArray {
+        cloud.keyring()?.let { return WebCrypto.unwrapKey(it, password) ?: throw CloudException("bad_credentials") }
+        val dek = WebCrypto.newKey()
+        try {
+            cloud.putKeyring(WebCrypto.wrapKey(dek, password), password)
+            return dek
+        } catch (e: CloudException) {
+            if (e.code != "keyring_exists") throw e
         }
+        val ring = cloud.keyring() ?: throw CloudException("bad_keyring")
+        return WebCrypto.unwrapKey(ring, password) ?: throw CloudException("bad_credentials")
+    }
+
+    /** Logowanie do Jellyfin wpisane na telefonie – trafia zaszyfrowane na konto, jak z komputera. */
+    fun libraryConnect(local: String, remote: String, user: String, password: String, accountPassword: String) {
+        fun fail(text: String) = _state.update { it.copy(libBusy = false, libMessage = text) }
+        val l = local.trim().takeIf { it.isNotEmpty() }?.let { LibraryMatch.normalizeServer(it) ?: return fail(libText("lib_bad_address")) }
+        val r = remote.trim().takeIf { it.isNotEmpty() }?.let { LibraryMatch.normalizeServer(it) ?: return fail(libText("lib_bad_address")) }
+        if (l == null && r == null) return fail(libText("lib_no_address"))
+        if (user.isBlank()) return fail(tr("Enter the Jellyfin user name."))
+        viewModelScope.launch {
+            _state.update { it.copy(libBusy = true, libMessage = tr("Connecting to Jellyfin…")) }
+            try {
+                val dek = withContext(Dispatchers.IO) { vault.load() } ?: run {
+                    if (accountPassword.isEmpty()) return@launch fail(tr("Enter your WatchMeVod account password."))
+                    withContext(Dispatchers.Default) { accountKey(accountPassword) }.also { vault.save(it) }
+                }
+                val (_, auth) = mediaLibrary.jellyfinSignIn(listOfNotNull(l, r), user.trim(), password)
+                val sealed = withContext(Dispatchers.Default) { WebCrypto.sealLibrary(dek, auth, System.currentTimeMillis()) }
+                cloud.putLibrary("jellyfin", l, r, sealed)
+                _state.update {
+                    it.copy(cloud = cloudView(), libBusy = false, libSaved = it.libSaved + 1, libMessage = tr("Jellyfin connected. The search on all your devices now also looks in your library."))
+                }
+                syncNow(quiet = true)
+            } catch (e: LibLoginException) {
+                fail(libText(e.code))
+            } catch (e: CloudException) {
+                fail(if (e.code == "bad_credentials") tr("Wrong WatchMeVod account password.") else e.text)
+            }
+        }
+    }
+
+    private fun libText(code: String): String = when (code) {
+        "lib_bad_login" -> tr("Jellyfin didn’t accept this user name or password.")
+        "lib_not_jellyfin" -> tr("There is no Jellyfin server at this address.")
+        "lib_no_address" -> tr("Enter the Jellyfin address.")
+        "lib_bad_address" -> tr("That doesn’t look like an address, e.g. 192.168.1.20:8096 or https://jellyfin.example.com.")
+        else -> tr("Jellyfin doesn’t answer at this address. Check the address and port (usually 8096).")
+    }
+
+    fun libraryForget() {
+        cloud.forgetLibrary("jellyfin")
+        _state.update { it.copy(cloud = cloudView(), libMessage = tr("The Jellyfin sign-in is forgotten on all your devices.")) }
+        viewModelScope.launch { syncNow(quiet = true) }
     }
 
     private fun notInstalled(service: Service) {
@@ -371,7 +443,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         for (e in s.search.libraryErrors) {
             val name = s.services.firstOrNull { it.id == e.serviceId }?.name ?: e.serviceId
             parts += when (e.error) {
-                "signed_out" -> tr("{name}: sign in on the computer to search your library", "name" to name)
+                "signed_out" -> tr("{name}: the sign-in has expired – connect it again (Settings on the phone, the web panel or the computer)", "name" to name)
                 "locked" -> tr("{name}: to search your library, sign out of the sync server in Settings and sign in again with your password", "name" to name)
                 else -> tr("{name}: server not responding", "name" to name)
             }
@@ -565,7 +637,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun cloudView(): CloudView? {
         val d = cloud.data
         if (!d.loggedIn) return null
-        return CloudView(d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync, cloud.hasLibrary())
+        val (jl, jr) = cloud.libraryUrls("jellyfin")
+        return CloudView(
+            d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync, cloud.hasLibrary(),
+            LibSetup(jl, jr, cloud.sealedLogin("lib:jellyfin") != null), vault.exists(),
+        )
     }
 
     private val kind: String get() = if (apps.isTv) "tv" else "phone"
@@ -713,6 +789,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
         approve = { cloudApprove(it) },
         setUrls = ::cloudSetUrls,
         logout = { cloudLogout() },
+        libraryConnect = ::libraryConnect,
+        libraryForget = ::libraryForget,
         savedUrls = cloud.data.urls,
     )
 }

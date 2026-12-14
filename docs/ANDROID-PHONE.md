@@ -15,8 +15,10 @@ interfejs (Material 3 zamiast Compose for TV).
 - **Wyszukiwarka „Gdzie obejrzę?”:** ta sama co na TV: oferty z JustWatch pogrupowane według rodzaju,
   filtr „Tylko moje platformy”. Dotknięcie oferty otwiera film w aplikacji serwisu.
 - **Też na moim Plex / Jellyfin** (od 26.17.0): jak na TV – film z Twojej biblioteki dostaje przycisk
-  „Twój serwer” i otwiera się w okienku WebView już zalogowany. Wymaga logowania hasłem i synchronizacji
-  logowań na komputerze; zapytanie idzie równolegle z JustWatch (limit 3 s).
+  „Twój serwer” i otwiera się w okienku WebView już zalogowany. Logowanie do Jellyfin przychodzi z komputera
+  (synchronizacja logowań) albo – od 26.19.0, bez komputera – wpisujesz je raz w Ustawieniach → **Twój Jellyfin**
+  (adres w domu, poza domem, użytkownik i hasło Jellyfin; hasło nie jest zapisywane, tylko zaszyfrowany token,
+  który dostają też TV, panel i komputer). Zapytanie idzie równolegle z JustWatch (limit 3 s).
   Telefon zalogowany do serwera przed 26.17.0 nie ma klucza konta – wtedy wyszukiwarka prosi, żeby raz
   wylogować się z serwera i zalogować ponownie hasłem.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj

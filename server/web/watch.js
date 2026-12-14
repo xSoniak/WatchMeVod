@@ -12,6 +12,13 @@ Object.assign(ERRORS, {
   justwatch_http: 'JustWatch didn’t answer properly – try again shortly.',
   justwatch_schema: 'JustWatch changed its data format – the search needs a server update.',
   too_many_requests: 'Too many searches at once – try again in a minute.',
+  lib_bad_login: 'Jellyfin didn’t accept this user name or password.',
+  lib_unreachable: 'Jellyfin doesn’t answer at this address. Check the address and port (usually 8096).',
+  lib_not_jellyfin: 'There is no Jellyfin server at this address.',
+  lib_no_address: 'Enter the Jellyfin address.',
+  lib_bad_address: 'That doesn’t look like an address, e.g. 192.168.1.20:8096 or https://jellyfin.example.com.',
+  lib_https_only: 'This page works over https, so it can’t reach an http address. Add an https address away from home, or open the panel at its local http address at home.',
+  lib_bad_account: 'Wrong WatchMeVod account password.',
 });
 
 const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0 };
@@ -580,14 +587,14 @@ function renderLibNote() {
   if (box.hidden) return;
   for (const s of httpOnly) {
     const name = services[s.id]?.name || s.id;
-    box.append(t('{name} has only an http address, which this https page can’t reach, so the library isn’t searched. In WatchMeVod on the computer give {name} an https “Away from home” address, or at home open the panel at its local http address.', { name }), ' ');
+    box.append(t('{name} has only an http address, which this https page can’t reach, so the library isn’t searched. In Settings give {name} an https address away from home, or at home open the panel at its local http address.', { name }), ' ');
   }
   if (!errs.length && !W.lib?.items.length) return;
   const parts = [];
   if (W.lib.items.length) parts.push(t('On your server: {n}', { n: W.lib.items.length }));
   for (const e of errs.filter((x) => x.error !== 'locked')) {
     const name = services[e.serviceId]?.name || e.serviceId;
-    parts.push(e.error === 'signed_out' ? t('{name}: sign in on the computer to search your library', { name }) : t('{name}: server not responding', { name }));
+    parts.push(e.error === 'signed_out' ? t('{name}: the sign-in has expired – connect it again in Settings', { name }) : t('{name}: server not responding', { name }));
   }
   box.append(parts.join(' · '));
   if (errs.some((x) => x.error === 'locked')) {
@@ -720,9 +727,119 @@ async function search(q) {
 }
 
 // --- ustawienia wspólne z aplikacjami ---
+// --- własny Jellyfin: logowanie wpisane tutaj (bez komputera) ---
+// Zapis jak na komputerze (desktop/src/main/library.js knownAuth): adres w s:serviceUrl:jellyfin,
+// token w x:lib:jellyfin zaszyfrowany kluczem konta – telefon, TV i komputer szukają z nim w bibliotece.
+const JF_AUTH = 'MediaBrowser Client="WatchMeVod", Device="WatchMeVod web", DeviceId="watchmevod-web", Version="1"';
+
+function jfUrls() {
+  const v = val('s:serviceUrl:jellyfin');
+  const o = typeof v === 'string' ? { local: v } : v || {};
+  return { local: normalizeServerUrl(o.local) || '', remote: normalizeServerUrl(o.remote) || '' };
+}
+
+function renderLibSetup() {
+  const u = jfUrls();
+  const signed = !!val('x:lib:jellyfin');
+  const address = [u.local, u.remote].filter(Boolean).join(' · ');
+  $('#lib-status').textContent = signed
+    ? t('Connected: {address}', { address: address || '–' })
+    : address ? t('Address: {address} – not signed in yet.', { address }) : t('Not connected.');
+  $('#lib-connect').textContent = signed ? t('Change') : t('Connect Jellyfin');
+  $('#lib-forget').hidden = !signed;
+}
+
+function openLibDialog() {
+  const u = jfUrls();
+  $('#lib-local').value = u.local;
+  $('#lib-remote').value = u.remote;
+  $('#lib-local').placeholder = '192.168.1.20:8096'; // przykłady, bez tłumaczenia
+  $('#lib-remote').placeholder = 'https://jellyfin.example.com';
+  for (const id of ['#lib-user', '#lib-pass', '#lib-acct']) $(id).value = '';
+  $('#lib-acct-row').hidden = !!dataKey();
+  $('#lib-err').textContent = '';
+  $('#lib-dlg').showModal();
+  (u.local || u.remote ? $('#lib-user') : $('#lib-local')).focus();
+}
+
+async function jfSignIn(bases, user, pass) {
+  let last = 'lib_unreachable';
+  for (const base of bases) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 8000);
+    let r;
+    try {
+      r = await fetch(`${base}/Users/AuthenticateByName`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: JF_AUTH },
+        body: JSON.stringify({ Username: user, Pw: pass }),
+        referrerPolicy: 'no-referrer',
+        signal: ctl.signal,
+      });
+    } catch {
+      continue; // w domu nie odpowiada – następny adres
+    } finally {
+      clearTimeout(timer);
+    }
+    if (r.status === 401 || r.status === 403) throw new Error('lib_bad_login');
+    const d = r.ok ? await r.json().catch(() => null) : null;
+    if (!d?.AccessToken || !d.User?.Id) {
+      last = 'lib_not_jellyfin';
+      continue;
+    }
+    return { token: d.AccessToken, userId: d.User.Id, serverId: d.ServerId || d.User.ServerId || '' };
+  }
+  throw new Error(last);
+}
+
+async function saveLibDialog() {
+  const raw = { local: $('#lib-local').value.trim(), remote: $('#lib-remote').value.trim() };
+  const local = raw.local ? normalizeServerUrl(raw.local) : null;
+  const remote = raw.remote ? normalizeServerUrl(raw.remote) : null;
+  if ((raw.local && !local) || (raw.remote && !remote)) throw new Error('lib_bad_address');
+  if (!local && !remote) throw new Error('lib_no_address');
+  const all = (LOCAL_HOST.test(location.hostname) ? [local, remote] : [remote, local]).filter(Boolean);
+  const bases = location.protocol === 'https:' ? all.filter((b) => b.startsWith('https:')) : all;
+  if (!bases.length) throw new Error('lib_https_only');
+  if (!dataKey() && !(await keepKey($('#lib-acct').value))) throw new Error('lib_bad_account');
+  const a = await jfSignIn(bases, $('#lib-user').value.trim(), $('#lib-pass').value);
+  const k = 'x:lib:jellyfin';
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await WmvCrypto.seal(dataKey(), iv, new TextEncoder().encode(JSON.stringify({ kind: 'jellyfin', ...a })), k);
+  await putRecs([
+    { k: 's:serviceUrl:jellyfin', v: { ...(local ? { local } : {}), ...(remote ? { remote } : {}) } },
+    { k, v: { v: 1, at: Date.now(), iv: WmvCrypto.b64u.enc(iv), ct: WmvCrypto.b64u.enc(ct) } },
+  ]);
+  $('#lib-dlg').close();
+  toast(t('Jellyfin connected. The search on all your devices now also looks in your library.'));
+  renderSettings();
+}
+
+$('#lib-connect').onclick = () => openLibDialog();
+$('#lib-cancel').onclick = () => $('#lib-dlg').close();
+$('#lib-forget').onclick = async () => {
+  if (!(await ask(t('Forget the Jellyfin sign-in on all your devices? The search stops looking in your library until you connect it again.'), { ok: t('Forget') }))) return;
+  await putRecs([{ k: 'x:lib:jellyfin', del: true }]);
+  renderSettings();
+};
+$('#lib-form').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  $('#lib-err').textContent = '';
+  const btn = $('#lib-ok');
+  btn.disabled = true;
+  try {
+    await saveLibDialog();
+  } catch (e) {
+    $('#lib-err').textContent = errText(e.message);
+  } finally {
+    btn.disabled = false;
+  }
+});
+
 function renderSettings() {
   const p = prefs();
   renderSiteList();
+  renderLibSetup();
   const pick = $('#mine-pick');
   pick.textContent = '';
   for (const svc of serviceList()) {

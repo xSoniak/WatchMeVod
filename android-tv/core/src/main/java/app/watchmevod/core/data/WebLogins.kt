@@ -83,6 +83,40 @@ object WebCrypto {
         return c.doFinal(unb64u(ct))
     }
 
+    private fun b64u(b: ByteArray): String = Base64.getUrlEncoder().withoutPadding().encodeToString(b)
+
+    /** AES-256-GCM jak desktop seal(): { v: 1, iv, ct } (ct ze znacznikiem na końcu). */
+    fun seal(key: ByteArray, plain: ByteArray, aad: String): JsonObject {
+        val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+        val c = Cipher.getInstance("AES/GCM/NoPadding")
+        c.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
+        c.updateAAD(aad.toByteArray())
+        return JsonObject(mapOf("v" to JsonPrimitive(1), "iv" to JsonPrimitive(b64u(iv)), "ct" to JsonPrimitive(b64u(c.doFinal(plain)))))
+    }
+
+    /** Nowy klucz danych konta (gdy konto nie ma jeszcze żadnego – np. bez komputera). */
+    fun newKey(): ByteArray = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+
+    /** Klucz danych zapakowany hasłem do `PUT /v2/keyring` (desktop wrapKey). */
+    fun wrapKey(dek: ByteArray, password: String, iter: Int = 600_000): JsonObject {
+        val salt = ByteArray(16).also { java.security.SecureRandom().nextBytes(it) }
+        val sealed = seal(deriveKek(password, salt, iter), dek, "wmv-keyring")
+        return JsonObject(mapOf("v" to JsonPrimitive(1), "salt" to JsonPrimitive(b64u(salt)), "iter" to JsonPrimitive(iter)) + sealed.filterKeys { it != "v" })
+    }
+
+    /** Logowanie do Plex/Jellyfin do rekordu x:lib:<id> (to samo co desktop knownAuth). */
+    fun sealLibrary(dek: ByteArray, auth: LibAuth, at: Long): JsonObject {
+        val o = buildMap {
+            put("kind", JsonPrimitive(auth.kind))
+            put("token", JsonPrimitive(auth.token))
+            auth.userId?.let { put("userId", JsonPrimitive(it)) }
+            auth.serverId?.let { put("serverId", JsonPrimitive(it)) }
+            auth.machine?.let { put("machine", JsonPrimitive(it)) }
+        }
+        val sealed = seal(dek, JsonObject(o).toString().toByteArray(), "x:lib:${auth.kind}")
+        return JsonObject(mapOf("v" to JsonPrimitive(1), "at" to JsonPrimitive(at)) + sealed.filterKeys { it != "v" })
+    }
+
     /** Klucz danych z `GET /v2/keyring` i hasła; null przy złym haśle albo nieznanym formacie. */
     fun unwrapKey(ring: JsonObject, password: String): ByteArray? = runCatching {
         if ((ring["v"] as? JsonPrimitive)?.intOrNull != 1) return null
@@ -156,4 +190,6 @@ class KeyVault(private val file: File) {
     fun clear() {
         file.delete()
     }
+
+    fun exists(): Boolean = file.exists()
 }

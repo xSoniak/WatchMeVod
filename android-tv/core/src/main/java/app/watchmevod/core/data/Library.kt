@@ -17,6 +17,8 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
@@ -31,6 +33,8 @@ import java.util.concurrent.TimeUnit
 data class LibAuth(val kind: String, val token: String, val userId: String? = null, val serverId: String? = null, val machine: String? = null)
 
 data class LibServer(val id: String, val bases: List<String>, val auth: LibAuth)
+
+class LibLoginException(val code: String) : Exception(code)
 
 data class LibItem(
     val serviceId: String,
@@ -210,6 +214,45 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
             }
         }
         throw last
+    }
+
+    /**
+     * Logowanie do Jellyfin nazwą i hasłem (`POST /Users/AuthenticateByName`) – na telefonie bez komputera.
+     * Próbuje adresów po kolei; zwraca adres, który odpowiedział, i logowanie.
+     * Wyjątek [LibLoginException]: „lib_bad_login”, „lib_not_jellyfin” albo „lib_unreachable”.
+     */
+    suspend fun jellyfinSignIn(bases: List<String>, user: String, password: String): Pair<String, LibAuth> = withContext(Dispatchers.IO) {
+        val c = client.newBuilder().readTimeout(8, TimeUnit.SECONDS).callTimeout(10, TimeUnit.SECONDS).build()
+        var last = "lib_unreachable"
+        for (base in bases) {
+            if ("$base/Users/AuthenticateByName".toHttpUrlOrNull() == null) continue
+            val body = buildJsonObject {
+                put("Username", user)
+                put("Pw", password)
+            }.toString()
+            val req = Request.Builder().url("$base/Users/AuthenticateByName")
+                .header("Accept", "application/json")
+                .header("Authorization", "MediaBrowser Client=\"WatchMeVod\", Device=\"WatchMeVod\", DeviceId=\"watchmevod-android\", Version=\"1\"")
+                .post(body.toRequestBody("application/json".toMediaType()))
+                .build()
+            try {
+                c.newCall(req).execute().use { r ->
+                    if (r.code == 401 || r.code == 403) throw LibLoginException("lib_bad_login")
+                    val o = if (r.isSuccessful) runCatching { json.parseToJsonElement(r.body.string()).jsonObject }.getOrNull() else null
+                    val token = o?.s("AccessToken")
+                    val userObj = o?.get("User") as? JsonObject
+                    val userId = userObj?.s("Id")
+                    if (token.isNullOrEmpty() || userId.isNullOrEmpty()) {
+                        last = "lib_not_jellyfin"
+                    } else {
+                        return@withContext base to LibAuth("jellyfin", token, userId, o.s("ServerId") ?: userObj.s("ServerId"))
+                    }
+                }
+            } catch (e: IOException) {
+                // w domu nie odpowiada – adres poza domem
+            }
+        }
+        throw LibLoginException(last)
     }
 
     /** Wszystkie serwery równolegle; krótki limit czasu, żeby nie spowalniać wyników z JustWatch. */

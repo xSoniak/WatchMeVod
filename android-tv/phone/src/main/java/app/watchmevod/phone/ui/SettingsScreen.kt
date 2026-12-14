@@ -169,6 +169,7 @@ fun SettingsScreen(
             }
         }
         item { ServerCard(state, cloud, onSyncNow) }
+        if (state.cloud != null) item { JellyfinCard(state, cloud) }
         if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
         item {
             CardBox {
@@ -361,6 +362,93 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
         }
         state.cloudMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
     }
+}
+
+/**
+ * Logowanie do Jellyfin wpisane na telefonie (bez komputera): token idzie zaszyfrowany na konto,
+ * więc wyszukiwarka na telefonie, TV, w panelu i na komputerze szuka też w bibliotece.
+ */
+@Composable
+private fun JellyfinCard(state: UiState, cloud: CloudActions) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val c = state.cloud ?: return
+    val jf = c.jellyfin
+    var editing by rememberSaveable { mutableStateOf(false) }
+    var local by rememberSaveable { mutableStateOf("") }
+    var remote by rememberSaveable { mutableStateOf("") }
+    var user by rememberSaveable { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
+    var account by rememberSaveable { mutableStateOf("") }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Wmv.cyan, unfocusedBorderColor = Wmv.navy3, cursorColor = Wmv.cyan,
+        focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
+    )
+    val violet = ButtonDefaults.buttonColors(containerColor = Wmv.violet)
+    // Po udanym połączeniu formularz się zamyka.
+    androidx.compose.runtime.LaunchedEffect(state.libSaved) {
+        if (state.libSaved > 0) {
+            editing = false
+            pass = ""
+            account = ""
+        }
+    }
+    CardBox {
+        SectionTitle(tr("Your Jellyfin"))
+        Text(
+            tr("Sign in to your Jellyfin server once – then the search on all your devices (phone, TV, web panel and the computer) also shows what you have in your library. The sign-in is encrypted with your account key, the sync server can’t read it."),
+            fontSize = 13.sp, color = Wmv.muted,
+        )
+        val address = listOf(jf.local, jf.remote).filter { it.isNotEmpty() }.joinToString(" · ")
+        Text(
+            when {
+                jf.signedIn -> tr("Connected: {address}", "address" to address.ifEmpty { "–" })
+                address.isNotEmpty() -> tr("Address: {address} – not signed in yet.", "address" to address)
+                else -> tr("Not connected.")
+            },
+            fontSize = 13.sp, color = Wmv.text,
+        )
+        if (editing) {
+            LibField(local, { local = it.trim() }, tr("Address at home"), fieldColors, "192.168.1.20:8096", type = KeyboardType.Uri)
+            LibField(remote, { remote = it.trim() }, tr("Address away from home (optional)"), fieldColors, "https://jellyfin.example.com", type = KeyboardType.Uri)
+            LibField(user, { user = it }, tr("Jellyfin user"), fieldColors)
+            LibField(pass, { pass = it }, tr("Jellyfin password"), fieldColors, password = true)
+            if (!c.hasKey) {
+                LibField(account, { account = it }, tr("Your WatchMeVod account password"), fieldColors, password = true)
+                Text(tr("Needed once – this phone doesn’t know your account key yet."), fontSize = 12.sp, color = Wmv.muted)
+            }
+            Text(tr("The Jellyfin password isn’t saved anywhere – only the sign-in token, encrypted."), fontSize = 12.sp, color = Wmv.muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = { keyboard?.hide(); cloud.libraryConnect(local, remote, user, pass, account) },
+                    enabled = !state.libBusy, colors = violet,
+                ) { Text(if (state.libBusy) tr("Connecting…") else tr("Connect")) }
+                TextButton(onClick = { editing = false }) { Text(tr("Cancel")) }
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(onClick = { local = jf.local; remote = jf.remote; editing = true }, colors = violet) {
+                    Text(if (jf.signedIn) tr("Change") else tr("Connect Jellyfin"))
+                }
+                if (jf.signedIn) OutlinedButton(onClick = cloud.libraryForget) { Text(tr("Forget the sign-in")) }
+            }
+        }
+        state.libMessage?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
+    }
+}
+
+@Composable
+private fun LibField(
+    value: String, onChange: (String) -> Unit, label: String, colors: androidx.compose.material3.TextFieldColors,
+    placeholder: String? = null, password: Boolean = false, type: KeyboardType = KeyboardType.Text,
+) {
+    OutlinedTextField(
+        value = value, onValueChange = onChange,
+        modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(label) },
+        placeholder = placeholder?.let { p -> { Text(p) } },
+        visualTransformation = if (password) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        shape = RoundedCornerShape(14.dp), colors = colors,
+        keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else type, imeAction = ImeAction.Next, autoCorrectEnabled = false),
+    )
 }
 
 /** Dwa pola adresu serwera. Port można dopisać po dwukropku (np. 192.168.1.20:48000). */

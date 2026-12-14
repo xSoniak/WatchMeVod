@@ -101,6 +101,15 @@
           <button type="button" id="site-add" data-t>+ Add website</button>
         </div>
         <div class="card">
+          <h2 data-t>Your Jellyfin</h2>
+          <p class="muted" data-t>Sign in to your Jellyfin server once – then the search on all your devices (phone, TV, this panel and the computer) also shows what you have in your library. The sign-in is encrypted with your account key, the sync server can’t read it.</p>
+          <p id="lib-status"></p>
+          <div class="row wrap">
+            <button type="button" id="lib-connect" data-t>Connect Jellyfin</button>
+            <button type="button" id="lib-forget" class="ghost" hidden data-t>Forget the sign-in</button>
+          </div>
+        </div>
+        <div class="card">
           <h2 data-t>Region and language</h2>
           <div class="row wrap">
             <label><span data-t>Availability region</span>
@@ -183,6 +192,22 @@
       <div class="row end">
         <button value="no" class="ghost" data-t>Cancel</button>
         <button value="yes" class="primary" id="dlg-ok">OK</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="lib-dlg">
+    <form id="lib-form" method="dialog">
+      <h2 data-t>Connect Jellyfin</h2>
+      <label><span data-t>Address at home</span> <input id="lib-local" type="text" inputmode="url" autocomplete="off" maxlength="300"></label>
+      <label><span data-t>Address away from home (optional)</span> <input id="lib-remote" type="text" inputmode="url" autocomplete="off" maxlength="300"></label>
+      <label><span data-t>Jellyfin user</span> <input id="lib-user" type="text" autocomplete="off" autocapitalize="off" maxlength="200" required></label>
+      <label><span data-t>Jellyfin password</span> <input id="lib-pass" type="password" autocomplete="off" maxlength="500"></label>
+      <label id="lib-acct-row"><span data-t>Your WatchMeVod account password</span> <input id="lib-acct" type="password" autocomplete="current-password" maxlength="500"></label>
+      <p class="muted small" data-t>The Jellyfin password isn’t saved anywhere – only the sign-in token, encrypted.</p>
+      <p id="lib-err" class="err" role="alert"></p>
+      <div class="row end">
+        <button type="button" id="lib-cancel" class="ghost" data-t>Cancel</button>
+        <button type="submit" class="primary" id="lib-ok" data-t>Connect</button>
       </div>
     </form>
   </dialog>

@@ -14,8 +14,8 @@ Serwer **tylko przechowuje dane**. Filmy dalej odtwarzają urządzenia: program 
 
 Pod adresem serwera (np. `http://192.168.1.20:47800`) działa też WatchMeVod w przeglądarce – na dowolnym komputerze, laptopie czy tablecie, bez instalowania:
 - **Start:** „Oglądaj dalej” z Twojego konta (krzyżyk usuwa pozycję na wszystkich urządzeniach) i kafelki Twoich platform;
-- **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy”, szybkie wyszukiwanie bezpośrednio w serwisach oraz przełącznik „też na moim Plex / Jellyfin”: przeglądarka pyta bezpośrednio Twój serwer multimediów (adres i logowanie z komputera, odszyfrowane w karcie – o hasło konta pyta raz na kartę) i dodaje przycisk „Twój serwer”, który otwiera film w nowej karcie;
-- **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami;
+- **Szukaj:** „gdzie obejrzeć” (JustWatch przez serwer – tylko dla zalogowanych, najwyżej 30 zapytań na minutę, wyniki w pamięci na 6 h), filtr „tylko moje platformy”, szybkie wyszukiwanie bezpośrednio w serwisach oraz przełącznik „też na moim Plex / Jellyfin”: przeglądarka pyta bezpośrednio Twój serwer multimediów (adres i logowanie z komputera, telefonu albo z karty „Twój Jellyfin” w Ustawieniach, odszyfrowane w karcie – o hasło konta pyta raz na kartę) i dodaje przycisk „Twój serwer”, który otwiera film w nowej karcie;
+- **Ustawienia:** moje platformy, region, język i limit „Oglądaj dalej” – wspólne z aplikacjami; **Twój Jellyfin** – adres i logowanie do Jellyfin bez komputera (token szyfrowany kluczem konta w przeglądarce, hasło Jellyfin nie jest zapisywane; panel przez https łączy się tylko z adresem https);
 - **Własne strony:** kafelek „+ Dodaj stronę” na Starcie i karta „Twoje strony” w Ustawieniach (dodawanie, zmiana, usuwanie); strona otwiera się w nowej karcie. Ikonę strony (favicon, tylko ostry – co najmniej 96 px, inaczej litery) szuka serwer: `GET /v2/web/siteicon`, z tego samego korzystają telefon i TV;
 - dotychczasowy panel: urządzenia, łączenie telewizora kodem, konto, konta domowników.
 
@@ -92,6 +92,7 @@ Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści por
 - Serwer widzi hasło w chwili logowania, więc poza domem używaj HTTPS.
 - Łączenie telewizora kodem QR może przekazać mu klucz konta: TV podaje jednorazowy klucz publiczny, zatwierdzający odsyła klucz konta zaszyfrowany pod niego (X25519 + AES-GCM). Serwer przekazuje tę kopertę, ale jej nie otworzy.
 - Panel www odszyfrowuje logowania (np. do Jellyfin/Plex) w karcie przeglądarki; klucz trzyma w `sessionStorage`, więc znika po zamknięciu karty. Zmiana hasła w panelu przepakowuje klucz także na zwykłym http.
+- Konto bez komputera dostaje klucz z telefonu albo panelu (`PUT /v2/keyring` z hasłem, które serwer sprawdza). Logowanie do Jellyfin wpisane w panelu albo na telefonie idzie prosto do serwera Jellyfin; do serwera synchronizacji trafia tylko token zaszyfrowany kluczem konta.
 - Polityka CSP panelu pozwala na `connect-src`/`img-src` do dowolnego adresu http(s), bo przeglądarka pyta bezpośrednio Twój serwer Jellyfin/Plex o bibliotekę i okładki. Skrypty ładują się wyłącznie z serwera (`script-src 'self'`).
 - Każde urządzenie można wylogować w panelu (Urządzenia → Usuń).
 - Szukając ikony własnej strony, serwer łączy się tylko z adresami w publicznym internecie (porty 80/443/8080/8443). Adresy w sieci lokalnej, localhost i CGNAT odrzuca, także po przekierowaniu, więc nie da się nim „zajrzeć” do domowej sieci. Dostęp mają tylko zalogowani, z limitem 30 zapytań na minutę.

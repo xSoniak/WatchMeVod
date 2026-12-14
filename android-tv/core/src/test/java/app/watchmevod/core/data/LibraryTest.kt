@@ -57,4 +57,56 @@ class LibraryTest {
         assertTrue(html.contains("""if(!localStorage.getItem("myPlexAccessToken"))localStorage.setItem("myPlexAccessToken","a\"b");"""))
         assertTrue(html.contains("""location.replace("http://h/web/#/details?id=1")"""))
     }
+
+    // Logowanie wpisane na telefonie: zapis jak z komputera (x:lib:<id>) i klucz konta zapakowany hasłem.
+    @Test fun sealedLoginFromPhone() {
+        val dek = WebCrypto.newKey()
+        val sealed = WebCrypto.sealLibrary(dek, LibAuth("jellyfin", "tok-1", "user-1", "srv-1"), 5)
+        assertEquals(LibAuth("jellyfin", "tok-1", "user-1", "srv-1"), WebCrypto.libraryLogin(dek, "jellyfin", sealed))
+        assertNull(WebCrypto.libraryLogin(dek, "plex", sealed)) // AAD x:lib:jellyfin
+        assertNull(WebCrypto.libraryLogin(WebCrypto.newKey(), "jellyfin", sealed))
+        val ring = WebCrypto.wrapKey(dek, "hasło-konta", iter = 1000)
+        assertEquals(1000, (ring["iter"] as JsonPrimitive).content.toInt())
+        assertTrue(dek.contentEquals(WebCrypto.unwrapKey(ring, "hasło-konta")))
+        assertNull(WebCrypto.unwrapKey(ring, "inne"))
+    }
+
+    @Test fun jellyfinSignIn() {
+        val srv = com.sun.net.httpserver.HttpServer.create(java.net.InetSocketAddress("127.0.0.1", 0), 0)
+        var auth = ""
+        srv.createContext("/Users/AuthenticateByName") { ex ->
+            val body = Json.parseToJsonElement(ex.requestBody.readBytes().decodeToString()) as JsonObject
+            auth = ex.requestHeaders.getFirst("Authorization").orEmpty()
+            val ok = (body["Username"] as JsonPrimitive).content == "test" && (body["Pw"] as JsonPrimitive).content == "pw"
+            val out = if (ok) """{"AccessToken":"abc","ServerId":"srv-9","User":{"Id":"u-1","ServerId":"srv-9"}}""" else ""
+            ex.sendResponseHeaders(if (ok) 200 else 401, if (ok) out.length.toLong() else -1)
+            if (ok) ex.responseBody.use { it.write(out.toByteArray()) } else ex.close()
+        }
+        srv.createContext("/other") { ex ->
+            val out = "<html>nie Jellyfin</html>"
+            ex.sendResponseHeaders(200, out.length.toLong())
+            ex.responseBody.use { it.write(out.toByteArray()) }
+        }
+        srv.start()
+        try {
+            val base = "http://127.0.0.1:${srv.address.port}"
+            val lib = MediaLibrary(okhttp3.OkHttpClient())
+            // Pierwszy adres nie odpowiada – drugi tak.
+            val (used, a) = kotlinx.coroutines.runBlocking { lib.jellyfinSignIn(listOf("http://127.0.0.1:1", base), "test", "pw") }
+            assertEquals(base, used)
+            assertEquals(LibAuth("jellyfin", "abc", "u-1", "srv-9"), a)
+            assertTrue(auth.startsWith("MediaBrowser ") && "Client=\"WatchMeVod\"" in auth)
+            fun code(bases: List<String>, pw: String) = try {
+                kotlinx.coroutines.runBlocking { lib.jellyfinSignIn(bases, "test", pw) }
+                "ok"
+            } catch (e: LibLoginException) {
+                e.code
+            }
+            assertEquals("lib_bad_login", code(listOf(base), "zle"))
+            assertEquals("lib_not_jellyfin", code(listOf("$base/other"), "pw"))
+            assertEquals("lib_unreachable", code(listOf("http://127.0.0.1:1"), "pw"))
+        } finally {
+            srv.stop(0)
+        }
+    }
 }
