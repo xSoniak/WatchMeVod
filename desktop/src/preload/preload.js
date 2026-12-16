@@ -25,6 +25,9 @@ contextBridge.exposeInMainWorld('wmv', {
   },
   search: (q) => invoke('search', q),
   searchLibrary: (q) => invoke('search:library', q),
+  tonightOptions: () => invoke('tonight:options'),
+  tonightDraw: (filter) => invoke('tonight:draw', { filter }),
+  tonightPair: (a, b, filter) => invoke('tonight:pair', { a, b, filter }),
   logos: { get: () => invoke('logos:get'), refresh: () => invoke('logos:refresh') },
   adblock: {
     status: () => invoke('adblock:status'),

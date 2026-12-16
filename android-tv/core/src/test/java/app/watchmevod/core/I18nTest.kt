@@ -29,6 +29,7 @@ class I18nTest {
         // Teksty przekazywane do tr() pośrednio (nazwy rodzajów ofert i regionów).
         keys += app.watchmevod.core.data.Kind.entries.map { it.label }
         keys += REGIONS.map { it.second }
+        keys += with(app.watchmevod.core.data.Tonight) { (GENRES + TYPES + YEARS + LENGTHS).map { it.second } }
         return keys
     }
 

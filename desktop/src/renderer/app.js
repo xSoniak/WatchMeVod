@@ -60,6 +60,7 @@ function showScreen(name) {
   // Na ekranie Szukaj jest własny, duży pasek – mały w nagłówku byłby zdublowany.
   document.body.classList.toggle('on-search', name === 'search');
   if (name === 'search' && !state.lastQuery && !document.body.classList.contains('tv')) setTimeout(() => $('#search-q').focus(), 0);
+  if (name === 'tonight') renderTonight();
   if (name === 'settings') {
     renderSettings();
     showSettingsTab(state.settingsTab);
@@ -953,6 +954,189 @@ function applyMode(mode) {
 }
 
 // ---------- start ----------
+
+// ---------- Na wieczór (losowanie z moich platform; zasady w shared/tonight.js) ----------
+
+const tonightState = {
+  opts: null,
+  mode: 'random',
+  filter: { type: 'MOVIE', genres: [], years: 'any', length: 'any', subscriptionOnly: true },
+  picked: [null, null],
+  deck: [],
+  index: 0,
+  loading: false,
+  error: '',
+  seq: 0,
+};
+
+// list: [kod, angielska nazwa] – tłumaczymy tutaj (nazwy z shared/tonight.js).
+const tr = (list) => list.map(([k, name]) => [k, t(name)]);
+
+function tonightGroup(label, list, isOn, onPick) {
+  return h('div', { class: 'tn-group' },
+    h('span', { class: 'plabel' }, label),
+    h('div', { class: 'tn-chips' }, ...list.map(([k, name]) => h('button', {
+      class: 'tn-chip' + (isOn(k) ? ' on' : ''),
+      'aria-pressed': isOn(k) ? 'true' : 'false',
+      onclick: () => { onPick(k); renderTonight(); },
+    }, name))));
+}
+
+function tonightPairField(i) {
+  const pickedT = tonightState.picked[i];
+  const box = h('div', { class: 'tn-field' });
+  if (pickedT) {
+    box.append(h('div', { class: 'tn-picked' },
+      pickedT.poster ? h('img', { src: pickedT.poster, alt: '' }) : null,
+      h('span', {}, pickedT.title, pickedT.year ? h('small', {}, ` (${pickedT.year})`) : null),
+      h('button', { class: 'ghost small', onclick: () => { tonightState.picked[i] = null; renderTonight(); setTimeout(() => $(`#tn-q${i}`)?.focus(), 0); } }, t('Change'))));
+    return box;
+  }
+  const list = h('div', { class: 'tn-suggest' });
+  let timer;
+  let seq = 0;
+  const input = h('input', {
+    id: `tn-q${i}`,
+    type: 'search',
+    placeholder: i === 0 ? t('First title (e.g. what you like)') : t('Second title (what the other person likes)'),
+    oninput: (e) => {
+      clearTimeout(timer);
+      const q = e.target.value.trim();
+      if (q.length < 2) { list.replaceChildren(); return; }
+      timer = setTimeout(async () => {
+        const my = ++seq;
+        const res = await wmv.search(q);
+        if (my !== seq) return;
+        list.replaceChildren(...(res.items || []).slice(0, 6).map((it) => h('button', {
+          class: 'tn-sugg',
+          onclick: () => {
+            tonightState.picked[i] = it;
+            renderTonight();
+            setTimeout(() => (i === 0 && !tonightState.picked[1] ? $('#tn-q1') : $('#tn-go'))?.focus(), 0);
+          },
+        }, it.poster ? h('img', { src: it.poster, alt: '' }) : h('span', { class: 'tn-noimg' }, '🎬'),
+        h('span', {}, it.title, it.year ? h('small', {}, ` (${it.year})`) : null,
+          h('small', { class: 'muted' }, ' · ', it.type === 'tv' ? t('Series') : t('Movie'))))));
+      }, 350);
+    },
+  });
+  box.append(input, list);
+  return box;
+}
+
+function tonightCard(c, i) {
+  const it = c.title;
+  const s = c.offer?.serviceId && svc(c.offer.serviceId);
+  const meta = [it.year, it.type === 'tv' ? t('Series') : t('Movie'), it.runtime ? t('{n} min', { n: it.runtime }) : null,
+    ...(it.genres || []).slice(0, 3).map((g) => {
+      const name = tonightState.opts?.genres.find(([k]) => k === g)?.[1];
+      return name ? t(name) : null;
+    })].filter(Boolean).join(' · ');
+  const open = () => s && openService(s.id, it.title, c.offer.url);
+  return h('article', {
+    class: 'tn-card' + (i === tonightState.index ? ' top' : ''),
+    style: { '--k': String(i - tonightState.index), '--c': s?.color || 'var(--accent)' },
+    tabindex: i === tonightState.index ? '0' : '-1',
+    'data-focus': i === tonightState.index ? true : null,
+    onclick: () => (i === tonightState.index ? open() : tonightGo(i)),
+    onkeydown: (e) => {
+      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const to = tonightState.index + (e.key === 'ArrowRight' ? 1 : -1);
+        if (to >= 0 && to < tonightState.deck.length) { e.preventDefault(); e.stopPropagation(); tonightGo(to); }
+      } else if (e.key === 'Enter') { e.preventDefault(); open(); }
+    },
+  },
+  it.poster ? h('img', { class: 'poster', src: it.poster, alt: '' }) : h('div', { class: 'poster none' }, '🎬'),
+  h('div', { class: 'tn-body' },
+    c.both ? h('span', { class: 'tn-both' }, t('Suits you both')) : null,
+    h('h3', {}, it.title),
+    h('div', { class: 'meta' }, meta),
+    h('p', { class: 'overview' }, it.overview || ''),
+    c.offer ? h('div', { class: 'tn-offer' },
+      c.offer.icon && state.settings.logoSource !== 'off' ? h('img', { class: 'chip-icon', src: c.offer.icon, alt: '' }) : null,
+      h('b', {}, s ? s.name : c.offer.name), h('small', { class: 'muted' }, ' · ', t(KIND_LABEL[c.offer.kind] || 'Subscription')),
+      h('span', { class: 'tn-hint muted' }, t('Click to open'))) : null));
+}
+
+function tonightGo(i) {
+  tonightState.index = i;
+  renderTonightDeck();
+  setTimeout(() => $('.tn-card.top')?.focus(), 0);
+}
+
+function renderTonightDeck() {
+  const wrap = $('#tn-deck');
+  if (!wrap) return;
+  const st = tonightState;
+  if (st.loading) return wrap.replaceChildren(h('p', { class: 'muted' }, st.mode === 'pair' ? t('Looking for titles you both may like…') : t('Drawing…')));
+  if (st.error) return wrap.replaceChildren(h('p', { class: 'tn-error' }, st.error));
+  if (!st.deck.length) return wrap.replaceChildren();
+  // Wierzchnia karta i najwyżej 3 następne wystające w prawo; wcześniejsze ukryte.
+  const cards = st.deck.map((c, i) => (i >= st.index && i <= st.index + 3 ? tonightCard(c, i) : null));
+  wrap.replaceChildren(
+    h('div', { class: 'tn-stack' }, ...cards.reverse()),
+    h('div', { class: 'tn-nav' },
+      h('button', { class: 'ghost', disabled: st.index === 0, onclick: () => tonightGo(st.index - 1) }, '← ', t('Previous')),
+      h('span', { class: 'muted' }, `${st.index + 1} / ${st.deck.length}`),
+      h('button', { class: 'ghost', disabled: st.index >= st.deck.length - 1, onclick: () => tonightGo(st.index + 1) }, t('Next'), ' →')),
+  );
+}
+
+async function tonightRun() {
+  const st = tonightState;
+  if (st.mode === 'pair' && !(st.picked[0] && st.picked[1])) return toast(t('Pick both titles first.'));
+  const my = ++st.seq;
+  Object.assign(st, { loading: true, error: '', deck: [], index: 0 });
+  renderTonightDeck();
+  $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  const res = st.mode === 'pair'
+    ? await wmv.tonightPair(st.picked[0].id, st.picked[1].id, st.filter)
+    : await wmv.tonightDraw(st.filter);
+  if (my !== st.seq) return;
+  st.loading = false;
+  if (res.error) st.error = res.error;
+  else if (!res.cards.length) st.error = t('Nothing found on your platforms – loosen the criteria.');
+  else st.deck = res.cards;
+  renderTonightDeck();
+  if (st.deck.length) setTimeout(() => { $('.tn-card.top')?.focus(); $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 0);
+}
+
+async function renderTonight() {
+  const st = tonightState;
+  if (!st.opts) st.opts = await wmv.tonightOptions();
+  const o = st.opts;
+  const f = st.filter;
+  const mine = state.services.filter((s) => !s.custom && isMine(s.id));
+  const keepFocus = document.activeElement?.textContent;
+  $('#screen-tonight').replaceChildren(...[
+    h('div', { class: 'tn-head' },
+      h('h1', { class: 'search-title' }, t('Tonight')),
+      h('p', { class: 'search-sub' }, mine.length
+        ? t('Draws only from your platforms: {list}.', { list: mine.map((s) => s.name).join(', ') })
+        : t('Tick your platforms in Settings first – the draw only uses those.')),
+      h('div', { class: 'tn-modes' },
+        h('button', { class: 'tn-chip big' + (st.mode === 'random' ? ' on' : ''), onclick: () => { st.mode = 'random'; renderTonight(); } }, '🎲 ', t('Random pick')),
+        h('button', { class: 'tn-chip big' + (st.mode === 'pair' ? ' on' : ''), onclick: () => { st.mode = 'pair'; renderTonight(); } }, '💞 ', t('For two')))),
+    st.mode === 'pair' ? h('div', { class: 'tn-pair' },
+      h('p', { class: 'muted' }, t('Enter one title each – I’ll find 5 similar ones that may suit you both.')),
+      h('div', { class: 'tn-fields' }, tonightPairField(0), h('span', { class: 'tn-plus' }, '+'), tonightPairField(1))) : null,
+    h('div', { class: 'tn-criteria' },
+      tonightGroup(t('What'), tr(o.types), (k) => f.type === k, (k) => (f.type = k)),
+      st.mode === 'random' ? tonightGroup(t('Genre'), tr(o.genres), (k) => f.genres.includes(k),
+        (k) => (f.genres = f.genres.includes(k) ? f.genres.filter((g) => g !== k) : [...f.genres, k])) : null,
+      tonightGroup(t('Years'), tr(o.years), (k) => f.years === k, (k) => (f.years = k)),
+      f.type === 'MOVIE' ? tonightGroup(t('Length'), tr(o.lengths), (k) => f.length === k, (k) => (f.length = k)) : null,
+      tonightGroup(t('Offers'), [['sub', t('Subscription only')], ['all', t('Also rent and buy')]],
+        (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub'))),
+    h('div', { class: 'tn-go' },
+      h('button', { id: 'tn-go', class: 'search-go', disabled: !mine.length, onclick: tonightRun },
+        st.mode === 'pair' ? t('Find for us two') : st.deck.length ? t('Draw again') : t('Draw'))),
+    h('div', { id: 'tn-deck' }),
+  ].filter(Boolean));
+  renderTonightDeck();
+  // Po kliknięciu kryterium fokus zostaje na tym samym przycisku (ważne dla pilota).
+  if (keepFocus) [...$$('#screen-tonight .tn-chip')].find((b) => b.textContent === keepFocus)?.focus();
+}
 
 async function init() {
   [state.services, state.settings] = await Promise.all([wmv.services(), wmv.settings.get()]);

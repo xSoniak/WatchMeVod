@@ -22,6 +22,8 @@ import app.watchmevod.tv.ui.MessageBar
 import app.watchmevod.tv.ui.SearchScreen
 import app.watchmevod.tv.ui.SettingsScreen
 import app.watchmevod.tv.ui.StartScreen
+import app.watchmevod.tv.ui.TonightActions
+import app.watchmevod.tv.ui.TonightScreen
 import app.watchmevod.tv.ui.Wmv
 import app.watchmevod.tv.ui.WmvTheme
 
@@ -48,6 +50,15 @@ class MainActivity : ComponentActivity() {
                             onNav = app::show,
                             onOpen = app::openService,
                             onContinue = app::openContinue,
+                        )
+                        Screen.TONIGHT -> TonightScreen(
+                            state,
+                            TonightActions(
+                                mode = app::tonightMode, filter = app::tonightFilter, draw = app::tonightDraw,
+                                query = app::tonightQuery, suggest = app::tonightSuggest, pick = app::tonightPick,
+                                pair = app::tonightPair, index = app::tonightIndex, open = app::openTonight,
+                            ),
+                            onNav = app::show,
                         )
                         Screen.SEARCH -> SearchScreen(
                             state,

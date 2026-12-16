@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -110,6 +111,7 @@ fun Brand(modifier: Modifier = Modifier) {
 fun NavPill(current: Screen, onNav: (Screen) -> Unit, modifier: Modifier = Modifier) {
     val tabs = listOf(
         Triple(Screen.START, tr("Start"), Icons.Filled.Home),
+        Triple(Screen.TONIGHT, tr("Tonight"), Icons.Filled.Casino),
         Triple(Screen.SEARCH, tr("Search"), Icons.Filled.Search),
         Triple(Screen.SETTINGS, tr("Settings"), Icons.Filled.Settings),
     )
@@ -219,9 +221,12 @@ fun NavPill(current: Screen, onNav: (Screen) -> Unit, modifier: Modifier = Modif
                             .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(icon, null, Modifier.size(20.dp), tint = tint)
-                        Spacer(Modifier.width(7.dp))
-                        Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                        // Cztery zakładki z podpisami nie mieszczą się na wąskim telefonie: podpis ma tylko wybrana.
+                        Icon(icon, if (i == selected) null else label, Modifier.size(20.dp), tint = tint)
+                        if (i == selected) {
+                            Spacer(Modifier.width(7.dp))
+                            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tint)
+                        }
                     }
                 }
             }

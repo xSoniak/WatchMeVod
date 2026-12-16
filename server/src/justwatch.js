@@ -17,7 +17,7 @@ const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $lang
     edges { node {
       id objectType
       content(country: $country, language: $language) {
-        title originalTitle originalReleaseYear fullPath posterUrl shortDescription
+        title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
       }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
@@ -106,8 +106,9 @@ const COUNTRY_RE = /^[A-Z]{2}$/;
 const LANG_RE = /^[a-z]{2}$/;
 
 class JustWatch {
-  constructor({ servicesFile, fetchImpl = globalThis.fetch, now = Date.now }) {
+  constructor({ servicesFile, tonight = null, fetchImpl = globalThis.fetch, now = Date.now }) {
     this.services = loadServices(servicesFile);
+    this.tonight = tonight; // shared/tonight.js („Na wieczór”)
     this.fetch = fetchImpl;
     this.now = now;
     this.cache = new Map();
@@ -153,20 +154,67 @@ class JustWatch {
     const loc = JustWatch.locale(country, language);
     return this.cached(`s:${loc.country}:${loc.language}:${q.toLowerCase()}`, async () => {
       const data = await this.gql(SEARCH, { filter: { searchQuery: q }, ...loc, first: 20, offers: { bestOnly: false } });
-      return (data?.popularTitles?.edges || [])
-        .map((e) => e.node)
-        .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
-        .map((n) => ({
-          id: n.id,
-          type: n.objectType === 'SHOW' ? 'tv' : 'movie',
-          title: n.content.title,
-          originalTitle: n.content.originalTitle,
-          year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
-          overview: n.content.shortDescription || '',
-          poster: imageUrl(n.content.posterUrl, 's332'),
-          link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
-          providers: groupOffers(this.services, n.offers),
-        }));
+      return this.titles(data?.popularTitles?.edges);
+    });
+  }
+
+  titles(edges) {
+    return (edges || [])
+      .map((e) => e.node)
+      .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
+      .map((n) => ({
+        id: n.id,
+        type: n.objectType === 'SHOW' ? 'tv' : 'movie',
+        title: n.content.title,
+        originalTitle: n.content.originalTitle,
+        year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
+        overview: n.content.shortDescription || '',
+        poster: imageUrl(n.content.posterUrl, 's332'),
+        link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
+        providers: groupOffers(this.services, n.offers),
+        ...(this.tonight ? this.tonight.extras(n) : {}),
+      }));
+  }
+
+  // „Na wieczór”: identyfikatory serwisów -> nazwy pakietów JustWatch -> kody filtra (np. netflix -> nfx).
+  packagesOf(serviceIds) {
+    const ids = new Set(serviceIds);
+    return [...new Set(this.services.filter((s) => ids.has(s.id)).flatMap((s) => s.justwatch))];
+  }
+
+  async codes(packages, country) {
+    const short = await this.cached(`sn:${country}`, async () => {
+      const out = {};
+      for (const c of [...new Set([country, 'US'])]) {
+        const data = await this.gql(this.tonight.SHORT_NAMES, { country: c });
+        for (const p of data?.packages || []) if (!out[p.technicalName] && p.shortName) out[p.technicalName] = p.shortName;
+      }
+      return out;
+    });
+    return packages.map((p) => short[p]).filter(Boolean);
+  }
+
+  // Losowe tytuły z filtrem (bez pamięci podręcznej – za każdym razem inne).
+  async discover(filter, packages, country, language) {
+    const loc = JustWatch.locale(country, language);
+    const data = await this.gql(this.tonight.DISCOVER, {
+      filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), true),
+      ...loc, first: 40, seed: Math.floor(Math.random() * 1e6) + 1, offers: { bestOnly: false },
+    });
+    return this.titles(data?.popularTitles?.edges);
+  }
+
+  // Podobne do tytułu (lista JustWatch), z tym samym filtrem platform.
+  async similar(id, filter, packages, country, language) {
+    const loc = JustWatch.locale(country, language);
+    const key = `sim:${loc.country}:${loc.language}:${id}:${JSON.stringify(filter)}:${[...packages].sort()}`;
+    return this.cached(key, async () => {
+      const data = await this.gql(this.tonight.SIMILAR, {
+        id: String(id),
+        filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), false),
+        ...loc, first: 40, offers: { bestOnly: false },
+      });
+      return this.titles(data?.node?.similarTitlesV2?.edges);
     });
   }
 

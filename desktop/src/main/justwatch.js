@@ -4,7 +4,16 @@
 // są tu w jednym miejscu, a wyniki trafiają do pamięci podręcznej, żeby nie obciążać serwisu.
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { groupOffers } = require('./services');
+
+// shared/tonight.js – w zbudowanej aplikacji w resources/shared, w trybie dev obok desktop/.
+function loadTonight() {
+  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'shared', 'tonight.js');
+  return require(packaged && fs.existsSync(packaged) ? packaged : path.join(__dirname, '..', '..', '..', 'shared', 'tonight.js'));
+}
+const tonight = loadTonight();
 
 const API = 'https://apis.justwatch.com/graphql';
 const IMG = 'https://images.justwatch.com';
@@ -96,20 +105,70 @@ class JustWatch {
         first: 20,
         offers: { bestOnly: false },
       });
-      return (data.popularTitles?.edges || [])
-        .map((e) => e.node)
-        .filter((n) => n.objectType === 'MOVIE' || n.objectType === 'SHOW')
-        .map((n) => ({
-          id: n.id,
-          type: n.objectType === 'SHOW' ? 'tv' : 'movie',
-          title: n.content.title,
-          originalTitle: n.content.originalTitle,
-          year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
-          overview: n.content.shortDescription || '',
-          poster: imageUrl(n.content.posterUrl, 's332'),
-          link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
-          providers: withIcons(groupOffers(this.services, n.offers)),
-        }));
+      return this.titles(data.popularTitles?.edges);
+    });
+  }
+
+  titles(edges) {
+    return (edges || [])
+      .map((e) => e.node)
+      .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
+      .map((n) => ({
+        id: n.id,
+        type: n.objectType === 'SHOW' ? 'tv' : 'movie',
+        title: n.content.title,
+        originalTitle: n.content.originalTitle,
+        year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
+        overview: n.content.shortDescription || '',
+        poster: imageUrl(n.content.posterUrl, 's332'),
+        link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
+        providers: withIcons(groupOffers(this.services, n.offers)),
+        ...tonight.extras(n),
+      }));
+  }
+
+  // technicalName -> shortName (kod, po którym filtruje JustWatch, np. netflix -> nfx).
+  async shortNames() {
+    const { country } = this.locale();
+    return this.cached(`sn:${country}`, async () => {
+      const out = {};
+      for (const c of [...new Set([country, 'US'])]) {
+        const data = await this.gql(tonight.SHORT_NAMES, { country: c });
+        for (const p of data.packages || []) if (!out[p.technicalName] && p.shortName) out[p.technicalName] = p.shortName;
+      }
+      return out;
+    });
+  }
+
+  async codes(packages) {
+    const short = await this.shortNames();
+    return packages.map((p) => short[p]).filter(Boolean);
+  }
+
+  // „Na wieczór”: losowe tytuły z filtrem (packages = technicalName moich platform). Bez pamięci podręcznej.
+  async discover(filter, packages) {
+    const { country, language } = this.locale();
+    const data = await this.gql(tonight.DISCOVER, {
+      filter: tonight.filterJson(filter, await this.codes(packages), true),
+      country, language, first: 40,
+      seed: Math.floor(Math.random() * 1e6) + 1,
+      offers: { bestOnly: false },
+    });
+    return this.titles(data.popularTitles?.edges);
+  }
+
+  // Tytuły podobne do id (lista JustWatch „podobne”), z tym samym filtrem platform.
+  async similar(id, filter, packages) {
+    const { country, language } = this.locale();
+    const key = `sim:${country}:${language}:${id}:${JSON.stringify(filter)}:${[...packages].sort()}`;
+    return this.cached(key, async () => {
+      const data = await this.gql(tonight.SIMILAR, {
+        id: String(id),
+        filter: tonight.filterJson(filter, await this.codes(packages), false),
+        country, language, first: 40,
+        offers: { bestOnly: false },
+      });
+      return this.titles(data.node?.similarTitlesV2?.edges);
     });
   }
 
@@ -137,4 +196,4 @@ function withIcons(groups) {
   return groups;
 }
 
-module.exports = { JustWatch, JustWatchError, imageUrl, IMG };
+module.exports = { JustWatch, JustWatchError, imageUrl, IMG, tonight };

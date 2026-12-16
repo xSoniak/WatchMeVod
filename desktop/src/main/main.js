@@ -8,7 +8,7 @@ const os = require('node:os');
 const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu, safeStorage } = require('electron');
 const { loadServices, publicService, buildSearchUrl, resolveService, pickServer, serverUrls, normalizeServerUrl } = require('./services');
 const { Settings } = require('./settings');
-const { JustWatch } = require('./justwatch');
+const { JustWatch, tonight } = require('./justwatch');
 const { Logos } = require('./logos');
 const { Library } = require('./library');
 const { AdBlock } = require('./adblock');
@@ -288,6 +288,31 @@ function registerIpc() {
     (items) => ({ items }),
     (err) => ({ error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' }),
   ));
+
+  // „Na wieczór”: losowanie i „dla dwojga” – tylko z moich platform (Ustawienia → Moje platformy).
+  const tonightSeen = new Set();
+  const tonightCall = (fn) => async (_e, arg) => {
+    const mine = new Set(settings.get().myPlatforms || []);
+    const packages = [...new Set(allServices().filter((x) => mine.has(x.id)).flatMap((x) => x.justwatch || []))];
+    if (!packages.length) return { error: t('Tick your platforms in Settings first – the draw only uses those.'), code: 'NO_PLATFORMS' };
+    try {
+      return { cards: await fn(tonight.normalizeFilter(arg?.filter), packages, mine, arg || {}) };
+    } catch (err) {
+      return { error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' };
+    }
+  };
+  ipcMain.handle('tonight:options', () => ({ genres: tonight.GENRES, types: tonight.TYPES, years: tonight.YEARS, lengths: tonight.LENGTHS }));
+  ipcMain.handle('tonight:draw', tonightCall(async (f, packages, mine) => {
+    const cards = tonight.deck(await justwatch.discover(f, packages), f, mine, 5, tonightSeen);
+    for (const c of cards) tonightSeen.add(c.title.id);
+    while (tonightSeen.size > 300) tonightSeen.delete(tonightSeen.values().next().value);
+    return cards;
+  }));
+  ipcMain.handle('tonight:pair', tonightCall(async (f, packages, mine, { a, b }) => {
+    if (!a || !b) return [];
+    const [la, lb] = await Promise.all([justwatch.similar(a, f, packages), justwatch.similar(b, f, packages)]);
+    return tonight.pair(la, lb, f, mine, new Set([String(a), String(b)]));
+  }));
 
   ipcMain.handle('search:library', (_e, q) => library.search(q).catch(() => ({ items: [], errors: [], sources: [] })));
   ipcMain.handle('svc:open', async (_e, { id, query, url: direct }) => {

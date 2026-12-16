@@ -72,6 +72,14 @@ and any browser through the sync server.
   sync server you can also add, edit and remove websites on the phone (the **+** tile or Settings → Your
   websites; hold a tile to edit it) and in the browser version.
 - **"Only my platforms" filter:** shows only what you can watch with your subscriptions.
+- **Tonight** (since 26.23.0 on Android, 26.19.0 on the computer, 26.22.0 in the browser panel): a tab
+  for picking a film for the evening, **only from the platforms ticked as yours**. "Random pick" draws 5 titles
+  by type (films by default, series or both), genre, years, length and "subscription only"; "For two" takes
+  one title from each of you and finds 5 similar ones, putting those similar to both first ("Suits you both").
+  The results come as a deck of cards: the top card has the poster, title and a short description, the next
+  ones peek out to the right (swipe, arrows or the remote). Picking the card opens the film in the service.
+  Data: JustWatch (random titles and "similar titles"); the rules are shared in `shared/tonight.js` and
+  `android-tv/core/.../Tonight.kt`.
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away
   from home. A TV links with a code or a QR code. Every device keeps a full copy and works without the server.
@@ -228,7 +236,7 @@ android-tv/ Android apps (Kotlin, Compose)
   core/   shared: data (JustWatch, sync, service apps), screen state, translations, JUnit tests
   app/    Android TV / Google TV (Compose for TV)
   phone/  phone (Material 3)
-shared/    shared by all platforms: service list, sync protocol
+shared/    shared by all platforms: service list, sync protocol, "Tonight" rules
 docs/      plans and documentation
 ```
 

@@ -49,7 +49,11 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     .map((d) => path.join(d, 'services.json'))
     .find((f) => fs.existsSync(f));
   let lastGc = 0;
-  const jw = new JustWatch({ servicesFile, fetchImpl, now });
+  // shared/tonight.js – ta sama logika „Na wieczór” co w aplikacji na komputer.
+  const tonight = servicesFile && fs.existsSync(path.join(path.dirname(servicesFile), 'tonight.js'))
+    ? require(path.join(path.dirname(servicesFile), 'tonight.js')) : null;
+  const jw = new JustWatch({ servicesFile, tonight, fetchImpl, now });
+  const tonightSeen = new Map(); // userId -> ostatnio pokazane tytuły (żeby kolejne losowanie dało inne)
   const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
 
   // Wersja w przeglądarce: zapytania do JustWatch tylko dla zalogowanych, najwyżej 30 na minutę.
@@ -290,6 +294,38 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     ['GET', /^\/v2\/web\/search$/, (req) => viaJustWatch(req, async (q) => ({
       results: await jw.search(q.get('q'), q.get('country'), q.get('language')),
     }))],
+
+    // „Na wieczór”: mine = moje platformy (panel zna je z ustawień), a+b = „dla dwojga”, reszta to kryteria.
+    ['GET', /^\/v2\/web\/tonight\/options$/, (req) => {
+      auth(req);
+      if (!tonight) throw new HttpError(404, 'not_found');
+      return { genres: tonight.GENRES, types: tonight.TYPES, years: tonight.YEARS, lengths: tonight.LENGTHS };
+    }],
+    ['GET', /^\/v2\/web\/tonight$/, (req) => viaJustWatch(req, async (q) => {
+      if (!tonight) throw new HttpError(404, 'not_found');
+      const list = (k) => String(q.get(k) || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 60);
+      const mine = new Set(list('mine'));
+      const packages = jw.packagesOf(mine);
+      if (!packages.length) throw new HttpError(400, 'no_platforms');
+      const f = tonight.normalizeFilter({
+        type: q.get('type'), genres: list('genres'), years: q.get('years'), length: q.get('length'), subscriptionOnly: q.get('sub') !== '0',
+      });
+      const country = q.get('country');
+      const language = q.get('language');
+      const [a, b] = [q.get('a'), q.get('b')].map((x) => (x && /^[a-z]{1,4}\d{1,12}$/i.test(x) ? x : null));
+      if (q.get('a') || q.get('b')) {
+        if (!a || !b) throw new HttpError(400, 'bad_title');
+        const [la, lb] = await Promise.all([jw.similar(a, f, packages, country, language), jw.similar(b, f, packages, country, language)]);
+        return { cards: tonight.pair(la, lb, f, mine, new Set([a, b])) };
+      }
+      const { user } = auth(req);
+      const seen = tonightSeen.get(user.id) || new Set();
+      const cards = tonight.deck(await jw.discover(f, packages, country, language), f, mine, 5, seen);
+      for (const c of cards) seen.add(c.title.id);
+      while (seen.size > 300) seen.delete(seen.values().next().value);
+      tonightSeen.set(user.id, seen);
+      return { cards };
+    })],
 
     ['GET', /^\/v2\/web\/icons$/, (req) => viaJustWatch(req, async (q) => ({ icons: await jw.icons(q.get('country')) }))],
 

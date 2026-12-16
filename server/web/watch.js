@@ -810,6 +810,218 @@ async function search(q) {
   renderResults();
 }
 
+// --- Na wieczór: losowanie i „dla dwojga” tylko z moich platform (zasady: shared/tonight.js na serwerze) ---
+const TN = {
+  opts: null, mode: 'random', picked: [null, null], deck: [], index: 0, loading: false, error: '', seq: 0,
+  filter: { type: 'MOVIE', genres: [], years: 'any', length: 'any', subscriptionOnly: true },
+};
+
+const TN_KIND = { flatrate: 'Subscription', free: 'Free', ads: 'With ads', rent: 'Rent', buy: 'Buy' };
+
+function tnChips(label, list, isOn, onPick) {
+  const row = el('div', 'tn-group');
+  const chips = el('div', 'tn-chips');
+  for (const [k, name] of list) {
+    const b = el('button', 'tn-chip' + (isOn(k) ? ' on' : ''), name);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', isOn(k) ? 'true' : 'false');
+    b.onclick = () => { onPick(k); renderTonight(); };
+    chips.append(b);
+  }
+  row.append(el('span', 'label', label), chips);
+  return row;
+}
+
+function tnField(i) {
+  const box = el('div', 'tn-field');
+  const picked = TN.picked[i];
+  if (picked) {
+    const row = el('div', 'tn-picked');
+    row.append(posterBox(picked.poster), el('span', null, picked.title + (picked.year ? ` (${picked.year})` : '')));
+    const change = el('button', 'ghost', t('Change'));
+    change.type = 'button';
+    change.onclick = () => { TN.picked[i] = null; renderTonight(); $(`#tn-q${i}`)?.focus(); };
+    row.append(change);
+    box.append(row);
+    return box;
+  }
+  const input = el('input');
+  input.id = `tn-q${i}`;
+  input.type = 'search';
+  input.autocomplete = 'off';
+  input.maxLength = 100;
+  input.placeholder = i === 0 ? t('First title (e.g. what you like)') : t('Second title (what the other person likes)');
+  const list = el('div', 'tn-suggest');
+  let timer;
+  let seq = 0;
+  input.oninput = () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (q.length < 2) { list.textContent = ''; return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      const p = prefs();
+      const d = await api('GET', `/v2/web/search?q=${encodeURIComponent(q)}&country=${p.region}&language=${encodeURIComponent(p.language)}`).catch(() => ({ results: [] }));
+      if (my !== seq) return;
+      list.textContent = '';
+      for (const r of d.results.slice(0, 6)) {
+        const b = el('button', 'tn-sugg');
+        b.type = 'button';
+        b.append(posterBox(r.poster), el('span', null, `${r.title}${r.year ? ` (${r.year})` : ''} · ${r.type === 'tv' ? t('series') : t('movie')}`));
+        b.onclick = () => {
+          TN.picked[i] = r;
+          renderTonight();
+          (i === 0 && !TN.picked[1] ? $('#tn-q1') : $('#tn-go'))?.focus();
+        };
+        list.append(b);
+      }
+    }, 350);
+  };
+  box.append(input, list);
+  return box;
+}
+
+function tnGo(i) {
+  TN.index = i;
+  renderTonightDeck();
+  $('#tn-deck .tn-card.top')?.focus();
+}
+
+function tnCard(c, i) {
+  const r = c.title;
+  const svc = c.offer?.serviceId && services[c.offer.serviceId];
+  const url = c.offer?.url || (svc && searchUrlOf(svc, r.title));
+  const top = i === TN.index;
+  const card = el(top && url ? 'a' : 'div', 'tn-card' + (top ? ' top' : ''));
+  card.style.setProperty('--k', String(i - TN.index));
+  if (top && url) extLink(card, url);
+  if (!top) card.onclick = () => tnGo(i);
+  if (top) {
+    card.tabIndex = 0;
+    card.onkeydown = (e) => {
+      const to = TN.index + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
+      if (to !== TN.index && to >= 0 && to < TN.deck.length) { e.preventDefault(); tnGo(to); }
+    };
+  }
+  const genre = (g) => { const n = TN.opts?.genres.find(([k]) => k === g)?.[1]; return n ? t(n) : null; };
+  const body = el('div', 'body');
+  if (c.both) body.append(el('span', 'tn-both', t('Suits you both')));
+  body.append(el('h3', null, r.title), el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
+    ...(r.genres || []).slice(0, 3).map(genre)].filter(Boolean).join(' · ')));
+  if (r.overview) body.append(el('p', 'overview', r.overview));
+  if (c.offer) {
+    const offer = el('div', 'tn-offer');
+    // Bez linku w środku – cała karta jest linkiem.
+    const name = el('span', 'chip mine');
+    if (svc) name.append(logoEl(svc, 'logo xs'));
+    name.append(el('span', null, svc ? svc.name : c.offer.name));
+    offer.append(name, el('span', 'muted small', t(TN_KIND[c.offer.kind] || 'Subscription')));
+    if (top && url) offer.append(el('span', 'muted small', t('Click to open')));
+    body.append(offer);
+  }
+  card.append(posterBox(r.poster), body);
+  return card;
+}
+
+function renderTonightDeck() {
+  const box = $('#tn-deck');
+  if (!box) return;
+  box.textContent = '';
+  if (TN.loading) return box.append(el('p', 'muted', TN.mode === 'pair' ? t('Looking for titles you both may like…') : t('Drawing…')));
+  if (TN.error) return box.append(el('p', 'err', TN.error));
+  if (!TN.deck.length) return;
+  // Wierzchnia karta i najwyżej 3 następne, wystające w prawo.
+  const stack = el('div', 'tn-stack');
+  for (let i = Math.min(TN.deck.length - 1, TN.index + 3); i >= TN.index; i--) stack.append(tnCard(TN.deck[i], i));
+  const nav = el('div', 'row tn-nav');
+  const prev = el('button', 'ghost', '← ' + t('Previous'));
+  const next = el('button', 'ghost', t('Next') + ' →');
+  prev.type = next.type = 'button';
+  prev.disabled = TN.index === 0;
+  next.disabled = TN.index >= TN.deck.length - 1;
+  prev.onclick = () => tnGo(TN.index - 1);
+  next.onclick = () => tnGo(TN.index + 1);
+  nav.append(prev, el('span', 'muted', `${TN.index + 1} / ${TN.deck.length}`), next);
+  box.append(stack, nav);
+}
+
+async function tonightRun() {
+  if (TN.mode === 'pair' && !(TN.picked[0] && TN.picked[1])) {
+    TN.error = t('Pick both titles first.');
+    return renderTonightDeck();
+  }
+  const my = ++TN.seq;
+  Object.assign(TN, { loading: true, error: '', deck: [], index: 0 });
+  renderTonightDeck();
+  const p = prefs();
+  const f = TN.filter;
+  const q = new URLSearchParams({
+    mine: p.mine.filter((id) => services[id]).join(','), type: f.type, genres: f.genres.join(','), years: f.years, length: f.length,
+    sub: f.subscriptionOnly ? '1' : '0', country: p.region, language: p.language,
+  });
+  if (TN.mode === 'pair') { q.set('a', TN.picked[0].id); q.set('b', TN.picked[1].id); }
+  try {
+    const d = await api('GET', `/v2/web/tonight?${q}`);
+    if (my !== TN.seq) return;
+    TN.deck = d.cards;
+    if (!TN.deck.length) TN.error = t('Nothing found on your platforms – loosen the criteria.');
+  } catch (e) {
+    if (my !== TN.seq) return;
+    TN.error = errText(e.message);
+  }
+  TN.loading = false;
+  renderTonightDeck();
+  $('#tn-deck .tn-card.top')?.focus();
+}
+
+async function renderTonight() {
+  if (!TN.opts) {
+    try {
+      TN.opts = await api('GET', '/v2/web/tonight/options');
+    } catch (e) {
+      $('#tonight').textContent = errText(e.message);
+      return;
+    }
+  }
+  const o = TN.opts;
+  const f = TN.filter;
+  const tr = (list) => list.map(([k, name]) => [k, t(name)]);
+  const mine = prefs().mine.filter((id) => services[id]).map((id) => services[id].name);
+  const box = $('#tonight');
+  const focused = document.activeElement?.closest('#tonight') ? document.activeElement.textContent : null;
+  box.textContent = '';
+  box.append(el('p', 'muted', mine.length
+    ? t('Draws only from your platforms: {list}.', { list: mine.join(', ') })
+    : t('Tick your platforms in Settings first – the draw only uses those.')));
+  box.append(tnChips(t('Mode'), [['random', t('Random pick')], ['pair', t('For two')]], (k) => TN.mode === k, (k) => (TN.mode = k)));
+  if (TN.mode === 'pair') {
+    const fields = el('div', 'tn-fields');
+    fields.append(tnField(0), el('span', 'tn-plus', '+'), tnField(1));
+    box.append(el('p', 'muted', t('Enter one title each – I’ll find 5 similar ones that may suit you both.')), fields);
+  }
+  box.append(tnChips(t('What'), tr(o.types), (k) => f.type === k, (k) => (f.type = k)));
+  if (TN.mode === 'random') {
+    box.append(tnChips(t('Genre'), tr(o.genres), (k) => f.genres.includes(k),
+      (k) => (f.genres = f.genres.includes(k) ? f.genres.filter((g) => g !== k) : [...f.genres, k])));
+  }
+  box.append(tnChips(t('Years'), tr(o.years), (k) => f.years === k, (k) => (f.years = k)));
+  if (f.type === 'MOVIE') box.append(tnChips(t('Length'), tr(o.lengths), (k) => f.length === k, (k) => (f.length = k)));
+  box.append(tnChips(t('Offers'), [['sub', t('Subscription only')], ['all', t('Also rent and buy')]],
+    (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub')));
+  const go = el('button', 'primary', TN.mode === 'pair' ? t('Find for us two') : TN.deck.length ? t('Draw again') : t('Draw'));
+  go.id = 'tn-go';
+  go.type = 'button';
+  go.disabled = !mine.length;
+  go.onclick = tonightRun;
+  const deck = el('div');
+  deck.id = 'tn-deck';
+  const actions = el('div', 'row tn-actions');
+  actions.append(go);
+  box.append(actions, deck);
+  renderTonightDeck();
+  if (focused) [...box.querySelectorAll('.tn-chip')].find((b) => b.textContent === focused)?.focus();
+}
+
 // --- ustawienia wspólne z aplikacjami ---
 // --- własny Jellyfin: logowanie wpisane tutaj (bez komputera) ---
 // Zapis jak na komputerze (desktop/src/main/library.js knownAuth): adres w s:serviceUrl:jellyfin,
@@ -1104,13 +1316,14 @@ async function watchRender(tab) {
     await syncRecs();
   } catch (e) {
     if (!W.loaded) {
-      const box = tab === 'start' ? $('#continue') : tab === 'search' ? $('#results') : $('#mine-pick');
+      const box = tab === 'start' ? $('#continue') : tab === 'search' ? $('#results') : tab === 'tonight' ? $('#tonight') : $('#mine-pick');
       box.textContent = errText(e.message);
       return;
     }
   }
   if (currentTab !== tab) return;
   if (tab === 'start') return renderStart();
+  if (tab === 'tonight') return renderTonight();
   if (tab === 'search') {
     await loadIcons(prefs().region);
     renderResults();

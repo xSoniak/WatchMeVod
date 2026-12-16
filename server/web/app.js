@@ -28,6 +28,7 @@ const ERRORS = {
   cannot_delete_self: 'You can’t delete your own account.',
   network: 'No connection to the server.',
   password_mismatch: 'The passwords don’t match.',
+  no_platforms: 'Tick your platforms in Settings first – the draw only uses those.',
 };
 const errText = (e) => (ERRORS[e] ? t(ERRORS[e]) : /\s/.test(e) ? e : t('Error: {e}', { e }));
 
@@ -134,8 +135,8 @@ let currentTab = 'start';
 function renderTab(tab) {
   currentTab = tab;
   for (const b of document.querySelectorAll('.tabs button')) b.classList.toggle('on', b.dataset.tab === tab);
-  for (const t of ['start', 'search', 'settings', 'devices', 'account', 'users']) $('#t-' + t).hidden = t !== tab;
-  if (tab === 'start' || tab === 'search' || tab === 'settings') watchRender(tab);
+  for (const t of ['start', 'tonight', 'search', 'settings', 'devices', 'account', 'users']) $('#t-' + t).hidden = t !== tab;
+  if (tab === 'start' || tab === 'tonight' || tab === 'search' || tab === 'settings') watchRender(tab);
   if (tab === 'devices') renderDevices();
   if (tab === 'users') renderUsers();
 }

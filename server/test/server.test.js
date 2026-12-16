@@ -258,6 +258,40 @@ test('wersja w przeglądarce: wyszukiwarka i ikony przez serwer', async (t) => {
   assert.equal((await s.call('GET', '/v2/web/search?q=jeszcze', undefined, token)).status, 429, 'limit na minutę');
 });
 
+test('Na wieczór: losowanie i „dla dwojga” tylko z moich platform', async (t) => {
+  const calls = [];
+  const node = (id, pkg, extra = {}) => ({
+    id, objectType: 'MOVIE',
+    content: { title: id, originalTitle: id, originalReleaseYear: 2015, fullPath: null, posterUrl: null, shortDescription: '', runtime: 100, genres: [{ shortName: 'drm' }], ...extra },
+    offers: [{ monetizationType: 'FLATRATE', presentationType: 'HD', standardWebURL: `https://example.com/${id}`, package: { technicalName: pkg, clearName: pkg, icon: null } }],
+  });
+  const fakeFetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(body);
+    let data;
+    if (body.query.includes('WmvPackageCodes')) data = { packages: [{ technicalName: 'netflix', shortName: 'nfx' }, { technicalName: 'disneyplus', shortName: 'dnp' }] };
+    else if (body.query.includes('WmvTonight')) data = { popularTitles: { edges: ['tm1', 'tm2', 'tm3'].map((id) => ({ node: node(id, id === 'tm2' ? 'disneyplus' : 'netflix') })) } };
+    else data = { node: { similarTitlesV2: { edges: (body.variables.id === 'tm10' ? ['tm5', 'tm6', 'tm20'] : ['tm6', 'tm7', 'tm10']).map((id) => ({ node: node(id, 'netflix') })) } } };
+    return new Response(JSON.stringify({ data }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  const s = await start(t, { fetchImpl: fakeFetch, sharedDir: path.join(__dirname, '..', '..', 'shared') });
+  const { body: { token } } = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', kind: 'web' });
+
+  assert.equal((await s.call('GET', '/v2/web/tonight?mine=netflix')).status, 401, 'tylko dla zalogowanych');
+  assert.equal((await s.call('GET', '/v2/web/tonight?mine=', undefined, token)).body.error, 'no_platforms');
+  const r = await s.call('GET', '/v2/web/tonight?mine=netflix&genres=drm,zzz&years=2010&length=120&country=PL', undefined, token);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.body.cards.map((c) => c.title.id), ['tm1', 'tm3'], 'Disney+ nie jest moje');
+  assert.equal(r.body.cards[0].offer.serviceId, 'netflix');
+  assert.deepEqual(r.body.cards[0].title.genres, ['drm']);
+  const q = calls.find((c) => c.query.includes('WmvTonight')).variables.filter;
+  assert.deepEqual(q, { objectTypes: ['MOVIE'], packages: ['nfx'], monetizationTypes: ['FLATRATE', 'FREE', 'ADS'], genres: ['drm'], releaseYear: { min: 2010, max: 2019 }, runtime: { min: 1, max: 120 } });
+
+  const p = await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=tm20', undefined, token);
+  assert.deepEqual(p.body.cards.map((c) => [c.title.id, c.both]), [['tm6', true], ['tm5', false], ['tm7', false]], 'wspólne pierwsze, bez wpisanych');
+  assert.equal((await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=x%27', undefined, token)).status, 400);
+});
+
 test('ikona własnej strony: ostry favicon, sieć lokalna zablokowana', async (t) => {
   const { isPrivate, publicUrl } = require('../src/net-guard');
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.20', '172.20.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:192.168.1.1', '0.0.0.0']) assert.ok(isPrivate(ip), ip);

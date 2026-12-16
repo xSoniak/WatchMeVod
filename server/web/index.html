@@ -54,6 +54,7 @@
     <div id="v-main" hidden>
       <nav class="tabs" role="tablist">
         <button data-tab="start" class="on" data-t>Start</button>
+        <button data-tab="tonight" data-t>Tonight</button>
         <button data-tab="search" data-t>Search</button>
         <button data-tab="settings" data-t>Settings</button>
         <button data-tab="devices" data-t>Devices</button>
@@ -86,6 +87,11 @@
         <div id="direct" class="direct" hidden></div>
         <div id="results" class="results"></div>
         <p class="muted small" data-t>Availability data: JustWatch.</p>
+      </section>
+
+      <section id="t-tonight" class="card" hidden>
+        <h2 data-t>Tonight</h2>
+        <div id="tonight"></div>
       </section>
 
       <section id="t-settings" hidden>

@@ -12,6 +12,7 @@ COPY server/package.json ./
 COPY server/src ./src
 COPY server/web ./web
 COPY shared/services.json ./shared/services.json
+COPY shared/tonight.js ./shared/tonight.js
 
 RUN mkdir -p /data && chown node:node /data
 ENV NODE_ENV=production WMV_DATA=/data WMV_PORT=47800

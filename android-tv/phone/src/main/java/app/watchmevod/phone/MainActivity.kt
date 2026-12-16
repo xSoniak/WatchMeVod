@@ -40,6 +40,8 @@ import app.watchmevod.phone.ui.NavPill
 import app.watchmevod.phone.ui.SearchScreen
 import app.watchmevod.phone.ui.SettingsScreen
 import app.watchmevod.phone.ui.StartScreen
+import app.watchmevod.phone.ui.TonightActions
+import app.watchmevod.phone.ui.TonightScreen
 import app.watchmevod.phone.ui.Wmv
 import app.watchmevod.phone.ui.WmvTheme
 
@@ -85,6 +87,14 @@ class MainActivity : ComponentActivity() {
                                 canEditSites = app.canEditSites,
                                 onSaveSite = app::saveSite,
                                 onRemoveSite = app::removeSite,
+                            )
+                            Screen.TONIGHT -> TonightScreen(
+                                state, padding,
+                                TonightActions(
+                                    mode = app::tonightMode, filter = app::tonightFilter, draw = app::tonightDraw,
+                                    query = app::tonightQuery, suggest = app::tonightSuggest, pick = app::tonightPick,
+                                    pair = app::tonightPair, index = app::tonightIndex, open = app::openTonight,
+                                ),
                             )
                             Screen.SEARCH -> SearchScreen(
                                 state, app.searchView(state), app.libraryNote(state), padding,

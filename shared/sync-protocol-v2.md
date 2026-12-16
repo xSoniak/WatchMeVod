@@ -137,6 +137,10 @@ Przeglądarka nie może pytać JustWatch bezpośrednio (CORS), więc serwer poś
 GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, poster, link, providers: { flatrate, free, ads, rent, buy, cinema } }] }
 GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
 GET /v2/web/siteicon?url=<adres strony>                  -> { icon: <adres> | null, size: <px> | null }
+GET /v2/web/tonight/options                              -> { genres, types, years, lengths: [[kod, nazwa po angielsku]] }
+GET /v2/web/tonight?mine=netflix,max&type=MOVIE&genres=drm,cmy&years=2010&length=120&sub=1&country=PL&language=pl-PL[&a=tm1&b=tm2]
+                                                         -> { cards: [{ title: <jak w search + genres, runtime>, both, offer: { serviceId, name, url, icon, kind } }] }
+                                                            (bez a/b: losowanie; z a i b: „dla dwojga”; 400 no_platforms, gdy żadna z mine nie jest w services.json)
 ```
 
 - Element `providers.*`: `{ serviceId | null, name, url | null (tylko https), icon, quality }` – jedna pozycja na pakiet i rodzaj oferty.

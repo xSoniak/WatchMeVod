@@ -35,6 +35,12 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   zgodę na odtwarzanie. Logowania zostają w aplikacji. Telewizor z kluczem konta trzyma go w Android Keystore
   i przy otwieraniu strony wgrywa jej logowanie z komputera (`x:<id>`), jeśli strona nie jest jeszcze
   zalogowana. Bez klucza logujesz się na TV raz.
+- **Na wieczór** (od 26.23.0): zakładka z kostką w górnym pasku. „Losuj” – 5 tytułów tylko z moich platform,
+  według rodzaju (domyślnie filmy), gatunku, lat, długości i „tylko w abonamencie” (JustWatch `popularTitles`
+  z `sortBy: RANDOM`, kody pakietów `shortName`, np. `nfx`; ostatnio pokazane tytuły nie wracają od razu).
+  „Dla dwojga” – dwa tytuły wybrane z podpowiedzi, wynik to 5 podobnych (`similarTitlesV2`), najpierw podobne
+  do obu („Pasuje obojgu”). Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
+  serwisu. Zasady: `core/.../data/Tonight.kt` (ten sam algorytm co `shared/tonight.js`).
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
   „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www

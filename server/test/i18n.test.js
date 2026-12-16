@@ -29,6 +29,9 @@ function usedKeys() {
       for (const m of block.matchAll(re)) keys.add(unq(m[1]));
     }
   }
+  // Kryteria „Na wieczór” z shared/tonight.js (tłumaczone w watch.js).
+  const tonight = path.join(__dirname, '..', '..', 'shared', 'tonight.js');
+  if (fs.existsSync(tonight)) for (const list of ['GENRES', 'TYPES', 'YEARS', 'LENGTHS']) for (const [, name] of require(tonight)[list]) keys.add(name);
   keys.delete('');
   return keys;
 }

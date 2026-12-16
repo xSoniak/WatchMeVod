@@ -127,3 +127,52 @@ button.danger { color: var(--err); margin-right: auto; }
 #site-dlg { width: min(420px, 92vw); }
 #site-dlg h2 { margin-top: 0; }
 #site-list li .site-url { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Na wieczór: kryteria jako pastylki, talia kart – wierzchnia po lewej, kolejne wystają w prawo */
+.tn-group { display: flex; gap: 12px; align-items: baseline; margin: 0 0 10px; }
+.tn-group .label { flex: 0 0 80px; color: var(--muted); font-size: 13px; }
+.tn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-chip { border-radius: 999px; padding: 5px 13px; font-size: 14px; background: var(--navy); }
+.tn-chip.on { background: var(--grad-soft) border-box; border-color: transparent; font-weight: 600; }
+.tn-fields { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; }
+.tn-field { flex: 1; min-width: 0; }
+.tn-field input { width: 100%; }
+.tn-plus { padding-top: 8px; color: var(--muted); font-size: 20px; }
+.tn-suggest { display: grid; gap: 4px; margin-top: 6px; }
+.tn-sugg, .tn-picked { display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 10px; width: 100%; }
+.tn-picked { background: var(--navy); border: 1px solid var(--line); }
+.tn-picked > span { flex: 1; font-weight: 600; }
+.tn-sugg .poster, .tn-picked .poster { width: 32px; aspect-ratio: 2 / 3; border-radius: 5px; overflow: hidden; background: var(--navy-3); flex: none; }
+.tn-sugg .poster img, .tn-picked .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tn-actions { justify-content: center; margin: 14px 0; }
+.tn-stack { position: relative; height: 290px; margin-top: 8px; }
+.tn-card { overflow: hidden; position: absolute; inset: 0 auto auto 0; width: min(640px, 78%); height: 270px; display: grid; grid-template-columns: 160px 1fr; gap: 16px;
+  padding: 14px; border-radius: 14px; background: var(--navy); border: 1px solid var(--line); color: inherit; text-decoration: none; cursor: pointer;
+  transform: translateX(calc(var(--k) * 70px)) scale(calc(1 - var(--k) * .06)); transform-origin: left center;
+  filter: brightness(calc(1 - var(--k) * .25)); box-shadow: 0 14px 34px rgba(0, 0, 0, .45); transition: transform .25s, filter .25s; }
+.tn-card.top { border-color: var(--accent); animation: tn-in .3s ease-out; }
+.tn-card:not(.top) .body { visibility: hidden; }
+.tn-card .poster { border-radius: 8px; background: var(--navy-3); overflow: hidden; }
+.tn-card .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tn-card .body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tn-card h3 { margin: 0; font-size: 19px; }
+.tn-card .sub { color: var(--muted); font-size: 13px; }
+.tn-card .overview { margin: 4px 0; color: #cfd6e6; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+.tn-both { align-self: flex-start; background: var(--grad-soft); border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; }
+.tn-offer { margin-top: auto; display: flex; align-items: center; gap: 10px; }
+.tn-offer .muted { margin: 0; }
+.tn-offer .muted:last-child:not(:nth-child(2)) { margin-left: auto; }
+.tn-nav { justify-content: center; gap: 14px; }
+@keyframes tn-in { from { transform: translateX(40px); opacity: .4; } }
+@media (max-width: 640px) {
+  .tn-group { flex-direction: column; gap: 4px; }
+  .tn-group .label { flex: none; }
+  .tn-fields { flex-direction: column; }
+  .tn-plus { display: none; }
+  .tn-stack { height: 270px; }
+  .tn-card { width: 88%; height: 260px; grid-template-columns: 90px 1fr; gap: 10px; padding: 10px; transform: translateX(calc(var(--k) * 12px)) scale(calc(1 - var(--k) * .04)); }
+  .tn-card .poster { align-self: start; aspect-ratio: 2 / 3; }
+  .tn-card h3 { font-size: 16px; }
+  .tn-card .overview { -webkit-line-clamp: 4; font-size: 13px; }
+  .tn-offer .muted:last-child:not(:nth-child(2)) { display: none; }
+}

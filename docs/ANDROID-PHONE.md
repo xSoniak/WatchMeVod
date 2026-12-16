@@ -24,6 +24,9 @@ interfejs (Material 3 zamiast Compose for TV).
   przechodzi przez WatchMeVod). Zapytanie idzie równolegle z JustWatch (limit 3 s).
   Telefon zalogowany do serwera przed 26.17.0 nie ma klucza konta – wtedy wyszukiwarka prosi, żeby raz
   wylogować się z serwera i zalogować ponownie hasłem.
+- **Na wieczór** (od 26.23.0, zakładka z kostką): „Losuj” albo „Dla dwojga” jak na TV, tylko z moich platform.
+  Kryteria to przewijane w bok rzędy pastylek. Talia kart: przesunięcie karty palcem w lewo pokazuje następną,
+  w prawo poprzednią (są też przyciski), dotknięcie otwiera film w aplikacji serwisu.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj
   „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
 - **Pasek na dole:** pastylkę zakładek można przeciągać palcem (wskaźnik jedzie za palcem, po puszczeniu

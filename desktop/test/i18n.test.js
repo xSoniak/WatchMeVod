@@ -38,6 +38,9 @@ function usedKeys() {
     for (const m of js.matchAll(/new Error\('((?:[^'\\]|\\.)*)'\)/g)) keys.add(unq(m[1]));
   }
   for (const m of read('main/justwatch.js').matchAll(/new JustWatchError\('((?:[^'\\]|\\.)*)'/g)) keys.add(unq(m[1]));
+  // Kryteria „Na wieczór” (shared/tonight.js) – tłumaczone w renderer/app.js.
+  const tonight = require('../../shared/tonight.js');
+  for (const list of [tonight.GENRES, tonight.TYPES, tonight.YEARS, tonight.LENGTHS]) for (const [, name] of list) keys.add(name);
   keys.delete('');
   return keys;
 }

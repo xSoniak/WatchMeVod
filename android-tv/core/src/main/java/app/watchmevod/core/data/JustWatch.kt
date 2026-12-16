@@ -33,6 +33,9 @@ data class Title(
     val overview: String,
     val poster: String?,
     val providers: Map<Kind, List<Provider>>,
+    /** Kody gatunków JustWatch (np. „cmy”), czas trwania w minutach – do zakładki „Na wieczór”. */
+    val genres: List<String> = emptyList(),
+    val runtime: Int? = null,
 )
 
 class JustWatchException(message: String) : Exception(message)
@@ -59,6 +62,58 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             }
             parseSearch(gql(SEARCH, vars), services())
         }
+    }
+
+    /**
+     * „Na wieczór”: losowe tytuły z filtrem (gatunki, lata, długość, platformy). [packages] to
+     * technicalName pakietów; JustWatch filtruje po shortName, więc są tłumaczone przez [shortNames].
+     * Wynik i tak trzeba przesiać po stronie aplikacji (Tonight.keep) – filtr platform JustWatch bywa luźny.
+     */
+    suspend fun discover(f: TonightFilter, packages: Collection<String>, seed: Int, country: String, language: String): List<Title> {
+        val lang = language.substringBefore('-')
+        val short = shortNames(country)
+        val vars = buildJsonObject {
+            put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = true))
+            put("country", country)
+            put("language", lang)
+            put("first", 40)
+            put("seed", seed)
+            putJsonObject("offers") { put("bestOnly", false) }
+        }
+        return parseSearch(gql(DISCOVER, vars), services(), "popularTitles")
+    }
+
+    /** Tytuły podobne do [id] (lista JustWatch „podobne”), z tym samym filtrem platform. */
+    suspend fun similar(id: String, f: TonightFilter, packages: Collection<String>, country: String, language: String): List<Title> {
+        val lang = language.substringBefore('-')
+        val short = shortNames(country)
+        return cached("sim:$country:$lang:$id:${f.key}:${packages.sorted().joinToString(",")}") {
+            val vars = buildJsonObject {
+                put("id", id)
+                put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = false))
+                put("country", country)
+                put("language", lang)
+                put("first", 40)
+                putJsonObject("offers") { put("bestOnly", false) }
+            }
+            val node = gql(SIMILAR, vars)["node"] as? JsonObject ?: JsonObject(emptyMap())
+            parseSearch(node, services(), "similarTitlesV2")
+        }
+    }
+
+    /** technicalName -> shortName (kod, po którym filtruje JustWatch, np. netflix -> nfx). */
+    suspend fun shortNames(country: String): Map<String, String> = cached("sn:$country") {
+        val out = HashMap<String, String>()
+        for (c in linkedSetOf(country, "US")) {
+            val data = gql(PACKAGES, buildJsonObject { put("country", c) })
+            for (p in data["packages"]?.jsonArray.orEmpty()) {
+                val o = p.jsonObject
+                val tech = o.str("technicalName") ?: continue
+                val short = o.str("shortName") ?: continue
+                out.putIfAbsent(tech, short)
+            }
+        }
+        out
     }
 
     /** technicalName -> ścieżka ikony (katalog regionu, zapasowo US: YouTube, Twitch). */
@@ -128,9 +183,36 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             }
         """.trimIndent()
 
+        private val NODE = """
+            id objectType
+            content(country: ${'$'}country, language: ${'$'}language) {
+              title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
+            }
+            offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
+              monetizationType presentationType standardWebURL
+              package { technicalName clearName icon }
+            }
+        """.trimIndent()
+
+        private val DISCOVER = """
+            query WmvTonight(${'$'}filter: TitleFilter!, ${'$'}country: Country!, ${'$'}language: Language!, ${'$'}first: Int!, ${'$'}seed: Int!, ${'$'}offers: OfferFilter!) {
+              popularTitles(country: ${'$'}country, filter: ${'$'}filter, first: ${'$'}first, sortBy: RANDOM, sortRandomSeed: ${'$'}seed) {
+                edges { node { $NODE } }
+              }
+            }
+        """.trimIndent()
+
+        private val SIMILAR = """
+            query WmvSimilar(${'$'}id: ID!, ${'$'}filter: TitleFilter, ${'$'}country: Country!, ${'$'}language: Language!, ${'$'}first: Int!, ${'$'}offers: OfferFilter!) {
+              node(id: ${'$'}id) { ... on MovieOrShow {
+                similarTitlesV2(country: ${'$'}country, filter: ${'$'}filter, first: ${'$'}first) { edges { node { $NODE } } }
+              } }
+            }
+        """.trimIndent()
+
         private val PACKAGES = """
             query WmvPackages(${'$'}country: Country!) {
-              packages(country: ${'$'}country, platform: WEB) { technicalName clearName icon }
+              packages(country: ${'$'}country, platform: WEB) { technicalName shortName clearName icon }
             }
         """.trimIndent()
 
@@ -139,8 +221,8 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             template?.let { IMG + it.replace("{profile}", profile).replace("{format}", format) }
 
         /** Odpowiedź wyszukiwania -> tytuły (osobno, żeby dało się ją sprawdzić testem). */
-        fun parseSearch(data: JsonObject, services: List<Service>): List<Title> {
-            val edges = data["popularTitles"]?.jsonObject?.get("edges")?.jsonArray.orEmpty()
+        fun parseSearch(data: JsonObject, services: List<Service>, field: String = "popularTitles"): List<Title> {
+            val edges = (data[field] as? JsonObject)?.get("edges")?.jsonArray.orEmpty()
             return edges.mapNotNull { e ->
                 val n = e.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
                 val type = n.str("objectType")
@@ -161,6 +243,8 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                     overview = c.str("shortDescription").orEmpty(),
                     poster = imageUrl(c.str("posterUrl"), "s332"),
                     providers = Offers.group(services, offers),
+                    genres = (c["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("shortName") },
+                    runtime = c.str("runtime")?.toIntOrNull()?.takeIf { it > 0 },
                 )
             }
         }

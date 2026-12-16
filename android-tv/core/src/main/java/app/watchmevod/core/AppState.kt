@@ -36,9 +36,13 @@ import app.watchmevod.core.data.SyncException
 import app.watchmevod.core.data.SyncLink
 import app.watchmevod.core.data.SyncState
 import app.watchmevod.core.data.Title
+import app.watchmevod.core.data.Tonight
+import app.watchmevod.core.data.TonightCard
+import app.watchmevod.core.data.TonightFilter
 import app.watchmevod.core.data.TvSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,7 +52,26 @@ import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
-enum class Screen { START, SEARCH, SETTINGS }
+enum class Screen { START, TONIGHT, SEARCH, SETTINGS }
+
+/**
+ * Zakładka „Na wieczór”: losowanie z kryteriami albo „dla dwojga” (dwa wpisane tytuły → podobne do obu).
+ * Wynik to talia do 5 kart; [index] = karta na wierzchu.
+ */
+data class TonightState(
+    val mode: String = "random",
+    val filter: TonightFilter = TonightFilter(),
+    val loading: Boolean = false,
+    val error: String? = null,
+    val deck: List<TonightCard> = emptyList(),
+    val index: Int = 0,
+    /** Dla dwojga: wpisany tekst, podpowiedzi z JustWatch i wybrany tytuł – osobno dla osoby 1 i 2. */
+    val query: List<String> = listOf("", ""),
+    val suggestions: List<List<Title>> = listOf(emptyList(), emptyList()),
+    val picked: List<Title?> = listOf(null, null),
+    val suggesting: Int = -1,
+)
+
 
 data class SearchState(
     val query: String = "",
@@ -81,6 +104,7 @@ data class UiState(
     val logos: Map<String, String> = emptyMap(),
     val settings: TvSettings? = null,
     val search: SearchState = SearchState(),
+    val tonight: TonightState = TonightState(),
     val syncBusy: Boolean = false,
     val syncMessage: String? = null,
     /** Komunikat serwera synchronizacji (osobno od połączenia bezpośrednio z komputerem). */
@@ -452,6 +476,122 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     // ---------- wyszukiwarka ----------
+
+    // ---------- na wieczór ----------
+
+    private var tonightJob: Job? = null
+    private var suggestJob: Job? = null
+    /** Tytuły już pokazane w losowaniu – kolejne „Losuj” ich nie powtarza (dopóki są inne). */
+    private val tonightSeen = LinkedHashSet<String>()
+
+    private fun tonightUpdate(f: (TonightState) -> TonightState) = _state.update { it.copy(tonight = f(it.tonight)) }
+
+    fun tonightMode(mode: String) = tonightUpdate { it.copy(mode = mode, deck = emptyList(), index = 0, error = null) }
+
+    fun tonightFilter(f: TonightFilter) = tonightUpdate { it.copy(filter = f) }
+
+    fun tonightIndex(i: Int) = tonightUpdate { t -> t.copy(index = i.coerceIn(0, (t.deck.size - 1).coerceAtLeast(0))) }
+
+    /** Pakiety JustWatch (technicalName) moich platform; pusto = nic nie zaznaczono. */
+    private fun tonightPackages(s: UiState): List<String> =
+        s.services.filter { it.id in s.mine }.flatMap { it.justwatch }.distinct()
+
+    fun tonightDraw() {
+        val s = _state.value
+        val f = s.tonight.filter
+        val packages = tonightPackages(s)
+        if (packages.isEmpty()) {
+            tonightUpdate { it.copy(error = tr("Tick your platforms in Settings first – the draw only uses those."), deck = emptyList()) }
+            return
+        }
+        tonightJob?.cancel()
+        tonightUpdate { it.copy(loading = true, error = null) }
+        tonightJob = viewModelScope.launch {
+            try {
+                val found = justWatch.discover(f, packages, (1..1_000_000).random(), s.settings?.region ?: "PL", s.settings?.language ?: "pl-PL")
+                var deck = Tonight.deck(found, f, s.mine, skip = tonightSeen)
+                if (deck.size < 5) deck = (deck + Tonight.deck(found, f, s.mine)).distinctBy { it.title.id }.take(5)
+                deck.forEach { tonightSeen.add(it.title.id) }
+                while (tonightSeen.size > 300) tonightSeen.remove(tonightSeen.first())
+                tonightUpdate {
+                    it.copy(loading = false, deck = deck, index = 0,
+                        error = if (deck.isEmpty()) tr("Nothing matches on your platforms – loosen the criteria.") else null)
+                }
+            } catch (e: JustWatchException) {
+                tonightUpdate { it.copy(loading = false, error = e.message) }
+            }
+        }
+    }
+
+    fun tonightQuery(slot: Int, q: String) = tonightUpdate { t ->
+        t.copy(query = t.query.toMutableList().also { it[slot] = q }, picked = t.picked.toMutableList().also { it[slot] = null })
+    }
+
+    /** Podpowiedzi tytułów do wyboru (wyszukiwarka JustWatch), dla osoby [slot]. */
+    fun tonightSuggest(slot: Int) {
+        val q = _state.value.tonight.query[slot].trim()
+        if (q.isEmpty()) return
+        val s = _state.value.settings
+        suggestJob?.cancel()
+        tonightUpdate { it.copy(suggesting = slot, error = null) }
+        suggestJob = viewModelScope.launch {
+            try {
+                val res = justWatch.search(q, s?.region ?: "PL", s?.language ?: "pl-PL").take(6)
+                tonightUpdate { t ->
+                    t.copy(suggesting = -1, suggestions = t.suggestions.toMutableList().also { it[slot] = res },
+                        error = if (res.isEmpty()) tr("No title found for “{q}”.", "q" to q) else null)
+                }
+            } catch (e: JustWatchException) {
+                tonightUpdate { it.copy(suggesting = -1, error = e.message) }
+            }
+        }
+    }
+
+    fun tonightPick(slot: Int, title: Title?) = tonightUpdate { t ->
+        t.copy(
+            picked = t.picked.toMutableList().also { it[slot] = title },
+            query = t.query.toMutableList().also { it[slot] = title?.title ?: it[slot] },
+            suggestions = t.suggestions.toMutableList().also { it[slot] = emptyList() },
+        )
+    }
+
+    /** Dla dwojga: podobne do obu wybranych tytułów, tylko z moich platform. */
+    fun tonightPair() {
+        val s = _state.value
+        val (a, b) = s.tonight.picked
+        if (a == null || b == null) {
+            tonightUpdate { it.copy(error = tr("Pick a title for each person first.")) }
+            return
+        }
+        val packages = tonightPackages(s)
+        if (packages.isEmpty()) {
+            tonightUpdate { it.copy(error = tr("Tick your platforms in Settings first – the draw only uses those."), deck = emptyList()) }
+            return
+        }
+        val f = s.tonight.filter
+        val country = s.settings?.region ?: "PL"
+        val language = s.settings?.language ?: "pl-PL"
+        tonightJob?.cancel()
+        tonightUpdate { it.copy(loading = true, error = null) }
+        tonightJob = viewModelScope.launch {
+            try {
+                val la = async { justWatch.similar(a.id, f, packages, country, language) }
+                val lb = async { justWatch.similar(b.id, f, packages, country, language) }
+                val deck = Tonight.pair(la.await(), lb.await(), f, s.mine, setOf(a.id, b.id))
+                tonightUpdate {
+                    it.copy(loading = false, deck = deck, index = 0,
+                        error = if (deck.isEmpty()) tr("Nothing similar on your platforms – try other titles or criteria.") else null)
+                }
+            } catch (e: JustWatchException) {
+                tonightUpdate { it.copy(loading = false, error = e.message) }
+            }
+        }
+    }
+
+    fun openTonight(card: TonightCard) {
+        val offer = card.offer ?: return toast(tr("{name}: not on your platforms.", "name" to card.title.title))
+        openProvider(card.title, offer)
+    }
 
     fun setQuery(q: String) = _state.update { it.copy(search = it.search.copy(query = q)) }
 

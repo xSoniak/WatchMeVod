@@ -29,6 +29,7 @@
     <div class="brand"><img class="brand-mark" src="../assets/logo.svg" alt="" aria-hidden="true">WatchMe<span class="brand-grad">Vod</span></div>
     <nav class="navpill">
       <button class="tab" data-screen="start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z"/></svg><span data-t>Start</span></button>
+      <button class="tab" data-screen="tonight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm2.5 2.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm-4.5 4.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm9 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><span data-t>Tonight</span></button>
       <button class="tab" data-screen="search"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 4a6.5 6.5 0 0 1 5.2 10.4l4.4 4.4-1.4 1.4-4.4-4.4A6.5 6.5 0 1 1 10.5 4zm0 2a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9z"/></svg><span data-t>Search</span></button>
       <button class="tab" data-screen="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.7 3l.4 2.3c.6.2 1.1.5 1.6.9l2.2-.8 1.7 3-1.8 1.5a6 6 0 0 1 0 1.9l1.8 1.5-1.7 3-2.2-.8c-.5.4-1 .7-1.6.9l-.4 2.3h-3.4l-.4-2.3a6 6 0 0 1-1.6-.9l-2.2.8-1.7-3 1.8-1.5a6 6 0 0 1 0-1.9L4.4 8.4l1.7-3 2.2.8c.5-.4 1-.7 1.6-.9L10.3 3zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg><span data-t>Settings</span></button>
     </nav>
@@ -84,6 +85,8 @@
         WatchMeVod is not affiliated with JustWatch or with the VOD services.
       </p>
     </section>
+
+    <section id="screen-tonight" class="screen" hidden></section>
 
     <section id="screen-settings" class="screen" hidden>
       <nav id="settings-tabs" class="subtabs">

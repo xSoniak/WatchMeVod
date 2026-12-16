@@ -10,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
@@ -183,6 +184,7 @@ private data class NavTab(val screen: app.watchmevod.core.Screen, val label: Str
 
 private val NAV_TABS = listOf(
     NavTab(app.watchmevod.core.Screen.START, tr("Start"), androidx.compose.material.icons.Icons.Filled.Home),
+    NavTab(app.watchmevod.core.Screen.TONIGHT, tr("Tonight"), androidx.compose.material.icons.Icons.Filled.Casino),
     NavTab(app.watchmevod.core.Screen.SEARCH, tr("Search"), androidx.compose.material.icons.Icons.Filled.Search),
     NavTab(app.watchmevod.core.Screen.SETTINGS, tr("Settings"), androidx.compose.material.icons.Icons.Filled.Settings),
 )

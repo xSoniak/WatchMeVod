@@ -407,3 +407,49 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 #cloud-code { width: 160px; font-family: ui-monospace, monospace; letter-spacing: .1em; text-transform: uppercase; }
 #site-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 #site-list .site-row { width: 100%; box-sizing: border-box; }
+
+/* ---- Na wieczór ---- */
+#screen-tonight { padding-top: 18px; max-width: 1100px; margin: 0 auto; }
+.tn-head { text-align: center; }
+.tn-head .search-sub { margin: 0 auto 18px; }
+.tn-modes, .tn-go { display: flex; gap: 10px; justify-content: center; margin: 10px 0 18px; }
+.tn-criteria { display: grid; gap: 12px; background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius); padding: 16px; }
+.tn-group { display: flex; gap: 12px; align-items: baseline; }
+.tn-group .plabel { flex: 0 0 90px; color: var(--muted); font-size: 13px; }
+.tn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tn-chip { border-radius: 99px; padding: 5px 14px; font-size: 14px; background: var(--glass-2); border: 1px solid var(--line); }
+.tn-chip.on { background: var(--grad-soft); border-color: transparent; color: #fff; font-weight: 650; }
+.tn-chip.big { font-size: 16px; padding: 8px 20px; }
+.tn-pair { margin-bottom: 16px; text-align: center; }
+.tn-fields { display: flex; gap: 12px; align-items: flex-start; }
+.tn-field { flex: 1; position: relative; text-align: left; }
+.tn-field input { width: 100%; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--glass-2); }
+.tn-plus { font-size: 24px; padding-top: 6px; color: var(--muted); }
+.tn-suggest { display: grid; gap: 4px; margin-top: 6px; }
+.tn-sugg, .tn-picked { display: flex; gap: 10px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 12px; }
+.tn-picked { background: var(--glass-2); border: 1px solid var(--line); }
+.tn-picked span { flex: 1; font-weight: 650; }
+.tn-sugg img, .tn-picked img { width: 34px; height: 50px; object-fit: cover; border-radius: 6px; }
+.tn-noimg { width: 34px; text-align: center; }
+#tn-deck { min-height: 40px; margin: 8px 0 40px; }
+.tn-error { color: #ff8a8a; text-align: center; }
+/* Talia: wierzchnia karta po lewej, kolejne wystają w prawo, mniejsze i ciemniejsze. */
+.tn-stack { position: relative; height: 330px; }
+.tn-card { position: absolute; top: 0; left: 0; width: min(680px, 72%); height: 300px; display: flex; gap: 18px; padding: 16px;
+  border-radius: var(--radius); background: var(--navy-2); border: 1px solid var(--glass-line); cursor: pointer;
+  transform: translateX(calc(var(--k) * 90px)) scale(calc(1 - var(--k) * .06)); transform-origin: left center;
+  filter: brightness(calc(1 - var(--k) * .22)); box-shadow: 0 18px 40px rgba(0, 0, 0, .45); transition: transform .25s, filter .25s; }
+/* Karty pod spodem pokazują tylko krawędź z plakatem – bez tekstu, który by prześwitywał. */
+.tn-card:not(.top) .tn-body { visibility: hidden; }
+.tn-card.top { border-color: color-mix(in srgb, var(--c) 70%, transparent); animation: tn-in .3s ease-out; }
+.tn-card .poster { height: 100%; width: auto; aspect-ratio: 2 / 3; }
+.tn-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tn-body h3 { margin: 0; font-size: 22px; }
+.tn-body .overview { margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
+.tn-both { align-self: flex-start; background: var(--grad-soft); color: #fff; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.tn-offer { margin-top: auto; display: flex; align-items: center; gap: 8px; }
+.tn-hint { margin-left: auto; font-size: 12px; }
+.tn-nav { display: flex; gap: 14px; align-items: center; justify-content: center; }
+@keyframes tn-in { from { transform: translateX(40px); opacity: .4; } }
+body.tv .tn-chip { font-size: 18px; padding: 7px 18px; }
+body.tv .tn-card.top:focus { outline: none; box-shadow: 0 0 0 3px #fff, 0 26px 50px rgba(0, 0, 0, .6); }

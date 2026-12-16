@@ -71,6 +71,13 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   synchronizacji strony dodasz, zmienisz i usuniesz też na telefonie (kafelek **+** albo Ustawienia → Twoje
   strony; przytrzymaj kafelek, żeby go edytować) i w wersji w przeglądarce.
 - **Filtr „tylko moje platformy”**: pokazuje tylko to, co możesz obejrzeć w swoich abonamentach.
+- **Na wieczór** (od 26.23.0 na Androidzie, 26.19.0 na komputerze, 26.22.0 w panelu www): zakładka do wyboru
+  filmu na wieczór, **tylko z platform zaznaczonych jako moje**. „Losuj” daje 5 tytułów według rodzaju
+  (domyślnie filmy, albo seriale, albo oba), gatunku, lat produkcji, długości i „tylko w abonamencie”;
+  „Dla dwojga” bierze po jednym tytule od każdej osoby i szuka 5 podobnych – najpierw tych podobnych do obu
+  („Pasuje obojgu”). Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
+  (przesuwasz palcem, strzałkami albo pilotem). Wybór karty otwiera film w serwisie. Dane: JustWatch
+  (losowe tytuły i „podobne tytuły”); zasady są wspólne w `shared/tonight.js` i `android-tv/core/.../Tonight.kt`.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
   poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię
@@ -226,7 +233,7 @@ android-tv/ aplikacje na Androida (Kotlin, Compose)
   core/   wspólne: dane (JustWatch, synchronizacja, aplikacje serwisów), stan ekranów, testy JUnit
   app/    Android TV / Google TV (Compose for TV)
   phone/  telefon (Material 3)
-shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji
+shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji, zasady „Na wieczór”
 docs/      plany i dokumentacja
 ```
 
