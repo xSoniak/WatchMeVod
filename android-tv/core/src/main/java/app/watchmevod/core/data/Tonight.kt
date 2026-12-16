@@ -19,8 +19,13 @@ data class TonightFilter(
     val years: String = "any",
     val length: String = "any",
     val subscriptionOnly: Boolean = true,
+    /** Tylko polskie produkcje (JustWatch productionCountries = PL); filtr widać tylko w polskim interfejsie. */
+    val polish: Boolean = false,
 ) {
-    val key: String get() = "$type|${genres.sorted().joinToString(",")}|$years|$length|$subscriptionOnly"
+    val key: String get() = "$type|${genres.sorted().joinToString(",")}|$years|$length|$subscriptionOnly" + if (polish) "|pl" else ""
+
+    /** Bez filtra „Tylko polskie”, gdy interfejs nie jest po polsku (przełącznika wtedy nie widać). */
+    fun forLanguage(lang: String): TonightFilter = if (polish && lang != "pl") copy(polish = false) else this
 }
 
 /** Próg jakości JustWatch: najniższa ocena IMDb i liczba głosów (serial – połowa głosów). */
@@ -93,6 +98,7 @@ object Tonight {
         putJsonArray("monetizationTypes") { kinds(f.subscriptionOnly).forEach { add(it.name) } }
         if (withGenres && f.genres.isNotEmpty()) putJsonArray("genres") { f.genres.sorted().forEach { add(it) } }
         yearRange(f.years)?.let { r -> putJsonObject("releaseYear") { put("min", r.first); put("max", r.last) } }
+        if (f.polish) putJsonArray("productionCountries") { add("PL") }
         if (f.type == "MOVIE") runtimeRange(f.length)?.let { r -> putJsonObject("runtime") { put("min", r.first); put("max", r.last) } }
         quality?.let { q ->
             putJsonObject("imdbScore") { put("min", q.score) }

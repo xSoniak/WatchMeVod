@@ -293,6 +293,10 @@ test('Na wieczór: losowanie i „dla dwojga” tylko z moich platform', async (
     base,
   ]);
   assert.equal((await s.call('GET', '/v2/web/tonight?mine=netflix&n=3', undefined, token)).body.cards.length, 2, 'liczba kart z n (3/5/10/15)');
+  calls.length = 0;
+  await s.call('GET', '/v2/web/tonight?mine=netflix&pl=1&a=tm10&b=tm20', undefined, token);
+  const sims = calls.filter((c) => c.query.includes('WmvSimilar'));
+  assert.ok(sims.length && sims.every((c) => c.variables.filter.productionCountries?.[0] === 'PL'), 'pl=1: tylko polskie produkcje');
 
   const p = await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=tm20', undefined, token);
   assert.deepEqual(p.body.cards.map((c) => [c.title.id, c.both]), [['tm6', true], ['tm5', false], ['tm7', false]], 'wspólne pierwsze, bez wpisanych');

@@ -47,6 +47,13 @@ class TonightTest {
         assertNull(s["genres"])
         assertEquals(5, s["monetizationTypes"]!!.jsonArray.size)
         assertNull(s["imdbScore"])
+        assertNull(s["productionCountries"])
+        // Tylko polskie: kraj produkcji PL i osobny klucz; poza polskim interfejsem filtr znika.
+        val pl = f.copy(polish = true)
+        assertEquals(listOf("PL"), Tonight.filterJson(pl, listOf("nfx"), withGenres = false)["productionCountries"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertTrue(pl.key != f.key)
+        assertEquals(pl, pl.forLanguage("pl"))
+        assertEquals(false, pl.forLanguage("en").polish)
         // Próg jakości: ocena i liczba głosów IMDb (serial – połowa głosów).
         val q = Tonight.filterJson(f, listOf("nfx"), withGenres = true, quality = Tonight.QUALITY[0])
         assertEquals("6.5", q["imdbScore"]!!.jsonObject["min"]!!.jsonPrimitive.content)

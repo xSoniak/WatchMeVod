@@ -78,7 +78,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   („Pasuje obojgu”); bez kolejnych części wpisanych serii (od 26.23.1) i najwyżej jeden film z jednej serii.
   Od 26.24.0 oba tryby najpierw dają dobrze oceniane i znane tytuły (IMDb ≥ 6,5 i ≥ 20 tys. głosów, potem ≥ 6,0
   i ≥ 3 tys., dopiero na końcu dowolne), karty pokazują ocenę IMDb, „Pokaż inne propozycje” daje nowy zestaw
-  dla tych samych dwóch tytułów, a na telefonie ustawisz, ile kart daje jedno losowanie (3/5/10/15, domyślnie 5). Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
+  dla tych samych dwóch tytułów, a na telefonie ustawisz, ile kart daje jedno losowanie (3/5/10/15, domyślnie 5).
+  Od 26.26.0 (komputer 26.22.0, panel www 26.25.0) oba tryby mają filtr „Pochodzenie” → „Tylko polskie” (kraj
+  produkcji PL w JustWatch, także koprodukcje); widać go tylko wtedy, gdy język aplikacji to polski (albo systemowy jest polski). Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
   (przesuwasz palcem, strzałkami albo pilotem). Wybór karty otwiera film w serwisie. Dane: JustWatch
   (losowe tytuły i „podobne tytuły”); zasady są wspólne w `shared/tonight.js` i `android-tv/core/.../Tonight.kt`.
 - **Konta domowników na telefonie** (od 26.24.0): administrator zalogowany na telefonie ma w Ustawieniach kartę

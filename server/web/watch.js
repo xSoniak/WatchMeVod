@@ -948,7 +948,9 @@ function renderTonightDeck() {
 }
 
 // Para tytułów i kryteria – ta sama co przy obecnej talii: przycisk daje inne propozycje.
-const tnPairKey = () => (TN.picked[0] && TN.picked[1] ? [TN.picked[0].id, TN.picked[1].id].sort().join('|') + JSON.stringify(TN.filter) : null);
+// Filtr „Tylko polskie” działa tylko w polskim interfejsie (w innym języku go nie widać).
+const tnPolish = () => !!TN.filter.polish && I18n.lang() === 'pl';
+const tnPairKey = () => (TN.picked[0] && TN.picked[1] ? [TN.picked[0].id, TN.picked[1].id].sort().join('|') + JSON.stringify({ ...TN.filter, polish: tnPolish() }) : null);
 
 function tnGoLabel() {
   if (TN.mode !== 'pair') return TN.deck.length ? t('Draw again') : t('Draw');
@@ -970,6 +972,7 @@ async function tonightRun() {
     mine: p.mine.filter((id) => services[id]).join(','), type: f.type, genres: f.genres.join(','), years: f.years, length: f.length,
     sub: f.subscriptionOnly ? '1' : '0', country: p.region, language: p.language,
   });
+  if (tnPolish()) q.set('pl', '1');
   if (TN.mode === 'pair') {
     for (const [k, x] of [['a', TN.picked[0]], ['b', TN.picked[1]]]) {
       q.set(k, x.id);
@@ -1027,6 +1030,10 @@ async function renderTonight() {
   if (f.type === 'MOVIE') box.append(tnChips(t('Length'), tr(o.lengths), (k) => f.length === k, (k) => (f.length = k)));
   box.append(tnChips(t('Offers'), [['sub', t('Subscription only')], ['all', t('Also rent and buy')]],
     (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub')));
+  if (I18n.lang() === 'pl') {
+    box.append(tnChips(t('Origin'), [['any', t('Any country')], ['pl', t('Polish only')]],
+      (k) => !!f.polish === (k === 'pl'), (k) => (f.polish = k === 'pl')));
+  }
   const go = el('button', 'primary', tnGoLabel());
   go.id = 'tn-go';
   go.type = 'button';

@@ -15,9 +15,10 @@ const title = (id, serviceId, extra = {}) => ({ id, title: id, type: 'movie', ye
 const mine = new Set(['netflix', 'max']);
 
 test('normalizeFilter: domyślnie filmy, abonament; nieznane kody odrzucone', () => {
-  assert.deepEqual(T.normalizeFilter({}), { type: 'MOVIE', genres: [], years: 'any', length: 'any', subscriptionOnly: true });
+  assert.deepEqual(T.normalizeFilter({}), { type: 'MOVIE', genres: [], years: 'any', length: 'any', subscriptionOnly: true, polish: false });
   const f = T.normalizeFilter({ type: 'X', genres: ['drm', 'zzz', 'act', 'drm'], years: 2010, length: '90', subscriptionOnly: false });
-  assert.deepEqual(f, { type: 'MOVIE', genres: ['act', 'drm'], years: '2010', length: '90', subscriptionOnly: false });
+  assert.deepEqual(f, { type: 'MOVIE', genres: ['act', 'drm'], years: '2010', length: '90', subscriptionOnly: false, polish: false });
+  assert.equal(T.normalizeFilter({ polish: 'yes' }).polish, false, 'tylko true włącza filtr');
 });
 
 test('filterJson: pakiety, gatunki, lata, długość tylko dla filmów', () => {
@@ -30,6 +31,8 @@ test('filterJson: pakiety, gatunki, lata, długość tylko dla filmów', () => {
   assert.deepEqual(both.objectTypes, ['MOVIE', 'SHOW']);
   assert.equal(both.runtime, undefined);
   assert.deepEqual(both.monetizationTypes, ['FLATRATE', 'FREE', 'ADS', 'RENT', 'BUY']);
+  assert.equal(both.productionCountries, undefined);
+  assert.deepEqual(T.filterJson(T.normalizeFilter({ polish: true }), ['nfx'], false).productionCountries, ['PL']);
 });
 
 test('deck: tylko moje platformy, bez już pokazanych, najwyżej 5', () => {

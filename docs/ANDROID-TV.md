@@ -46,6 +46,8 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   a ponowne „Znajdź” dla tej samej pary („Pokaż inne propozycje”) daje inne tytuły. Liczba kart jak w ustawieniu
   telefonu (na TV domyślnie 5). Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
   serwisu. Zasady: `core/.../data/Tonight.kt` (ten sam algorytm co `shared/tonight.js`).
+  Od 26.26.0 filtr „Pochodzenie” → „Tylko polskie” w obu trybach (JustWatch `productionCountries: ["PL"]`, także
+  koprodukcje), widoczny tylko w polskim interfejsie (język aplikacji polski albo systemowy polski).
 - **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer
   synchronizacji o najnowszy plik (`WatchMeVod-TV-<wersja>.apk`, `GET /v2/updates/tv`) i odpowiada „Masz najnowszą wersję”
   albo pobiera nowszą, sprawdza SHA-256 i instaluje ją przez instalator systemu (`PackageInstaller`). Za pierwszym

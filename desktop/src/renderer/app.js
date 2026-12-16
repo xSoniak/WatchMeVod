@@ -1115,8 +1115,11 @@ function renderTonightDeck() {
 }
 
 // Para tytułów i kryteria – ta sama co przy obecnej talii: przycisk daje inne propozycje.
+// Filtr „Tylko polskie” działa tylko w polskim interfejsie (w innym języku go nie widać).
+const tonightFilterNow = (st) => ({ ...st.filter, polish: !!st.filter.polish && I18n.lang() === 'pl' });
+
 const tonightPairKey = (st) => (st.picked[0] && st.picked[1]
-  ? [st.picked[0].id, st.picked[1].id].sort().join('|') + JSON.stringify(st.filter) : null);
+  ? [st.picked[0].id, st.picked[1].id].sort().join('|') + JSON.stringify(tonightFilterNow(st)) : null);
 
 function tonightGoLabel() {
   const st = tonightState;
@@ -1133,8 +1136,8 @@ async function tonightRun() {
   renderTonightDeck();
   $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   const res = st.mode === 'pair'
-    ? await wmv.tonightPair(st.picked[0].id, st.picked[1].id, st.filter, st.picked.map((x) => ({ title: x.title, originalTitle: x.originalTitle, genres: x.genres })))
-    : await wmv.tonightDraw(st.filter);
+    ? await wmv.tonightPair(st.picked[0].id, st.picked[1].id, tonightFilterNow(st), st.picked.map((x) => ({ title: x.title, originalTitle: x.originalTitle, genres: x.genres })))
+    : await wmv.tonightDraw(tonightFilterNow(st));
   if (my !== st.seq) return;
   st.loading = false;
   if (res.error) st.error = res.error;
@@ -1171,7 +1174,9 @@ async function renderTonight() {
       tonightGroup(t('Years'), tr(o.years), (k) => f.years === k, (k) => (f.years = k)),
       f.type === 'MOVIE' ? tonightGroup(t('Length'), tr(o.lengths), (k) => f.length === k, (k) => (f.length = k)) : null,
       tonightGroup(t('Offers'), [['sub', t('Subscription only')], ['all', t('Also rent and buy')]],
-        (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub'))),
+        (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub')),
+      I18n.lang() === 'pl' ? tonightGroup(t('Origin'), [['any', t('Any country')], ['pl', t('Polish only')]],
+        (k) => !!f.polish === (k === 'pl'), (k) => (f.polish = k === 'pl')) : null),
     h('div', { class: 'tn-go' },
       h('button', { id: 'tn-go', class: 'search-go', disabled: !mine.length, onclick: tonightRun },
         tonightGoLabel())),

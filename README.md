@@ -80,6 +80,8 @@ and any browser through the sync server.
   Since 26.24.0 both draw well-rated, known titles first (IMDb 6.5+ with 20,000+ votes, then 6.0+ with 3,000+,
   only then anything), cards show the IMDb rating, "Show other suggestions" gives a new set for the same two
   titles, and on the phone you can set how many cards one draw gives (3/5/10/15, default 5).
+  Since 26.26.0 (computer 26.22.0, web panel 26.25.0) both modes have an “Origin” filter with “Polish only”
+  (JustWatch production country PL, co-productions included); it is shown only when the app language is Polish.
   The results come as a deck of cards: the top card has the poster, title and a short description, the next
   ones peek out to the right (swipe, arrows or the remote). Picking the card opens the film in the service.
   Data: JustWatch (random titles and "similar titles"); the rules are shared in `shared/tonight.js` and

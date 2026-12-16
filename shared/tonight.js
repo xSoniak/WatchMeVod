@@ -71,6 +71,7 @@ function normalizeFilter(f = {}) {
     years: pick(YEARS, String(f.years ?? 'any'), 'any'),
     length: pick(LENGTHS, String(f.length ?? 'any'), 'any'),
     subscriptionOnly: f.subscriptionOnly !== false,
+    polish: f.polish === true, // tylko polskie produkcje; przełącznik widać tylko w polskim interfejsie
   };
 }
 
@@ -88,6 +89,7 @@ function filterJson(f, shortNames, withGenres, quality = null) {
   if (withGenres && f.genres.length) out.genres = [...f.genres].sort();
   const y = YEAR_RANGE[f.years];
   if (y) out.releaseYear = { min: y[0], max: y[1] };
+  if (f.polish) out.productionCountries = ['PL'];
   const r = RUNTIME_RANGE[f.length];
   if (f.type === 'MOVIE' && r) out.runtime = { min: r[0], max: r[1] };
   if (quality) {

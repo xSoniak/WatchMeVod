@@ -328,6 +328,7 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
       if (!packages.length) throw new HttpError(400, 'no_platforms');
       const f = tonight.normalizeFilter({
         type: q.get('type'), genres: list('genres'), years: q.get('years'), length: q.get('length'), subscriptionOnly: q.get('sub') !== '0',
+        polish: q.get('pl') === '1',
       });
       const country = q.get('country');
       const language = q.get('language');

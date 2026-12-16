@@ -30,6 +30,8 @@ interfejs (Material 3 zamiast Compose for TV).
   serwisu. „Dla dwojga” od 26.23.1 pomija kolejne części wpisanych serii. Od 26.24.0: najpierw dobrze oceniane
   i znane tytuły (progi IMDb, ocena na karcie), „Pokaż inne propozycje” dla tej samej pary, a w Ustawieniach →
   Na wieczór liczba kart w talii (3/5/10/15, domyślnie 5).
+  Od 26.26.0 filtr „Pochodzenie” → „Tylko polskie” w obu trybach (JustWatch `productionCountries: ["PL"]`, także
+  koprodukcje), widoczny tylko w polskim interfejsie (język aplikacji polski albo systemowy polski).
 - **Konta domowników** (od 26.24.0, tylko administrator serwera): Ustawienia → Konta domowników – lista kont,
   dodanie konta (nazwa, hasło, opcjonalnie administrator), nowe hasło dla domownika, usunięcie konta
   (`/v2/admin/users`, to samo co w panelu www). Urządzenie zalogowane przed 26.24.0 samo sprawdza przy

@@ -548,7 +548,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun tonightDraw() {
         val s = _state.value
-        val f = s.tonight.filter
+        val f = s.tonight.filter.forLanguage(I18n.lang)
         val packages = tonightPackages(s)
         if (packages.isEmpty()) {
             tonightUpdate { it.copy(error = tr("Tick your platforms in Settings first – the draw only uses those."), deck = emptyList()) }
@@ -627,7 +627,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             tonightUpdate { it.copy(error = tr("Tick your platforms in Settings first – the draw only uses those."), deck = emptyList()) }
             return
         }
-        val f = s.tonight.filter
+        val f = s.tonight.filter.forLanguage(I18n.lang)
         val country = s.settings?.region ?: "PL"
         val language = s.settings?.language ?: "pl-PL"
         tonightJob?.cancel()

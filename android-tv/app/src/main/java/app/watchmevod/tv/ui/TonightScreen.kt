@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.tv.ui
 
+import app.watchmevod.core.I18n
 import app.watchmevod.core.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -183,6 +184,13 @@ private fun Criteria(t: TonightState, a: TonightActions) {
         Row2(tr("Offers")) {
             Pill(tr("Subscription only"), { a.filter(f.copy(subscriptionOnly = true)) }, active = f.subscriptionOnly)
             Pill(tr("Also rent or buy"), { a.filter(f.copy(subscriptionOnly = false)) }, active = !f.subscriptionOnly)
+        }
+        // Tylko w polskim interfejsie (język aplikacji polski albo systemowy = polski).
+        if (I18n.lang == "pl") {
+            Row2(tr("Origin")) {
+                Pill(tr("Any country"), { a.filter(f.copy(polish = false)) }, active = !f.polish)
+                Pill(tr("Polish only"), { a.filter(f.copy(polish = true)) }, active = f.polish)
+            }
         }
     }
 }

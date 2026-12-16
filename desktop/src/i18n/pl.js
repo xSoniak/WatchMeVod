@@ -370,6 +370,9 @@
     'You have the latest version ({version}).': 'Masz najnowszą wersję ({version}).',
     'Version {version} is available – downloading…': 'Dostępna jest wersja {version} – pobieram…',
     'Version {version} installed – restarting…': 'Zainstalowano wersję {version} – uruchamiam ponownie…',
+    'Origin': 'Pochodzenie',
+    'Any country': 'Dowolne',
+    'Polish only': 'Tylko polskie',
   };
   if (typeof module === 'object' && module.exports) module.exports = PL;
   else root.WMV_PL = PL;

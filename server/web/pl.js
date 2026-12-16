@@ -264,6 +264,9 @@
     'Up to 2 h': 'Do 2 h',
     'Over 2 h': 'Ponad 2 h',
     'Mode': 'Tryb',
+    'Origin': 'Pochodzenie',
+    'Any country': 'Dowolne',
+    'Polish only': 'Tylko polskie',
   };
   if (typeof module === 'object' && module.exports) module.exports = PL;
   else root.WMV_PL = PL;
