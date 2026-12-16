@@ -24,7 +24,7 @@ const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $lang
     edges { node {
       id objectType
       content(country: $country, language: $language) {
-        title originalTitle originalReleaseYear fullPath posterUrl shortDescription
+        title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
       }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL

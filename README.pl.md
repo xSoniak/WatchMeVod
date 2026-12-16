@@ -75,7 +75,7 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   filmu na wieczór, **tylko z platform zaznaczonych jako moje**. „Losuj” daje 5 tytułów według rodzaju
   (domyślnie filmy, albo seriale, albo oba), gatunku, lat produkcji, długości i „tylko w abonamencie”;
   „Dla dwojga” bierze po jednym tytule od każdej osoby i szuka 5 podobnych – najpierw tych podobnych do obu
-  („Pasuje obojgu”). Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
+  („Pasuje obojgu”); bez kolejnych części wpisanych serii (od 26.23.1) i najwyżej jeden film z jednej serii. Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
   (przesuwasz palcem, strzałkami albo pilotem). Wybór karty otwiera film w serwisie. Dane: JustWatch
   (losowe tytuły i „podobne tytuły”); zasady są wspólne w `shared/tonight.js` i `android-tv/core/.../Tonight.kt`.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:

@@ -81,4 +81,46 @@ class TonightTest {
         assertEquals(listOf("c1", "c2", "a1", "b1", "a2"), deck.map { it.title.id })
         assertEquals(listOf(true, true, false, false, false), deck.map { it.both })
     }
+
+    private fun named(id: String, name: String, original: String? = null, genres: List<String> = listOf("fnt")) =
+        title(id).copy(title = name, originalTitle = original, genres = genres)
+
+    @Test
+    fun seriesDetection() {
+        fun same(a: String, b: String) = Tonight.sameSeries(named("1", a), named("2", b))
+        assertTrue(same("Harry Potter i Kamień Filozoficzny", "Harry Potter i Insygnia Śmierci: Część 1"))
+        assertTrue(same("Igrzyska śmierci", "Igrzyska śmierci: W pierścieniu ognia"))
+        assertTrue(same("The Hunger Games", "The Hunger Games: Mockingjay – Part 1"))
+        assertTrue(same("Shrek", "Shrek 2"))
+        assertTrue(same("Spider-Man", "Spider-Man: Uniwersum"))
+        assertFalse(same("Władca Pierścieni: Drużyna Pierścienia", "Władca much"))
+        assertFalse(same("The Lord of the Rings", "Lord of War"))
+        assertFalse(same("Star Wars", "Star Trek"))
+        assertFalse(same("Up", "Up in the Air"))
+        assertFalse(same("Incepcja", "Interstellar"))
+        // Polski tytuł inny, oryginalny ten sam początek serii.
+        assertTrue(Tonight.sameSeries(named("1", "Kosogłos. Część 1", "The Hunger Games: Mockingjay"), named("2", "Igrzyska śmierci", "The Hunger Games")))
+    }
+
+    @Test
+    fun pairSkipsSequelsOfPickedTitles() {
+        val hp = named("hp1", "Harry Potter i Kamień Filozoficzny", "Harry Potter and the Philosopher's Stone", listOf("fnt", "fml"))
+        val hg = named("hg1", "Igrzyska śmierci", "The Hunger Games", listOf("scf", "act"))
+        val a = listOf(
+            named("hp2", "Harry Potter i Komnata Tajemnic", "Harry Potter and the Chamber of Secrets"),
+            named("hp3", "Harry Potter i więzień Azkabanu", "Harry Potter and the Prisoner of Azkaban"),
+            named("lotr1", "Władca Pierścieni: Drużyna Pierścienia", genres = listOf("fnt", "act")),
+            named("lotr3", "Władca Pierścieni: Powrót króla", genres = listOf("fnt", "act")),
+            named("narnia", "Opowieści z Narnii", genres = listOf("fnt", "fml")),
+        )
+        val b = listOf(
+            named("hg2", "Igrzyska śmierci: W pierścieniu ognia", "The Hunger Games: Catching Fire"),
+            named("div", "Niezgodna", "Divergent", listOf("scf", "act")),
+            named("maze", "Więzień labiryntu", "The Maze Runner", listOf("scf", "trl")),
+        )
+        val deck = Tonight.pair(a, b, TonightFilter(), mine, setOf(hp.id, hg.id), seeds = listOf(hp, hg))
+        // Bez kolejnych części Harry'ego Pottera i Igrzysk, jeden Władca Pierścieni; najpierw to, co ma gatunek z obu.
+        assertEquals(listOf("lotr1", "div", "maze", "narnia"), deck.map { it.title.id })
+        assertEquals(listOf(true, false, false, false), deck.map { it.both })
+    }
 }

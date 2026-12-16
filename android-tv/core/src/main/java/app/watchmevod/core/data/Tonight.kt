@@ -115,27 +115,81 @@ object Tonight {
             .map { TonightCard(it, offer = bestOffer(it, mine, f.subscriptionOnly)) }
             .toList()
 
+    /** Słowa, które nie wyróżniają serii (przedimki i spójniki w kilku językach). */
+    private val STOP = setOf("the", "a", "an", "of", "and", "i", "w", "na", "z", "do", "der", "die", "das", "le", "la", "de", "el")
+
+    /** Tytuł jako słowa: małe litery, bez polskich znaków i interpunkcji, bez przedimka na początku. */
+    internal fun words(title: String?): List<String> {
+        if (title.isNullOrBlank()) return emptyList()
+        val plain = java.text.Normalizer.normalize(title.lowercase(), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace('ł', 'l')
+        val w = plain.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+        return if (w.size > 1 && w[0] in setOf("the", "a", "an")) w.drop(1) else w
+    }
+
     /**
-     * Dla dwojga: najpierw tytuły podobne do obu filmów (wyżej te, które są wysoko na obu listach),
-     * potem na zmianę z jednej i drugiej listy. Bez samych wpisanych filmów.
+     * Czy dwa tytuły to części jednej serii: wspólny początek z co najmniej dwoma znaczącymi słowami
+     * („Harry Potter i …”, „Igrzyska śmierci: …”) albo cały krótszy tytuł jest początkiem dłuższego
+     * („Shrek” i „Shrek 2”, „Diuna” i „Diuna: Część druga”).
      */
-    fun pair(a: List<Title>, b: List<Title>, f: TonightFilter, mine: Set<String>, exclude: Set<String>, n: Int = 5): List<TonightCard> {
-        val okA = a.filter { it.id !in exclude && keep(it, f, mine) }.distinctBy { it.id }
-        val okB = b.filter { it.id !in exclude && keep(it, f, mine) }.distinctBy { it.id }
+    internal fun sameSeries(x: List<String>, y: List<String>): Boolean {
+        if (x.isEmpty() || y.isEmpty()) return false
+        var k = 0
+        while (k < x.size && k < y.size && x[k] == y[k]) k++
+        if (k == 0) return false
+        val significant = x.take(k).count { it !in STOP && it.length >= 3 }
+        if (significant >= 2) return true
+        return (k == x.size || k == y.size) && x[0].length >= 4 && x[0] !in STOP
+    }
+
+    private fun names(t: Title) = listOf(words(t.title), words(t.originalTitle)).filter { it.isNotEmpty() }.distinct()
+
+    fun sameSeries(a: Title, b: Title): Boolean = names(a).any { x -> names(b).any { y -> sameSeries(x, y) } }
+
+    /**
+     * Dla dwojga: propozycje podobne do wpisanych filmów, ale **bez innych części tych samych serii**
+     * ([seeds] – wpisane tytuły) i najwyżej jeden tytuł z jednej serii. Kolejność:
+     * 1) tytuły z obu list „podobne” (wyżej te wysoko na obu),
+     * 2) tytuły, które mają wspólny gatunek z każdym z wpisanych filmów,
+     * 3) reszta na zmianę z jednej i drugiej listy.
+     * Karty z grup 1 i 2 są oznaczone „Pasuje obojgu”.
+     */
+    fun pair(
+        a: List<Title>, b: List<Title>, f: TonightFilter, mine: Set<String>, exclude: Set<String>,
+        n: Int = 5, seeds: List<Title> = emptyList(),
+    ): List<TonightCard> {
+        fun clean(list: List<Title>) = list
+            .filter { it.id !in exclude && keep(it, f, mine) && seeds.none { s -> sameSeries(it, s) } }
+            .distinctBy { it.id }
+        val okA = clean(a)
+        val okB = clean(b)
         val posA = okA.withIndex().associate { it.value.id to it.index }
         val posB = okB.withIndex().associate { it.value.id to it.index }
-        val both = okA.filter { it.id in posB }.sortedBy { (posA[it.id] ?: 0) + (posB[it.id] ?: 0) }
-        val out = LinkedHashMap<String, TonightCard>()
-        for (t in both) if (out.size < n) out[t.id] = TonightCard(t, both = true, offer = bestOffer(t, mine, f.subscriptionOnly))
-        val ia = okA.iterator()
-        val ib = okB.iterator()
-        var turnA = true
-        while (out.size < n && (ia.hasNext() || ib.hasNext())) {
-            val it = if (turnA && ia.hasNext() || !ib.hasNext()) ia else ib
-            turnA = !turnA
-            val t = it.next()
-            if (t.id !in out) out[t.id] = TonightCard(t, offer = bestOffer(t, mine, f.subscriptionOnly))
+        val gA = seeds.getOrNull(0)?.genres.orEmpty().toSet()
+        val gB = seeds.getOrNull(1)?.genres.orEmpty().toSet()
+        fun fitsBoth(t: Title) = gA.isNotEmpty() && gB.isNotEmpty() && t.genres.any { it in gA } && t.genres.any { it in gB }
+
+        val inBoth = okA.filter { it.id in posB }.sortedBy { (posA[it.id] ?: 0) + (posB[it.id] ?: 0) }
+        val alternating = buildList {
+            val ia = okA.iterator()
+            val ib = okB.iterator()
+            var turnA = true
+            while (ia.hasNext() || ib.hasNext()) {
+                add((if (turnA && ia.hasNext() || !ib.hasNext()) ia else ib).next())
+                turnA = !turnA
+            }
         }
+        val out = LinkedHashMap<String, TonightCard>()
+        fun take(list: List<Title>, both: Boolean) {
+            for (t in list) {
+                if (out.size >= n) return
+                if (t.id in out || out.values.any { sameSeries(it.title, t) }) continue
+                out[t.id] = TonightCard(t, both = both, offer = bestOffer(t, mine, f.subscriptionOnly))
+            }
+        }
+        take(inBoth, true)
+        take(alternating.filter { fitsBoth(it) }, true)
+        take(alternating, false)
         return out.values.toList()
     }
 }

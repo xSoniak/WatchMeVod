@@ -39,7 +39,8 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   według rodzaju (domyślnie filmy), gatunku, lat, długości i „tylko w abonamencie” (JustWatch `popularTitles`
   z `sortBy: RANDOM`, kody pakietów `shortName`, np. `nfx`; ostatnio pokazane tytuły nie wracają od razu).
   „Dla dwojga” – dwa tytuły wybrane z podpowiedzi, wynik to 5 podobnych (`similarTitlesV2`), najpierw podobne
-  do obu („Pasuje obojgu”). Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
+  do obu („Pasuje obojgu”), potem te z gatunkiem wspólnym z oboma filmami; od 26.23.1 bez kolejnych części
+  wpisanych serii (porównanie początków tytułów polskich i oryginalnych) i najwyżej jeden film z serii. Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
   serwisu. Zasady: `core/.../data/Tonight.kt` (ten sam algorytm co `shared/tonight.js`).
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz

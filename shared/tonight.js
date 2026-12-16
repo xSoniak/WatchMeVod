@@ -122,28 +122,62 @@ function deck(found, f, mine, n = 5, skip = new Set()) {
   return out;
 }
 
-// Dla dwojga: najpierw podobne do obu (wyżej te wysoko na obu listach), potem na zmianę z każdej listy.
-function pair(a, b, f, mine, exclude, n = 5) {
+// Słowa, które nie wyróżniają serii (przedimki i spójniki w kilku językach).
+const STOP = new Set(['the', 'a', 'an', 'of', 'and', 'i', 'w', 'na', 'z', 'do', 'der', 'die', 'das', 'le', 'la', 'de', 'el']);
+
+// Tytuł jako słowa: małe litery, bez polskich znaków i interpunkcji, bez przedimka na początku.
+function words(title) {
+  if (!title) return [];
+  const plain = String(title).toLowerCase().normalize('NFD').replace(/\p{M}+/gu, '').replace(/ł/g, 'l');
+  const w = plain.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return w.length > 1 && ['the', 'a', 'an'].includes(w[0]) ? w.slice(1) : w;
+}
+
+// Części jednej serii: wspólny początek z co najmniej dwoma znaczącymi słowami („Harry Potter i …”)
+// albo cały krótszy tytuł jest początkiem dłuższego („Shrek” i „Shrek 2”).
+function sameWords(x, y) {
+  if (!x.length || !y.length) return false;
+  let k = 0;
+  while (k < x.length && k < y.length && x[k] === y[k]) k++;
+  if (!k) return false;
+  if (x.slice(0, k).filter((w) => !STOP.has(w) && w.length >= 3).length >= 2) return true;
+  return (k === x.length || k === y.length) && x[0].length >= 4 && !STOP.has(x[0]);
+}
+
+const names = (t) => [words(t.title), words(t.originalTitle)].filter((w) => w.length);
+const sameSeries = (a, b) => names(a).some((x) => names(b).some((y) => sameWords(x, y)));
+
+// Dla dwojga: bez innych części serii wpisanych filmów (seeds) i najwyżej jeden tytuł z serii. Kolejność:
+// 1) z obu list „podobne” (wyżej te wysoko na obu), 2) z gatunkiem wspólnym z każdym z wpisanych filmów,
+// 3) reszta na zmianę z każdej listy. Grupy 1 i 2 mają znak „Pasuje obojgu”.
+function pair(a, b, f, mine, exclude, n = 5, seeds = []) {
   const clean = (list) => {
     const s = new Set();
-    return list.filter((t) => !exclude.has(t.id) && keep(t, f, mine) && !s.has(t.id) && s.add(t.id));
+    return list.filter((t) => !exclude.has(t.id) && keep(t, f, mine) && !seeds.some((x) => sameSeries(t, x)) && !s.has(t.id) && s.add(t.id));
   };
   const okA = clean(a);
   const okB = clean(b);
   const posA = new Map(okA.map((t, i) => [t.id, i]));
   const posB = new Map(okB.map((t, i) => [t.id, i]));
-  const both = okA.filter((t) => posB.has(t.id)).sort((x, y) => (posA.get(x.id) + posB.get(x.id)) - (posA.get(y.id) + posB.get(y.id)));
-  const out = new Map();
-  for (const t of both) if (out.size < n) out.set(t.id, card(t, f, mine, true));
-  let ia = 0;
-  let ib = 0;
-  let turnA = true;
-  while (out.size < n && (ia < okA.length || ib < okB.length)) {
-    const fromA = (turnA && ia < okA.length) || ib >= okB.length;
-    const t = fromA ? okA[ia++] : okB[ib++];
-    turnA = !turnA;
-    if (!out.has(t.id)) out.set(t.id, card(t, f, mine));
+  const gA = new Set(seeds[0]?.genres || []);
+  const gB = new Set(seeds[1]?.genres || []);
+  const fitsBoth = (t) => gA.size > 0 && gB.size > 0 && (t.genres || []).some((g) => gA.has(g)) && (t.genres || []).some((g) => gB.has(g));
+  const inBoth = okA.filter((t) => posB.has(t.id)).sort((x, y) => (posA.get(x.id) + posB.get(x.id)) - (posA.get(y.id) + posB.get(y.id)));
+  const alternating = [];
+  for (let ia = 0, ib = 0, turnA = true; ia < okA.length || ib < okB.length; turnA = !turnA) {
+    alternating.push((turnA && ia < okA.length) || ib >= okB.length ? okA[ia++] : okB[ib++]);
   }
+  const out = new Map();
+  const take = (list, both) => {
+    for (const t of list) {
+      if (out.size >= n) return;
+      if (out.has(t.id) || [...out.values()].some((c) => sameSeries(c.title, t))) continue;
+      out.set(t.id, card(t, f, mine, both));
+    }
+  };
+  take(inBoth, true);
+  take(alternating.filter(fitsBoth), true);
+  take(alternating, false);
   return [...out.values()];
 }
 
@@ -158,5 +192,5 @@ function extras(node) {
 
 module.exports = {
   GENRES, TYPES, YEARS, LENGTHS, DISCOVER, SIMILAR, SHORT_NAMES,
-  normalizeFilter, filterJson, bestOffer, keep, deck, pair, extras, kinds,
+  normalizeFilter, sameSeries, filterJson, bestOffer, keep, deck, pair, extras, kinds,
 };

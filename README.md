@@ -75,7 +75,8 @@ and any browser through the sync server.
 - **Tonight** (since 26.23.0 on Android, 26.19.0 on the computer, 26.22.0 in the browser panel): a tab
   for picking a film for the evening, **only from the platforms ticked as yours**. "Random pick" draws 5 titles
   by type (films by default, series or both), genre, years, length and "subscription only"; "For two" takes
-  one title from each of you and finds 5 similar ones, putting those similar to both first ("Suits you both").
+  one title from each of you and finds 5 similar ones, putting those similar to both first ("Suits you both");
+  other parts of the two series are left out (since 26.23.1) and the deck has at most one film per series.
   The results come as a deck of cards: the top card has the poster, title and a short description, the next
   ones peek out to the right (swipe, arrows or the remote). Picking the card opens the film in the service.
   Data: JustWatch (random titles and "similar titles"); the rules are shared in `shared/tonight.js` and

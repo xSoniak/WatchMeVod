@@ -959,7 +959,14 @@ async function tonightRun() {
     mine: p.mine.filter((id) => services[id]).join(','), type: f.type, genres: f.genres.join(','), years: f.years, length: f.length,
     sub: f.subscriptionOnly ? '1' : '0', country: p.region, language: p.language,
   });
-  if (TN.mode === 'pair') { q.set('a', TN.picked[0].id); q.set('b', TN.picked[1].id); }
+  if (TN.mode === 'pair') {
+    for (const [k, x] of [['a', TN.picked[0]], ['b', TN.picked[1]]]) {
+      q.set(k, x.id);
+      q.set('t' + k, x.title || '');
+      q.set('o' + k, x.originalTitle || '');
+      q.set('g' + k, (x.genres || []).join(','));
+    }
+  }
   try {
     const d = await api('GET', `/v2/web/tonight?${q}`);
     if (my !== TN.seq) return;

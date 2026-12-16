@@ -577,7 +577,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             try {
                 val la = async { justWatch.similar(a.id, f, packages, country, language) }
                 val lb = async { justWatch.similar(b.id, f, packages, country, language) }
-                val deck = Tonight.pair(la.await(), lb.await(), f, s.mine, setOf(a.id, b.id))
+                val deck = Tonight.pair(la.await(), lb.await(), f, s.mine, setOf(a.id, b.id), seeds = listOf(a, b))
                 tonightUpdate {
                     it.copy(loading = false, deck = deck, index = 0,
                         error = if (deck.isEmpty()) tr("Nothing similar on your platforms – try other titles or criteria.") else null)

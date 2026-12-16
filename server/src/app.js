@@ -316,7 +316,9 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       if (q.get('a') || q.get('b')) {
         if (!a || !b) throw new HttpError(400, 'bad_title');
         const [la, lb] = await Promise.all([jw.similar(a, f, packages, country, language), jw.similar(b, f, packages, country, language)]);
-        return { cards: tonight.pair(la, lb, f, mine, new Set([a, b])) };
+        // Wpisane tytuły (ta/oa/ga, tb/ob/gb) – żeby nie proponować kolejnych części tych samych serii.
+        const seed = (s) => ({ title: String(q.get('t' + s) || '').slice(0, 200), originalTitle: String(q.get('o' + s) || '').slice(0, 200), genres: list('g' + s).slice(0, 20) });
+        return { cards: tonight.pair(la, lb, f, mine, new Set([a, b]), 5, [seed('a'), seed('b')]) };
       }
       const { user } = auth(req);
       const seen = tonightSeen.get(user.id) || new Set();

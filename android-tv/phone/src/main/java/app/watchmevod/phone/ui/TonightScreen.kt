@@ -265,7 +265,7 @@ private fun PairInput(slot: Int, label: String, t: TonightState, a: TonightActio
 
 /**
  * Talia kart: na wierzchu pełna karta (stuknięcie – oglądaj), pod nią kolejne wystają w prawo.
- * Przeciągnięcie karty w bok odkłada ją i pokazuje następną; „Poprzednia” cofa.
+ * Przeciągnięcie karty w lewo pokazuje następną, w prawo – poprzednią (są też przyciski).
  */
 @Composable
 private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
@@ -283,8 +283,8 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
             val widthPx = with(density) { cardWidth.toPx() }
             for (k in behindCount downTo 1) {
                 val card = t.deck[i + k]
-                // Gdy górna karta odjeżdża, karty pod nią przesuwają się o krok w lewo.
-                val progress = (abs(dragX) / widthPx).coerceIn(0f, 1f)
+                // Gdy górna karta odjeżdża w lewo (następna), karty pod nią przesuwają się o krok w lewo.
+                val progress = (-dragX / widthPx).coerceIn(0f, 1f)
                 val step = k - progress
                 Box(
                     Modifier
@@ -312,13 +312,15 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                         orientation = Orientation.Horizontal,
                         state = rememberDraggableState { d -> dragX += d },
                         onDragStopped = { velocity ->
-                            // Daleko albo szybkim ruchem – karta odjeżdża i wchodzi następna.
+                            // Daleko albo szybkim ruchem: z prawej do lewej – następna karta,
+                            // z lewej do prawej – poprzednia. Na końcu talii karta wraca na miejsce.
                             val away = abs(dragX) > widthPx * .3f || abs(velocity) > 1200f
-                            if (away && i + 1 < t.deck.size) {
+                            val dir = if ((if (abs(velocity) > 1200f) velocity else dragX) > 0) 1f else -1f
+                            val to = if (dir < 0) i + 1 else i - 1
+                            if (away && to in t.deck.indices) {
                                 haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                val dir = if ((if (abs(velocity) > 1200f) velocity else dragX) > 0) 1f else -1f
                                 animate(dragX, dir * widthPx * 1.3f) { v, _ -> dragX = v }
-                                a.index(i + 1)
+                                a.index(to)
                             } else {
                                 animate(dragX, 0f) { v, _ -> dragX = v }
                             }
@@ -333,7 +335,7 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
             Text("${i + 1} / ${t.deck.size}", Modifier.weight(1f), color = Wmv.muted, fontSize = 14.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             OutlinedButton(onClick = { a.index(i + 1) }, enabled = i + 1 < t.deck.size) { Text(tr("Next")) }
         }
-        Text(tr("Swipe the card aside for the next one, tap it to watch."), Modifier.padding(top = 4.dp), fontSize = 12.sp, color = Wmv.muted)
+        Text(tr("Swipe left for the next card, right for the previous one; tap it to watch."), Modifier.padding(top = 4.dp), fontSize = 12.sp, color = Wmv.muted)
     }
 }
 

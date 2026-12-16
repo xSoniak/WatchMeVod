@@ -334,5 +334,5 @@ internal val PL: Map<String, String> = mapOf(
     "Over 2 h" to "Ponad 2 h",
     "Previous" to "Poprzednia",
     "Next" to "Następna",
-    "Swipe the card aside for the next one, tap it to watch." to "Przesuń kartę w bok, żeby zobaczyć następną; stuknij, żeby oglądać.",
+    "Swipe left for the next card, right for the previous one; tap it to watch." to "Przesuń w lewo – następna karta, w prawo – poprzednia; dotknij, żeby obejrzeć.",
 )

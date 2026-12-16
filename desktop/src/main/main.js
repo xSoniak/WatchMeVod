@@ -308,10 +308,16 @@ function registerIpc() {
     while (tonightSeen.size > 300) tonightSeen.delete(tonightSeen.values().next().value);
     return cards;
   }));
-  ipcMain.handle('tonight:pair', tonightCall(async (f, packages, mine, { a, b }) => {
+  ipcMain.handle('tonight:pair', tonightCall(async (f, packages, mine, { a, b, seeds }) => {
     if (!a || !b) return [];
     const [la, lb] = await Promise.all([justwatch.similar(a, f, packages), justwatch.similar(b, f, packages)]);
-    return tonight.pair(la, lb, f, mine, new Set([String(a), String(b)]));
+    // Wpisane tytuły (nazwy i gatunki) – żeby nie proponować kolejnych części tych samych serii.
+    const seed = (x) => ({
+      title: String(x?.title || '').slice(0, 200),
+      originalTitle: String(x?.originalTitle || '').slice(0, 200),
+      genres: Array.isArray(x?.genres) ? x.genres.filter((g) => typeof g === 'string').slice(0, 20) : [],
+    });
+    return tonight.pair(la, lb, f, mine, new Set([String(a), String(b)]), 5, (Array.isArray(seeds) ? seeds : []).slice(0, 2).map(seed));
   }));
 
   ipcMain.handle('search:library', (_e, q) => library.search(q).catch(() => ({ items: [], errors: [], sources: [] })));

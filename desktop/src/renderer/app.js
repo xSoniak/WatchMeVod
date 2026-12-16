@@ -1090,7 +1090,7 @@ async function tonightRun() {
   renderTonightDeck();
   $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   const res = st.mode === 'pair'
-    ? await wmv.tonightPair(st.picked[0].id, st.picked[1].id, st.filter)
+    ? await wmv.tonightPair(st.picked[0].id, st.picked[1].id, st.filter, st.picked.map((x) => ({ title: x.title, originalTitle: x.originalTitle, genres: x.genres })))
     : await wmv.tonightDraw(st.filter);
   if (my !== st.seq) return;
   st.loading = false;

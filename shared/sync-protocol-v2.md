@@ -138,7 +138,7 @@ GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, ty
 GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
 GET /v2/web/siteicon?url=<adres strony>                  -> { icon: <adres> | null, size: <px> | null }
 GET /v2/web/tonight/options                              -> { genres, types, years, lengths: [[kod, nazwa po angielsku]] }
-GET /v2/web/tonight?mine=netflix,max&type=MOVIE&genres=drm,cmy&years=2010&length=120&sub=1&country=PL&language=pl-PL[&a=tm1&b=tm2]
+GET /v2/web/tonight?mine=netflix,max&type=MOVIE&genres=drm,cmy&years=2010&length=120&sub=1&country=PL&language=pl-PL[&a=tm1&b=tm2&ta=<tytuł>&oa=<oryginalny>&ga=fnt,fml&tb=…&ob=…&gb=…]
                                                          -> { cards: [{ title: <jak w search + genres, runtime>, both, offer: { serviceId, name, url, icon, kind } }] }
                                                             (bez a/b: losowanie; z a i b: „dla dwojga”; 400 no_platforms, gdy żadna z mine nie jest w services.json)
 ```

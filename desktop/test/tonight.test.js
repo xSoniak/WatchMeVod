@@ -52,3 +52,30 @@ test('pair: wspólne pierwsze (z oznaczeniem), potem na zmianę', () => {
   assert.deepEqual(out.map((c) => c.title.id), ['c1', 'c2', 'a1', 'b1', 'a2']);
   assert.deepEqual(out.map((c) => c.both), [true, true, false, false, false]);
 });
+
+test('sameSeries: części jednej serii, ale nie przypadkowo podobne tytuły', () => {
+  const same = (a, b, oa, ob) => T.sameSeries({ title: a, originalTitle: oa }, { title: b, originalTitle: ob });
+  assert.ok(same('Harry Potter i Kamień Filozoficzny', 'Harry Potter i Insygnia Śmierci: Część 1'));
+  assert.ok(same('Igrzyska śmierci', 'Igrzyska śmierci: W pierścieniu ognia'));
+  assert.ok(same('Shrek', 'Shrek 2'));
+  assert.ok(same('Kosogłos. Część 1', 'Igrzyska śmierci', 'The Hunger Games: Mockingjay', 'The Hunger Games'));
+  assert.ok(!same('The Lord of the Rings', 'Lord of War'));
+  assert.ok(!same('Star Wars', 'Star Trek'));
+  assert.ok(!same('Up', 'Up in the Air'));
+  assert.ok(!same('Władca Pierścieni', 'Władca much'));
+});
+
+test('pair: bez kolejnych części wpisanych filmów, jeden tytuł z serii, gatunek z obu na początku', () => {
+  const f = T.normalizeFilter({});
+  const n = (id, name, original, genres = ['fnt']) => title(id, 'netflix', { title: name, originalTitle: original, genres });
+  const hp = n('hp1', 'Harry Potter i Kamień Filozoficzny', 'Harry Potter and the Philosopher\'s Stone', ['fnt', 'fml']);
+  const hg = n('hg1', 'Igrzyska śmierci', 'The Hunger Games', ['scf', 'act']);
+  const a = [n('hp2', 'Harry Potter i Komnata Tajemnic', 'Harry Potter and the Chamber of Secrets'),
+    n('lotr1', 'Władca Pierścieni: Drużyna Pierścienia', null, ['fnt', 'act']), n('lotr3', 'Władca Pierścieni: Powrót króla', null, ['fnt', 'act']),
+    n('narnia', 'Opowieści z Narnii', null, ['fnt', 'fml'])];
+  const b = [n('hg2', 'Igrzyska śmierci: W pierścieniu ognia', 'The Hunger Games: Catching Fire'),
+    n('div', 'Niezgodna', 'Divergent', ['scf', 'act']), n('maze', 'Więzień labiryntu', 'The Maze Runner', ['scf', 'trl'])];
+  const out = T.pair(a, b, f, mine, new Set(['hp1', 'hg1']), 5, [hp, hg]);
+  assert.deepEqual(out.map((c) => c.title.id), ['lotr1', 'div', 'maze', 'narnia']);
+  assert.deepEqual(out.map((c) => c.both), [true, false, false, false]);
+});
