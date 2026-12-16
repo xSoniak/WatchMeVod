@@ -302,22 +302,25 @@ function registerIpc() {
     }
   };
   ipcMain.handle('tonight:options', () => ({ genres: tonight.GENRES, types: tonight.TYPES, years: tonight.YEARS, lengths: tonight.LENGTHS }));
+  // Dla dwojga: już pokazane propozycje osobno dla każdej pary tytułów i kryteriów („Pokaż inne propozycje”).
+  const pairSeen = new Map();
   ipcMain.handle('tonight:draw', tonightCall(async (f, packages, mine) => {
-    const cards = tonight.deck(await justwatch.discover(f, packages), f, mine, 5, tonightSeen);
-    for (const c of cards) tonightSeen.add(c.title.id);
-    while (tonightSeen.size > 300) tonightSeen.delete(tonightSeen.values().next().value);
-    return cards;
+    const n = tonight.DEFAULT_COUNT;
+    return tonight.drawTiered((q) => justwatch.discover(f, packages, q, Math.max(40, n * 4)), f, mine, n, tonightSeen);
   }));
   ipcMain.handle('tonight:pair', tonightCall(async (f, packages, mine, { a, b, seeds }) => {
     if (!a || !b) return [];
-    const [la, lb] = await Promise.all([justwatch.similar(a, f, packages), justwatch.similar(b, f, packages)]);
     // Wpisane tytuły (nazwy i gatunki) – żeby nie proponować kolejnych części tych samych serii.
     const seed = (x) => ({
       title: String(x?.title || '').slice(0, 200),
       originalTitle: String(x?.originalTitle || '').slice(0, 200),
       genres: Array.isArray(x?.genres) ? x.genres.filter((g) => typeof g === 'string').slice(0, 20) : [],
     });
-    return tonight.pair(la, lb, f, mine, new Set([String(a), String(b)]), 5, (Array.isArray(seeds) ? seeds : []).slice(0, 2).map(seed));
+    const key = [String(a), String(b)].sort().join('|') + '|' + JSON.stringify(f);
+    if (!pairSeen.has(key)) pairSeen.set(key, new Set());
+    while (pairSeen.size > 50) pairSeen.delete(pairSeen.keys().next().value);
+    return tonight.pairTiered((id, q) => justwatch.similar(id, f, packages, q), String(a), String(b), f, mine,
+      tonight.DEFAULT_COUNT, (Array.isArray(seeds) ? seeds : []).slice(0, 2).map(seed), pairSeen.get(key));
   }));
 
   ipcMain.handle('search:library', (_e, q) => library.search(q).catch(() => ({ items: [], errors: [], sources: [] })));

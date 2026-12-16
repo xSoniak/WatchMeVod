@@ -3,6 +3,7 @@ package app.watchmevod.phone.ui
 
 import app.watchmevod.core.tr
 import app.watchmevod.core.trn
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -63,6 +64,11 @@ import app.watchmevod.core.REGIONS
 import app.watchmevod.core.UiState
 import app.watchmevod.core.CloudActions
 import app.watchmevod.core.data.CloudRecords
+import app.watchmevod.core.data.AdminUser
+import app.watchmevod.core.data.Tonight
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import java.text.DateFormat
 import java.util.Date
@@ -84,6 +90,7 @@ fun SettingsScreen(
     canEditSites: Boolean,
     onSaveSite: SaveSite,
     onRemoveSite: (String) -> Unit,
+    onTonightCount: (Int) -> Unit = {},
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -163,12 +170,34 @@ fun SettingsScreen(
         }
         item {
             CardBox {
+                SectionTitle(tr("Tonight"))
+                Text(tr("How many films or series one draw gives (also “For two”):"), fontSize = 13.sp, color = Wmv.muted)
+                val count = settings?.tonightCount ?: Tonight.DEFAULT_COUNT
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    Tonight.COUNTS.forEachIndexed { i, n ->
+                        SegmentedButton(
+                            selected = n == count,
+                            onClick = { onTonightCount(n) },
+                            shape = SegmentedButtonDefaults.itemShape(i, Tonight.COUNTS.size),
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = Wmv.violet, activeContentColor = Color.White,
+                                inactiveContainerColor = Color.Transparent, inactiveContentColor = Wmv.text,
+                            ),
+                            icon = {},
+                        ) { Text("$n") }
+                    }
+                }
+            }
+        }
+        item {
+            CardBox {
                 SectionTitle(tr("App language"))
                 Text(tr("“System” follows the phone’s language: Polish if it is set to Polish, otherwise English."), fontSize = 13.sp, color = Wmv.muted)
                 OutlinedButton(onClick = { dialog = "ui" }) { Text(tr("Language: ") + I18n.label(uiLanguage)) }
             }
         }
         item { ServerCard(state, cloud, onSyncNow) }
+        if (state.cloud?.admin == true) item { HouseholdCard(state, cloud) }
         if (state.cloud != null) item { JellyfinCard(state, cloud) }
         if (state.cloud != null) item { PlexCard(state, cloud) }
         if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
@@ -535,4 +564,115 @@ private fun AddressFields(
         shape = RoundedCornerShape(14.dp), colors = colors,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next, autoCorrectEnabled = false),
     )
+}
+
+/** Konta domowników – to samo co w panelu www, widoczne tylko dla administratora. */
+@Composable
+private fun HouseholdCard(state: UiState, cloud: CloudActions) {
+    val u = state.users
+    val me = state.cloud?.userId
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) { if (!u.loaded) cloud.usersLoad() }
+    var name by rememberSaveable { mutableStateOf("") }
+    var pass by rememberSaveable { mutableStateOf("") }
+    var isAdmin by rememberSaveable { mutableStateOf(false) }
+    var resetFor by remember { mutableStateOf<AdminUser?>(null) }
+    var deleteFor by remember { mutableStateOf<AdminUser?>(null) }
+    LaunchedEffect(u.added) { if (u.added > 0) { name = ""; pass = ""; isAdmin = false } }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = Wmv.cyan, unfocusedBorderColor = Wmv.navy3, cursorColor = Wmv.cyan,
+        focusedContainerColor = Wmv.navy3.copy(alpha = .5f), unfocusedContainerColor = Wmv.navy3.copy(alpha = .35f),
+    )
+    val dateFmt = remember { DateFormat.getDateInstance(DateFormat.MEDIUM) }
+    CardBox {
+        SectionTitle(tr("Household accounts"))
+        Text(
+            tr("You are the administrator: add accounts for the rest of your household. Each person signs in with their own account, so their platforms and “Continue watching” stay their own."),
+            fontSize = 13.sp, color = Wmv.muted,
+        )
+        if (!u.loaded && u.busy) Text(tr("Loading…"), fontSize = 13.sp, color = Wmv.muted)
+        for (x in u.list) {
+            Column(Modifier.fillMaxWidth().background(Wmv.navy3.copy(alpha = .35f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(x.name, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
+                    if (x.admin) {
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr("administrator"),
+                            Modifier.background(Wmv.violet, RoundedCornerShape(50)).padding(horizontal = 8.dp, vertical = 2.dp),
+                            fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                        )
+                    }
+                    if (x.id == me) Text("  " + tr("(you)"), fontSize = 13.sp, color = Wmv.muted)
+                }
+                Text(
+                    tr("Devices: {n} · since {since}", "n" to x.devices, "since" to dateFmt.format(Date(x.createdAt))),
+                    fontSize = 12.sp, color = Wmv.muted,
+                )
+                if (x.id != me) Row {
+                    TextButton(onClick = { resetFor = x }, enabled = !u.busy) { Text(tr("New password"), color = Wmv.cyan) }
+                    TextButton(onClick = { deleteFor = x }, enabled = !u.busy) { Text(tr("Remove"), color = Color(0xFFFF6B8A)) }
+                }
+            }
+        }
+        Text(tr("Add account"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Wmv.text, modifier = Modifier.padding(top = 4.dp))
+        OutlinedTextField(
+            value = name, onValueChange = { name = it.take(40) },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Name")) },
+            shape = RoundedCornerShape(14.dp), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next, autoCorrectEnabled = false),
+        )
+        OutlinedTextField(
+            value = pass, onValueChange = { pass = it },
+            modifier = Modifier.fillMaxWidth(), singleLine = true, label = { Text(tr("Password (min. 8)")) },
+            visualTransformation = PasswordVisualTransformation(),
+            shape = RoundedCornerShape(14.dp), colors = fieldColors,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
+        )
+        Row(Modifier.clickable { isAdmin = !isAdmin }, verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(isAdmin, { isAdmin = it }, colors = CheckboxDefaults.colors(checkedColor = Wmv.violet))
+            Text(tr("administrator (can manage accounts)"), fontSize = 14.sp, color = Wmv.text)
+        }
+        Button(
+            onClick = { keyboard?.hide(); cloud.userAdd(name, pass, isAdmin) },
+            enabled = !u.busy && name.isNotBlank() && pass.length >= 8,
+            colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet),
+        ) { Text(if (u.busy) tr("Please wait…") else tr("Add")) }
+        u.message?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
+    }
+
+    resetFor?.let { x ->
+        var p by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { resetFor = null },
+            containerColor = Wmv.navy2,
+            title = { Text(tr("New password"), fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        tr("New password for {name}. The saved service sign-ins of this account will be lost (they are encrypted with the old password).", "name" to x.name),
+                        fontSize = 14.sp, color = Wmv.text,
+                    )
+                    OutlinedTextField(
+                        value = p, onValueChange = { p = it }, singleLine = true, label = { Text(tr("Password (min. 8)")) },
+                        visualTransformation = PasswordVisualTransformation(), shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    )
+                }
+            },
+            confirmButton = { TextButton(onClick = { cloud.userPassword(x.id, p); resetFor = null }, enabled = p.length >= 8) { Text(tr("Set")) } },
+            dismissButton = { TextButton(onClick = { resetFor = null }) { Text(tr("Cancel")) } },
+        )
+    }
+    deleteFor?.let { x ->
+        AlertDialog(
+            onDismissRequest = { deleteFor = null },
+            containerColor = Wmv.navy2,
+            title = { Text(tr("Remove"), fontWeight = FontWeight.Bold) },
+            text = { Text(tr("Delete the account {name} together with its sync data?", "name" to x.name), fontSize = 14.sp, color = Wmv.text) },
+            confirmButton = { TextButton(onClick = { cloud.userDelete(x.id); deleteFor = null }) { Text(tr("Remove"), color = Color(0xFFFF6B8A)) } },
+            dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(tr("Cancel")) } },
+        )
+    }
 }

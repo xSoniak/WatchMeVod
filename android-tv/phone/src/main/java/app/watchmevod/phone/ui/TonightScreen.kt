@@ -91,6 +91,8 @@ class TonightActions(
     val pair: () -> Unit,
     val index: (Int) -> Unit,
     val open: (TonightCard) -> Unit,
+    /** Klucz pary (te same tytuły i kryteria co obecna talia = „Pokaż inne propozycje”). */
+    val pairKey: (Title?, Title?, TonightFilter) -> String? = { _, _, _ -> null },
 )
 
 @Composable
@@ -134,7 +136,11 @@ fun TonightScreen(state: UiState, padding: PaddingValues, a: TonightActions) {
                     colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet, contentColor = Color.White),
                 ) {
                     Text(
-                        if (t.mode == "pair") tr("Find something for us") else if (t.deck.isEmpty()) tr("Draw") else tr("Draw again"),
+                        when {
+                            t.mode != "pair" -> if (t.deck.isEmpty()) tr("Draw") else tr("Draw again")
+                            t.deck.isNotEmpty() && t.pairKey != null && t.pairKey == a.pairKey(t.picked[0], t.picked[1], t.filter) -> tr("Show other suggestions")
+                            else -> tr("Find something for us")
+                        },
                         fontWeight = FontWeight.Bold,
                     )
                 }
@@ -376,10 +382,11 @@ private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
     }
 }
 
-/** „2010 · Film · Komedia, Dramat · 1 h 58 min”. */
+/** „IMDb 7.5 · 2010 · Film · Komedia, Dramat · 1 h 58 min”. */
 internal fun meta(x: Title): String {
     val genres = x.genres.mapNotNull { g -> Tonight.GENRES.firstOrNull { it.first == g }?.second?.let { tr(it) } }.take(3)
     val parts = listOfNotNull(
+        x.imdb?.let { "IMDb " + String.format(java.util.Locale.ROOT, "%.1f", it) },
         x.year.ifEmpty { null },
         if (x.isShow) tr("Series") else tr("Movie"),
         genres.joinToString(", ").ifEmpty { null },

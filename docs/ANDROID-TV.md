@@ -40,7 +40,11 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   z `sortBy: RANDOM`, kody pakietów `shortName`, np. `nfx`; ostatnio pokazane tytuły nie wracają od razu).
   „Dla dwojga” – dwa tytuły wybrane z podpowiedzi, wynik to 5 podobnych (`similarTitlesV2`), najpierw podobne
   do obu („Pasuje obojgu”), potem te z gatunkiem wspólnym z oboma filmami; od 26.23.1 bez kolejnych części
-  wpisanych serii (porównanie początków tytułów polskich i oryginalnych) i najwyżej jeden film z serii. Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
+  wpisanych serii (porównanie początków tytułów polskich i oryginalnych) i najwyżej jeden film z serii.
+  Od 26.24.0 najpierw dobrze oceniane i znane tytuły (filtr JustWatch `imdbScore`/`imdbVotes`: ≥ 6,5 i ≥ 20 tys.
+  głosów, potem ≥ 6,0 i ≥ 3 tys., na końcu bez progu; seriale – połowa głosów), ocena IMDb na karcie,
+  a ponowne „Znajdź” dla tej samej pary („Pokaż inne propozycje”) daje inne tytuły. Liczba kart jak w ustawieniu
+  telefonu (na TV domyślnie 5). Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
   serwisu. Zasady: `core/.../data/Tonight.kt` (ten sam algorytm co `shared/tonight.js`).
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz

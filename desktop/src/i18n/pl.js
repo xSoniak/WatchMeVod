@@ -328,6 +328,7 @@
     'Subscription only': 'Tylko w abonamencie',
     'Also rent and buy': 'Też wypożyczenie i kupno',
     'Find for us two': 'Znajdź dla nas dwojga',
+    'Show other suggestions': 'Pokaż inne propozycje',
     'Draw again': 'Losuj ponownie',
     'Draw': 'Losuj',
     'Action': 'Akcja',

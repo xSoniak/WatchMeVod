@@ -75,9 +75,14 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   filmu na wieczór, **tylko z platform zaznaczonych jako moje**. „Losuj” daje 5 tytułów według rodzaju
   (domyślnie filmy, albo seriale, albo oba), gatunku, lat produkcji, długości i „tylko w abonamencie”;
   „Dla dwojga” bierze po jednym tytule od każdej osoby i szuka 5 podobnych – najpierw tych podobnych do obu
-  („Pasuje obojgu”); bez kolejnych części wpisanych serii (od 26.23.1) i najwyżej jeden film z jednej serii. Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
+  („Pasuje obojgu”); bez kolejnych części wpisanych serii (od 26.23.1) i najwyżej jeden film z jednej serii.
+  Od 26.24.0 oba tryby najpierw dają dobrze oceniane i znane tytuły (IMDb ≥ 6,5 i ≥ 20 tys. głosów, potem ≥ 6,0
+  i ≥ 3 tys., dopiero na końcu dowolne), karty pokazują ocenę IMDb, „Pokaż inne propozycje” daje nowy zestaw
+  dla tych samych dwóch tytułów, a na telefonie ustawisz, ile kart daje jedno losowanie (3/5/10/15, domyślnie 5). Wyniki są talią kart: na wierzchu plakat, tytuł i krótki opis, kolejne wystają w prawo
   (przesuwasz palcem, strzałkami albo pilotem). Wybór karty otwiera film w serwisie. Dane: JustWatch
   (losowe tytuły i „podobne tytuły”); zasady są wspólne w `shared/tonight.js` i `android-tv/core/.../Tonight.kt`.
+- **Konta domowników na telefonie** (od 26.24.0): administrator zalogowany na telefonie ma w Ustawieniach kartę
+  „Konta domowników” – to samo co w panelu www: lista kont, dodanie konta, nowe hasło, usunięcie konta.
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
   poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię

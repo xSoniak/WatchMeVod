@@ -23,6 +23,9 @@ data class TonightFilter(
     val key: String get() = "$type|${genres.sorted().joinToString(",")}|$years|$length|$subscriptionOnly"
 }
 
+/** Próg jakości JustWatch: najniższa ocena IMDb i liczba głosów (serial – połowa głosów). */
+data class TonightQuality(val score: Double, val votes: Int)
+
 /** Karta w talii: tytuł, czy pasuje do obu wpisanych filmów (tryb „dla dwojga”) i oferta do otwarcia. */
 data class TonightCard(val title: Title, val both: Boolean = false, val offer: Provider? = null)
 
@@ -42,6 +45,16 @@ object Tonight {
     val LENGTHS: List<Pair<String, String>> = listOf(
         "any" to "Any length", "90" to "Up to 90 min", "120" to "Up to 2 h", "long" to "Over 2 h",
     )
+
+    /** Ile kart w talii (ustawienie telefonu), domyślnie 5. */
+    val COUNTS: List<Int> = listOf(3, 5, 10, 15)
+    const val DEFAULT_COUNT = 5
+
+    /**
+     * Progi jakości po kolei: najpierw dobrze oceniane i znane (IMDb ≥ 6,5, ≥ 20 tys. głosów), gdy to za mało –
+     * łagodniej (≥ 6,0, ≥ 3 tys.), na końcu bez progu. Dzięki temu losowanie nie podsuwa tytułów, których nikt nie zna.
+     */
+    val QUALITY: List<TonightQuality?> = listOf(TonightQuality(6.5, 20_000), TonightQuality(6.0, 3_000), null)
 
     /** Rodzaje ofert „w cenie” (abonament i za darmo) oraz wszystkie, gdy wolno też wypożyczyć/kupić. */
     private val INCLUDED = listOf(Kind.FLATRATE, Kind.FREE, Kind.ADS)
@@ -68,7 +81,7 @@ object Tonight {
     }
 
     /** TitleFilter dla JustWatch. [shortNames] to kody pakietów moich platform (np. nfx). */
-    fun filterJson(f: TonightFilter, shortNames: List<String>, withGenres: Boolean): JsonObject = buildJsonObject {
+    fun filterJson(f: TonightFilter, shortNames: List<String>, withGenres: Boolean, quality: TonightQuality? = null): JsonObject = buildJsonObject {
         putJsonArray("objectTypes") {
             when (f.type) {
                 "SHOW" -> add("SHOW")
@@ -81,6 +94,10 @@ object Tonight {
         if (withGenres && f.genres.isNotEmpty()) putJsonArray("genres") { f.genres.sorted().forEach { add(it) } }
         yearRange(f.years)?.let { r -> putJsonObject("releaseYear") { put("min", r.first); put("max", r.last) } }
         if (f.type == "MOVIE") runtimeRange(f.length)?.let { r -> putJsonObject("runtime") { put("min", r.first); put("max", r.last) } }
+        quality?.let { q ->
+            putJsonObject("imdbScore") { put("min", q.score) }
+            putJsonObject("imdbVotes") { put("min", if (f.type == "SHOW") q.votes / 2 else q.votes) }
+        }
     }
 
     /**
@@ -152,11 +169,12 @@ object Tonight {
      * 1) tytuły z obu list „podobne” (wyżej te wysoko na obu),
      * 2) tytuły, które mają wspólny gatunek z każdym z wpisanych filmów,
      * 3) reszta na zmianę z jednej i drugiej listy.
-     * Karty z grup 1 i 2 są oznaczone „Pasuje obojgu”.
+     * Karty z grup 1 i 2 są oznaczone „Pasuje obojgu”. Tytuły z [skip] (już pokazane przy tej parze)
+     * idą dopiero wtedy, gdy nowych jest za mało – kolejne „Pokaż inne” daje inne propozycje.
      */
     fun pair(
         a: List<Title>, b: List<Title>, f: TonightFilter, mine: Set<String>, exclude: Set<String>,
-        n: Int = 5, seeds: List<Title> = emptyList(),
+        n: Int = 5, seeds: List<Title> = emptyList(), skip: Set<String> = emptySet(),
     ): List<TonightCard> {
         fun clean(list: List<Title>) = list
             .filter { it.id !in exclude && keep(it, f, mine) && seeds.none { s -> sameSeries(it, s) } }
@@ -187,9 +205,12 @@ object Tonight {
                 out[t.id] = TonightCard(t, both = both, offer = bestOffer(t, mine, f.subscriptionOnly))
             }
         }
-        take(inBoth, true)
-        take(alternating.filter { fitsBoth(it) }, true)
-        take(alternating, false)
+        for (fresh in listOf(true, false)) {
+            fun pass(list: List<Title>) = if (fresh) list.filter { it.id !in skip } else list
+            take(pass(inBoth), true)
+            take(pass(alternating.filter { fitsBoth(it) }), true)
+            take(pass(alternating), false)
+        }
         return out.values.toList()
     }
 }

@@ -79,3 +79,30 @@ test('pair: bez kolejnych części wpisanych filmów, jeden tytuł z serii, gatu
   assert.deepEqual(out.map((c) => c.title.id), ['lotr1', 'div', 'maze', 'narnia']);
   assert.deepEqual(out.map((c) => c.both), [true, false, false, false]);
 });
+
+test('pair: „Pokaż inne propozycje” – już pokazane na końcu; progi jakości po kolei', async () => {
+  const f = T.normalizeFilter({});
+  const n = (id, name, original, genres = ['fnt']) => title(id, 'netflix', { title: name, originalTitle: original, genres });
+  const hp = n('hp1', 'Harry Potter i Kamień Filozoficzny', 'Harry Potter and the Philosopher\'s Stone', ['fnt', 'fml']);
+  const hg = n('hg1', 'Igrzyska śmierci', 'The Hunger Games', ['scf', 'act']);
+  const a = [n('lotr1', 'Władca Pierścieni: Drużyna Pierścienia', null, ['fnt', 'act']), n('lotr3', 'Władca Pierścieni: Powrót króla', null, ['fnt', 'act']),
+    n('narnia', 'Opowieści z Narnii', null, ['fnt', 'fml'])];
+  const b = [n('div', 'Niezgodna', 'Divergent', ['scf', 'act']), n('maze', 'Więzień labiryntu', 'The Maze Runner', ['scf', 'trl'])];
+  const next = T.pair(a, b, f, mine, new Set(['hp1', 'hg1']), 2, [hp, hg], new Set(['lotr1', 'div']));
+  assert.deepEqual(next.map((c) => c.title.id), ['lotr3', 'maze']);
+
+  // pairTiered: trzy progi (dobrze oceniane, łagodniej, bez progu); kolejne wywołanie – inne propozycje.
+  const asked = [];
+  const similar = async (id, q) => { asked.push(q && q.score); return id === 'hp1' ? a : b; };
+  const seen = new Set();
+  const first = await T.pairTiered(similar, 'hp1', 'hg1', f, mine, 2, [hp, hg], seen);
+  assert.deepEqual(first.map((c) => c.title.id), ['lotr1', 'div']);
+  assert.deepEqual(asked, [6.5, 6.5]);
+  const second = await T.pairTiered(similar, 'hp1', 'hg1', f, mine, 2, [hp, hg], seen);
+  assert.deepEqual(second.map((c) => c.title.id), ['lotr3', 'maze']);
+
+  const qf = T.filterJson(T.normalizeFilter({ type: 'SHOW' }), ['nfx'], true, T.QUALITY[0]);
+  assert.deepEqual([qf.imdbScore, qf.imdbVotes], [{ min: 6.5 }, { min: 10000 }]);
+  assert.equal(T.count('15'), 15);
+  assert.equal(T.count('7'), 5);
+});

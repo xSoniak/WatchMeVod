@@ -27,6 +27,8 @@ data class TvSettings(
     val continuePerService: Int = 3,
     /** Wyszukiwarka sprawdza też Plex/Jellyfin (tylko to urządzenie). */
     val searchLibrary: Boolean = true,
+    /** „Na wieczór”: ile kart w talii (3/5/10/15, tylko to urządzenie). */
+    val tonightCount: Int = Tonight.DEFAULT_COUNT,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -43,6 +45,11 @@ class Prefs(private val context: Context) {
         val pcName = stringPreferencesKey("syncPcName")
         val perService = intPreferencesKey("continuePerService")
         val searchLibrary = androidx.datastore.preferences.core.booleanPreferencesKey("searchLibrary")
+        val tonightCount = intPreferencesKey("tonightCount")
+    }
+
+    suspend fun setTonightCount(n: Int) {
+        context.store.edit { it[K.tonightCount] = n }
     }
 
     suspend fun setSearchLibrary(on: Boolean) {
@@ -64,6 +71,7 @@ class Prefs(private val context: Context) {
             sync = if (token != null && host != null) SyncLink(host, p[K.port] ?: 47800, token, p[K.pcName].orEmpty()) else null,
             continuePerService = (p[K.perService] ?: 3).coerceIn(1, 5),
             searchLibrary = p[K.searchLibrary] ?: true,
+            tonightCount = p[K.tonightCount]?.takeIf { it in Tonight.COUNTS } ?: Tonight.DEFAULT_COUNT,
         )
     }
 

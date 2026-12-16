@@ -56,7 +56,7 @@ enum class Screen { START, TONIGHT, SEARCH, SETTINGS }
 
 /**
  * Zakładka „Na wieczór”: losowanie z kryteriami albo „dla dwojga” (dwa wpisane tytuły → podobne do obu).
- * Wynik to talia do 5 kart; [index] = karta na wierzchu.
+ * Wynik to talia (domyślnie 5 kart, ustawienie 3/5/10/15); [index] = karta na wierzchu.
  */
 data class TonightState(
     val mode: String = "random",
@@ -70,6 +70,8 @@ data class TonightState(
     val suggestions: List<List<Title>> = listOf(emptyList(), emptyList()),
     val picked: List<Title?> = listOf(null, null),
     val suggesting: Int = -1,
+    /** Para tytułów, z której jest obecna talia „dla dwojga” – wtedy przycisk daje inne propozycje. */
+    val pairKey: String? = null,
 )
 
 
@@ -123,6 +125,7 @@ data class UiState(
     val cloud: CloudView? = null,
     /** Łączenie kodem w toku (telewizor): kod do pokazania i adres do kodu QR. */
     val link: LinkView? = null,
+    val users: UsersView = UsersView(),
 ) {
     /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów, plus własne strony. */
     val mine: Set<String> get() = (settings?.myPlatforms ?: installed.keys) + services.filter { it.custom }.map { it.id }
@@ -144,6 +147,19 @@ data class CloudView(
     val plex: LibSetup = LibSetup(),
     /** To urządzenie ma klucz konta (logowanie hasłem albo kod z hasłem). */
     val hasKey: Boolean = false,
+    /** Konto administratora: na telefonie karta „Konta domowników”. */
+    val admin: Boolean = false,
+    val userId: String? = null,
+)
+
+/** Karta „Konta domowników” (administrator): lista kont, trwa operacja, komunikat. */
+data class UsersView(
+    val list: List<app.watchmevod.core.data.AdminUser> = emptyList(),
+    val loaded: Boolean = false,
+    val busy: Boolean = false,
+    val message: String? = null,
+    /** Licznik dodanych kont – formularz się wtedy czyści. */
+    val added: Int = 0,
 )
 
 data class LibSetup(val local: String = "", val remote: String = "", val signedIn: Boolean = false)
@@ -167,6 +183,11 @@ data class CloudActions(
     val libraryForget: (id: String) -> Unit = {},
     /** Zapamiętane adresy (podpowiedź w polach po wylogowaniu). */
     val savedUrls: List<String>,
+    /** Konta domowników (administrator): odśwież listę, dodaj, nowe hasło, usuń. */
+    val usersLoad: () -> Unit = {},
+    val userAdd: (name: String, password: String, admin: Boolean) -> Unit = { _, _, _ -> },
+    val userPassword: (id: String, password: String) -> Unit = { _, _ -> },
+    val userDelete: (id: String) -> Unit = {},
 )
 
 fun limitPerService(items: List<ContinueItem>, max: Int): List<ContinueItem> {
@@ -483,6 +504,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private var suggestJob: Job? = null
     /** Tytuły już pokazane w losowaniu – kolejne „Losuj” ich nie powtarza (dopóki są inne). */
     private val tonightSeen = LinkedHashSet<String>()
+    /** Dla dwojga: propozycje już pokazane dla danej pary tytułów i kryteriów. */
+    private val pairSeen = HashMap<String, LinkedHashSet<String>>()
 
     private fun tonightUpdate(f: (TonightState) -> TonightState) = _state.update { it.copy(tonight = f(it.tonight)) }
 
@@ -506,15 +529,24 @@ class AppState(app: Application) : AndroidViewModel(app) {
         }
         tonightJob?.cancel()
         tonightUpdate { it.copy(loading = true, error = null) }
+        val n = s.settings?.tonightCount ?: Tonight.DEFAULT_COUNT
         tonightJob = viewModelScope.launch {
             try {
-                val found = justWatch.discover(f, packages, (1..1_000_000).random(), s.settings?.region ?: "PL", s.settings?.language ?: "pl-PL")
-                var deck = Tonight.deck(found, f, s.mine, skip = tonightSeen)
-                if (deck.size < 5) deck = (deck + Tonight.deck(found, f, s.mine)).distinctBy { it.title.id }.take(5)
+                val country = s.settings?.region ?: "PL"
+                val language = s.settings?.language ?: "pl-PL"
+                val seed = (1..1_000_000).random()
+                // Najpierw dobrze oceniane i znane tytuły; łagodniejszy próg tylko, gdy nowych jest za mało.
+                var found = emptyList<Title>()
+                for (q in Tonight.QUALITY) {
+                    found = (found + justWatch.discover(f, packages, seed, country, language, q, first = maxOf(40, n * 4))).distinctBy { it.id }
+                    if (Tonight.deck(found, f, s.mine, n, tonightSeen).size >= n) break
+                }
+                var deck = Tonight.deck(found, f, s.mine, n, skip = tonightSeen)
+                if (deck.size < n) deck = (deck + Tonight.deck(found, f, s.mine, n)).distinctBy { it.title.id }.take(n)
                 deck.forEach { tonightSeen.add(it.title.id) }
                 while (tonightSeen.size > 300) tonightSeen.remove(tonightSeen.first())
                 tonightUpdate {
-                    it.copy(loading = false, deck = deck, index = 0,
+                    it.copy(loading = false, deck = deck, index = 0, pairKey = null,
                         error = if (deck.isEmpty()) tr("Nothing matches on your platforms – loosen the criteria.") else null)
                 }
             } catch (e: JustWatchException) {
@@ -573,13 +605,28 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val language = s.settings?.language ?: "pl-PL"
         tonightJob?.cancel()
         tonightUpdate { it.copy(loading = true, error = null) }
+        val n = s.settings?.tonightCount ?: Tonight.DEFAULT_COUNT
+        val key = pairKey(a, b, f)!!
+        val seen = pairSeen.getOrPut(key) { LinkedHashSet() }
         tonightJob = viewModelScope.launch {
             try {
-                val la = async { justWatch.similar(a.id, f, packages, country, language) }
-                val lb = async { justWatch.similar(b.id, f, packages, country, language) }
-                val deck = Tonight.pair(la.await(), lb.await(), f, s.mine, setOf(a.id, b.id), seeds = listOf(a, b))
+                // Podobne z progiem jakości; gdy nowych propozycji za mało – dobierane z łagodniejszym progiem.
+                var la = emptyList<Title>()
+                var lb = emptyList<Title>()
+                var deck = emptyList<TonightCard>()
+                for (q in Tonight.QUALITY) {
+                    val xa = async { justWatch.similar(a.id, f, packages, country, language, q) }
+                    val xb = async { justWatch.similar(b.id, f, packages, country, language, q) }
+                    la = (la + xa.await()).distinctBy { it.id }
+                    lb = (lb + xb.await()).distinctBy { it.id }
+                    deck = Tonight.pair(la, lb, f, s.mine, setOf(a.id, b.id), n, listOf(a, b), seen)
+                    if (deck.count { it.title.id !in seen } >= n) break
+                }
+                // Wszystko już było: zaczynamy od nowa.
+                if (deck.none { it.title.id !in seen }) seen.clear()
+                deck.forEach { seen.add(it.title.id) }
                 tonightUpdate {
-                    it.copy(loading = false, deck = deck, index = 0,
+                    it.copy(loading = false, deck = deck, index = 0, pairKey = if (deck.isEmpty()) null else pairKey(a, b, f),
                         error = if (deck.isEmpty()) tr("Nothing similar on your platforms – try other titles or criteria.") else null)
                 }
             } catch (e: JustWatchException) {
@@ -587,6 +634,12 @@ class AppState(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    /** Klucz pary do porównania na ekranie: te same tytuły i kryteria = „Pokaż inne propozycje”. */
+    fun pairKey(a: Title?, b: Title?, f: TonightFilter): String? =
+        if (a == null || b == null) null else listOf(a.id, b.id).sorted().joinToString("|") + "|" + f.key
+
+    fun setTonightCount(n: Int) = viewModelScope.launch { prefs.setTonightCount(n) }
 
     fun openTonight(card: TonightCard) {
         val offer = card.offer ?: return toast(tr("{name}: not on your platforms.", "name" to card.title.title))
@@ -861,7 +914,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         fun setup(id: String) = cloud.libraryUrls(id).let { (l, r) -> LibSetup(l, r, cloud.sealedLogin("lib:$id") != null) }
         return CloudView(
             d.serverName ?: "WatchMeVod Sync", d.userName.orEmpty(), d.urls, cloud.usingUrl, d.lastSync, cloud.hasLibrary(),
-            setup("jellyfin"), setup("plex"), vault.exists(),
+            setup("jellyfin"), setup("plex"), vault.exists(), d.admin == true, d.userId,
         )
     }
 
@@ -873,6 +926,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
             val p = prefs.get()
             val remote = cloud.sync(LocalSettings(p.myPlatforms, p.region, p.language, p.continuePerService, p.updatedAt))
             prefs.applyCloud(remote)
+            // Urządzenie zalogowane przed 26.24.0 nie wie, czy konto to administrator.
+            if (cloud.data.admin == null) runCatching { cloud.refreshMe() }
             _state.update {
                 it.copy(cont = cloud.continueList(libCont.map { c -> c.item }), cloud = cloudView(), syncBusy = false, services = allServices(),
                     cloudMessage = if (quiet) it.cloudMessage else tr("Settings match the server."))
@@ -1010,7 +1065,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun cloudLogout() = viewModelScope.launch {
         cloud.logout()
         vault.clear()
-        _state.update { it.copy(cloud = null, services = allServices(), cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
+        _state.update { it.copy(cloud = null, users = UsersView(), services = allServices(), cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
     }
 
     /** Adresy, z którymi łączy się synchronizacja (serwer i komputer) – do zgody na sieć lokalną. */
@@ -1021,6 +1076,46 @@ class AppState(app: Application) : AndroidViewModel(app) {
         val text = tr("Without the “Nearby devices” permission (local network) this device can’t connect to an address on your home network – only the domain address is left. You can turn the permission on in system settings: Apps → WatchMeVod → Permissions.")
         _state.update { it.copy(cloudMessage = text, syncMessage = text) }
     }
+
+    // ---------- konta domowników (administrator) ----------
+
+    private fun usersUpdate(f: (UsersView) -> UsersView) = _state.update { it.copy(users = f(it.users)) }
+
+    /** Wykonuje operację na kontach i odświeża listę; [done] = komunikat po sukcesie. */
+    private fun usersRun(done: String?, added: Boolean = false, op: suspend () -> Unit) = viewModelScope.launch {
+        usersUpdate { it.copy(busy = true, message = null) }
+        try {
+            op()
+            val list = cloud.users()
+            usersUpdate { it.copy(list = list, loaded = true, busy = false, message = done, added = it.added + if (added) 1 else 0) }
+        } catch (e: CloudException) {
+            if (e.code == "forbidden") runCatching { cloud.refreshMe() }
+            usersUpdate { it.copy(busy = false, message = e.text) }
+            _state.update { it.copy(cloud = cloudView()) }
+        }
+    }
+
+    fun usersLoad() = usersRun(null) {}
+
+    fun userAdd(name: String, password: String, admin: Boolean) {
+        if (name.isBlank() || password.length < 8) {
+            usersUpdate { it.copy(message = tr("Enter a name and a password of at least 8 characters.")) }
+            return
+        }
+        usersRun(tr("Account added: {name}. Sign in with it on the other person’s phone, TV or computer.", "name" to name.trim()), added = true) {
+            cloud.addUser(name, password, admin)
+        }
+    }
+
+    fun userPassword(id: String, password: String) {
+        if (password.length < 8) {
+            usersUpdate { it.copy(message = tr("The password needs at least 8 characters.")) }
+            return
+        }
+        usersRun(tr("Password changed.")) { cloud.setUserPassword(id, password) }
+    }
+
+    fun userDelete(id: String) = usersRun(tr("Account deleted.")) { cloud.deleteUser(id) }
 
     fun cloudActions() = CloudActions(
         login = ::cloudLogin,
@@ -1034,5 +1129,9 @@ class AppState(app: Application) : AndroidViewModel(app) {
         plexConnect = ::plexConnect,
         plexCancel = ::plexCancel,
         savedUrls = cloud.data.urls,
+        usersLoad = { usersLoad() },
+        userAdd = ::userAdd,
+        userPassword = ::userPassword,
+        userDelete = { userDelete(it) },
     )
 }

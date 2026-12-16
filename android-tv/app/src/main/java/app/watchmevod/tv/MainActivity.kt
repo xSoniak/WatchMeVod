@@ -57,6 +57,7 @@ class MainActivity : ComponentActivity() {
                                 mode = app::tonightMode, filter = app::tonightFilter, draw = app::tonightDraw,
                                 query = app::tonightQuery, suggest = app::tonightSuggest, pick = app::tonightPick,
                                 pair = app::tonightPair, index = app::tonightIndex, open = app::openTonight,
+                                pairKey = app::pairKey,
                             ),
                             onNav = app::show,
                         )

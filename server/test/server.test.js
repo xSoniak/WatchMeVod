@@ -284,11 +284,21 @@ test('Na wieczór: losowanie i „dla dwojga” tylko z moich platform', async (
   assert.deepEqual(r.body.cards.map((c) => c.title.id), ['tm1', 'tm3'], 'Disney+ nie jest moje');
   assert.equal(r.body.cards[0].offer.serviceId, 'netflix');
   assert.deepEqual(r.body.cards[0].title.genres, ['drm']);
-  const q = calls.find((c) => c.query.includes('WmvTonight')).variables.filter;
-  assert.deepEqual(q, { objectTypes: ['MOVIE'], packages: ['nfx'], monetizationTypes: ['FLATRATE', 'FREE', 'ADS'], genres: ['drm'], releaseYear: { min: 2010, max: 2019 }, runtime: { min: 1, max: 120 } });
+  // Najpierw dobrze oceniane (IMDb), potem łagodniej, na końcu bez progu – bo nowych było za mało.
+  const qs = calls.filter((c) => c.query.includes('WmvTonight')).map((c) => c.variables.filter);
+  const base = { objectTypes: ['MOVIE'], packages: ['nfx'], monetizationTypes: ['FLATRATE', 'FREE', 'ADS'], genres: ['drm'], releaseYear: { min: 2010, max: 2019 }, runtime: { min: 1, max: 120 } };
+  assert.deepEqual(qs, [
+    { ...base, imdbScore: { min: 6.5 }, imdbVotes: { min: 20000 } },
+    { ...base, imdbScore: { min: 6 }, imdbVotes: { min: 3000 } },
+    base,
+  ]);
+  assert.equal((await s.call('GET', '/v2/web/tonight?mine=netflix&n=3', undefined, token)).body.cards.length, 2, 'liczba kart z n (3/5/10/15)');
 
   const p = await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=tm20', undefined, token);
   assert.deepEqual(p.body.cards.map((c) => [c.title.id, c.both]), [['tm6', true], ['tm5', false], ['tm7', false]], 'wspólne pierwsze, bez wpisanych');
+  // „Pokaż inne propozycje”: te same tytuły – już pokazane idą na koniec (tu wszystkie, więc od nowa).
+  const p2 = await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=tm20', undefined, token);
+  assert.equal(p2.body.cards.length, 3);
   assert.equal((await s.call('GET', '/v2/web/tonight?mine=netflix&a=tm10&b=x%27', undefined, token)).status, 400);
 });
 

@@ -18,6 +18,14 @@ const YEARS = [
 ];
 const LENGTHS = [['any', 'Any length'], ['90', 'Up to 90 min'], ['120', 'Up to 2 h'], ['long', 'Over 2 h']];
 
+// Ile kart w talii (ustawienie telefonu; komputer i panel – domyślnie 5).
+const COUNTS = [3, 5, 10, 15];
+const DEFAULT_COUNT = 5;
+
+// Progi jakości po kolei: najpierw dobrze oceniane i znane (IMDb ≥ 6,5, ≥ 20 tys. głosów), gdy to za mało –
+// łagodniej (≥ 6,0, ≥ 3 tys.), na końcu bez progu – żeby nie podsuwać tytułów, których nikt nie zna.
+const QUALITY = [{ score: 6.5, votes: 20000 }, { score: 6.0, votes: 3000 }, null];
+
 const YEAR_RANGE = { 2020: [2020, 2100], 2010: [2010, 2019], 2000: [2000, 2009], 1990: [1990, 1999], old: [1880, 1989] };
 const RUNTIME_RANGE = { 90: [1, 90], 120: [1, 120], long: [121, 1000] };
 
@@ -29,6 +37,7 @@ const MONETIZATION = { flatrate: 'FLATRATE', free: 'FREE', ads: 'ADS', rent: 'RE
 const NODE = `id objectType
       content(country: $country, language: $language) {
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
+        scoring { imdbScore }
       }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
@@ -69,8 +78,8 @@ function kinds(subscriptionOnly) {
   return subscriptionOnly ? INCLUDED : [...INCLUDED, ...PAID];
 }
 
-// TitleFilter dla JustWatch. shortNames – kody pakietów moich platform (np. nfx).
-function filterJson(f, shortNames, withGenres) {
+// TitleFilter dla JustWatch. shortNames – kody pakietów moich platform (np. nfx); quality – próg z QUALITY.
+function filterJson(f, shortNames, withGenres, quality = null) {
   const out = {
     objectTypes: f.type === 'SHOW' ? ['SHOW'] : f.type === 'BOTH' ? ['MOVIE', 'SHOW'] : ['MOVIE'],
     packages: [...new Set(shortNames)].sort(),
@@ -81,6 +90,10 @@ function filterJson(f, shortNames, withGenres) {
   if (y) out.releaseYear = { min: y[0], max: y[1] };
   const r = RUNTIME_RANGE[f.length];
   if (f.type === 'MOVIE' && r) out.runtime = { min: r[0], max: r[1] };
+  if (quality) {
+    out.imdbScore = { min: quality.score };
+    out.imdbVotes = { min: f.type === 'SHOW' ? Math.floor(quality.votes / 2) : quality.votes };
+  }
   return out;
 }
 
@@ -149,8 +162,9 @@ const sameSeries = (a, b) => names(a).some((x) => names(b).some((y) => sameWords
 
 // Dla dwojga: bez innych części serii wpisanych filmów (seeds) i najwyżej jeden tytuł z serii. Kolejność:
 // 1) z obu list „podobne” (wyżej te wysoko na obu), 2) z gatunkiem wspólnym z każdym z wpisanych filmów,
-// 3) reszta na zmianę z każdej listy. Grupy 1 i 2 mają znak „Pasuje obojgu”.
-function pair(a, b, f, mine, exclude, n = 5, seeds = []) {
+// 3) reszta na zmianę z każdej listy. Grupy 1 i 2 mają znak „Pasuje obojgu”. Tytuły ze skip (już pokazane
+// przy tej parze) idą dopiero wtedy, gdy nowych jest za mało – kolejne „Pokaż inne” daje inne propozycje.
+function pair(a, b, f, mine, exclude, n = 5, seeds = [], skip = new Set()) {
   const clean = (list) => {
     const s = new Set();
     return list.filter((t) => !exclude.has(t.id) && keep(t, f, mine) && !seeds.some((x) => sameSeries(t, x)) && !s.has(t.id) && s.add(t.id));
@@ -175,11 +189,53 @@ function pair(a, b, f, mine, exclude, n = 5, seeds = []) {
       out.set(t.id, card(t, f, mine, both));
     }
   };
-  take(inBoth, true);
-  take(alternating.filter(fitsBoth), true);
-  take(alternating, false);
+  for (const fresh of [true, false]) {
+    const pass = (list) => (fresh ? list.filter((t) => !skip.has(t.id)) : list);
+    take(pass(inBoth), true);
+    take(pass(alternating.filter(fitsBoth)), true);
+    take(pass(alternating), false);
+  }
   return [...out.values()];
 }
+
+const uniq = (list) => {
+  const s = new Set();
+  return list.filter((t) => !s.has(t.id) && s.add(t.id));
+};
+
+// Losowanie z progami jakości: discover(quality) daje tytuły; łagodniejszy próg tylko, gdy nowych jest za mało.
+// seen – tytuły już pokazane (uzupełniane, najwyżej 300).
+async function drawTiered(discover, f, mine, n, seen) {
+  let found = [];
+  for (const q of QUALITY) {
+    found = uniq([...found, ...(await discover(q))]);
+    if (deck(found, f, mine, n, seen).filter((c) => !seen.has(c.title.id)).length >= n) break;
+  }
+  const cards = deck(found, f, mine, n, seen);
+  for (const c of cards) seen.add(c.title.id);
+  while (seen.size > 300) seen.delete(seen.values().next().value);
+  return cards;
+}
+
+// Dla dwojga z progami jakości: similar(id, quality) daje „podobne”; seen – już pokazane przy tej parze
+// (gdy pokazano wszystko, zaczyna od nowa).
+async function pairTiered(similar, a, b, f, mine, n, seeds, seen) {
+  let la = [];
+  let lb = [];
+  let cards = [];
+  for (const q of QUALITY) {
+    const [xa, xb] = await Promise.all([similar(a, q), similar(b, q)]);
+    la = uniq([...la, ...xa]);
+    lb = uniq([...lb, ...xb]);
+    cards = pair(la, lb, f, mine, new Set([a, b]), n, seeds, seen);
+    if (cards.filter((c) => !seen.has(c.title.id)).length >= n) break;
+  }
+  if (!cards.some((c) => !seen.has(c.title.id))) seen.clear();
+  for (const c of cards) seen.add(c.title.id);
+  return cards;
+}
+
+const count = (v) => (COUNTS.includes(Number(v)) ? Number(v) : DEFAULT_COUNT);
 
 // Pola „Na wieczór” z węzła JustWatch (dokłada je do tytułu w formacie wyszukiwarki).
 function extras(node) {
@@ -187,10 +243,11 @@ function extras(node) {
   return {
     genres: (c.genres || []).map((g) => g?.shortName).filter(Boolean),
     runtime: Number(c.runtime) > 0 ? Number(c.runtime) : null,
+    imdb: Number(c.scoring?.imdbScore) > 0 ? Number(c.scoring.imdbScore) : null,
   };
 }
 
 module.exports = {
-  GENRES, TYPES, YEARS, LENGTHS, DISCOVER, SIMILAR, SHORT_NAMES,
-  normalizeFilter, sameSeries, filterJson, bestOffer, keep, deck, pair, extras, kinds,
+  GENRES, TYPES, YEARS, LENGTHS, COUNTS, DEFAULT_COUNT, QUALITY, DISCOVER, SIMILAR, SHORT_NAMES,
+  normalizeFilter, sameSeries, filterJson, bestOffer, keep, deck, pair, extras, kinds, drawTiered, pairTiered, count,
 };

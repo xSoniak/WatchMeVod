@@ -54,6 +54,7 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     ? require(path.join(path.dirname(servicesFile), 'tonight.js')) : null;
   const jw = new JustWatch({ servicesFile, tonight, fetchImpl, now });
   const tonightSeen = new Map(); // userId -> ostatnio pokazane tytuły (żeby kolejne losowanie dało inne)
+  const pairSeen = new Map(); // userId|para|kryteria -> propozycje „dla dwojga” już pokazane
   const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
 
   // Wersja w przeglądarce: zapytania do JustWatch tylko dla zalogowanych, najwyżej 30 na minutę.
@@ -312,21 +313,24 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       });
       const country = q.get('country');
       const language = q.get('language');
+      const n = tonight.count(q.get('n'));
       const [a, b] = [q.get('a'), q.get('b')].map((x) => (x && /^[a-z]{1,4}\d{1,12}$/i.test(x) ? x : null));
       if (q.get('a') || q.get('b')) {
         if (!a || !b) throw new HttpError(400, 'bad_title');
-        const [la, lb] = await Promise.all([jw.similar(a, f, packages, country, language), jw.similar(b, f, packages, country, language)]);
         // Wpisane tytuły (ta/oa/ga, tb/ob/gb) – żeby nie proponować kolejnych części tych samych serii.
         const seed = (s) => ({ title: String(q.get('t' + s) || '').slice(0, 200), originalTitle: String(q.get('o' + s) || '').slice(0, 200), genres: list('g' + s).slice(0, 20) });
-        return { cards: tonight.pair(la, lb, f, mine, new Set([a, b]), 5, [seed('a'), seed('b')]) };
+        // Już pokazane propozycje tej pary (i kryteriów) – kolejne zapytanie daje inne.
+        const { user } = auth(req);
+        const key = `${user.id}|${[a, b].sort().join('|')}|${JSON.stringify(f)}`;
+        if (!pairSeen.has(key)) pairSeen.set(key, new Set());
+        while (pairSeen.size > 500) pairSeen.delete(pairSeen.keys().next().value);
+        const cards = await tonight.pairTiered((id, qq) => jw.similar(id, f, packages, country, language, qq), a, b, f, mine, n, [seed('a'), seed('b')], pairSeen.get(key));
+        return { cards };
       }
       const { user } = auth(req);
       const seen = tonightSeen.get(user.id) || new Set();
-      const cards = tonight.deck(await jw.discover(f, packages, country, language), f, mine, 5, seen);
-      for (const c of cards) seen.add(c.title.id);
-      while (seen.size > 300) seen.delete(seen.values().next().value);
       tonightSeen.set(user.id, seen);
-      return { cards };
+      return { cards: await tonight.drawTiered((qq) => jw.discover(f, packages, country, language, qq, Math.max(40, n * 4)), f, mine, n, seen) };
     })],
 
     ['GET', /^\/v2\/web\/icons$/, (req) => viaJustWatch(req, async (q) => ({ icons: await jw.icons(q.get('country')) }))],

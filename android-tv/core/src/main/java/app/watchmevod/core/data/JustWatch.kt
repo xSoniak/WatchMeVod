@@ -36,6 +36,8 @@ data class Title(
     /** Kody gatunków JustWatch (np. „cmy”), czas trwania w minutach – do zakładki „Na wieczór”. */
     val genres: List<String> = emptyList(),
     val runtime: Int? = null,
+    /** Ocena IMDb (np. 7.5), gdy JustWatch ją zna. */
+    val imdb: Double? = null,
 )
 
 class JustWatchException(message: String) : Exception(message)
@@ -69,31 +71,37 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
      * technicalName pakietów; JustWatch filtruje po shortName, więc są tłumaczone przez [shortNames].
      * Wynik i tak trzeba przesiać po stronie aplikacji (Tonight.keep) – filtr platform JustWatch bywa luźny.
      */
-    suspend fun discover(f: TonightFilter, packages: Collection<String>, seed: Int, country: String, language: String): List<Title> {
+    suspend fun discover(
+        f: TonightFilter, packages: Collection<String>, seed: Int, country: String, language: String,
+        quality: TonightQuality? = null, first: Int = 40,
+    ): List<Title> {
         val lang = language.substringBefore('-')
         val short = shortNames(country)
         val vars = buildJsonObject {
-            put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = true))
+            put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = true, quality = quality))
             put("country", country)
             put("language", lang)
-            put("first", 40)
+            put("first", first.coerceIn(1, 100))
             put("seed", seed)
             putJsonObject("offers") { put("bestOnly", false) }
         }
         return parseSearch(gql(DISCOVER, vars), services(), "popularTitles")
     }
 
-    /** Tytuły podobne do [id] (lista JustWatch „podobne”), z tym samym filtrem platform. */
-    suspend fun similar(id: String, f: TonightFilter, packages: Collection<String>, country: String, language: String): List<Title> {
+    /** Tytuły podobne do [id] (lista JustWatch „podobne”, do 100), z tym samym filtrem platform i progiem jakości. */
+    suspend fun similar(
+        id: String, f: TonightFilter, packages: Collection<String>, country: String, language: String,
+        quality: TonightQuality? = null,
+    ): List<Title> {
         val lang = language.substringBefore('-')
         val short = shortNames(country)
-        return cached("sim:$country:$lang:$id:${f.key}:${packages.sorted().joinToString(",")}") {
+        return cached("sim:$country:$lang:$id:${f.key}:$quality:${packages.sorted().joinToString(",")}") {
             val vars = buildJsonObject {
                 put("id", id)
-                put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = false))
+                put("filter", Tonight.filterJson(f, packages.mapNotNull { short[it] }, withGenres = false, quality = quality))
                 put("country", country)
                 put("language", lang)
-                put("first", 40)
+                put("first", 100)
                 putJsonObject("offers") { put("bestOnly", false) }
             }
             val node = gql(SIMILAR, vars)["node"] as? JsonObject ?: JsonObject(emptyMap())
@@ -187,6 +195,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             id objectType
             content(country: ${'$'}country, language: ${'$'}language) {
               title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
+              scoring { imdbScore }
             }
             offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
               monetizationType presentationType standardWebURL
@@ -245,6 +254,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                     providers = Offers.group(services, offers),
                     genres = (c["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("shortName") },
                     runtime = c.str("runtime")?.toIntOrNull()?.takeIf { it > 0 },
+                    imdb = (c["scoring"] as? JsonObject)?.str("imdbScore")?.toDoubleOrNull()?.takeIf { it > 0 },
                 )
             }
         }

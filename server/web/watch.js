@@ -906,7 +906,7 @@ function tnCard(c, i) {
   const genre = (g) => { const n = TN.opts?.genres.find(([k]) => k === g)?.[1]; return n ? t(n) : null; };
   const body = el('div', 'body');
   if (c.both) body.append(el('span', 'tn-both', t('Suits you both')));
-  body.append(el('h3', null, r.title), el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
+  body.append(el('h3', null, r.title), el('div', 'sub', [r.imdb ? `IMDb ${Number(r.imdb).toFixed(1)}` : '', r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
     ...(r.genres || []).slice(0, 3).map(genre)].filter(Boolean).join(' · ')));
   if (r.overview) body.append(el('p', 'overview', r.overview));
   if (c.offer) {
@@ -926,6 +926,8 @@ function tnCard(c, i) {
 function renderTonightDeck() {
   const box = $('#tn-deck');
   if (!box) return;
+  const go = $('#tn-go');
+  if (go) go.textContent = tnGoLabel();
   box.textContent = '';
   if (TN.loading) return box.append(el('p', 'muted', TN.mode === 'pair' ? t('Looking for titles you both may like…') : t('Drawing…')));
   if (TN.error) return box.append(el('p', 'err', TN.error));
@@ -945,12 +947,21 @@ function renderTonightDeck() {
   box.append(stack, nav);
 }
 
+// Para tytułów i kryteria – ta sama co przy obecnej talii: przycisk daje inne propozycje.
+const tnPairKey = () => (TN.picked[0] && TN.picked[1] ? [TN.picked[0].id, TN.picked[1].id].sort().join('|') + JSON.stringify(TN.filter) : null);
+
+function tnGoLabel() {
+  if (TN.mode !== 'pair') return TN.deck.length ? t('Draw again') : t('Draw');
+  return TN.deck.length && TN.pairKey && TN.pairKey === tnPairKey() ? t('Show other suggestions') : t('Find for us two');
+}
+
 async function tonightRun() {
   if (TN.mode === 'pair' && !(TN.picked[0] && TN.picked[1])) {
     TN.error = t('Pick both titles first.');
     return renderTonightDeck();
   }
   const my = ++TN.seq;
+  const pairKey = TN.mode === 'pair' ? tnPairKey() : null;
   Object.assign(TN, { loading: true, error: '', deck: [], index: 0 });
   renderTonightDeck();
   const p = prefs();
@@ -971,6 +982,7 @@ async function tonightRun() {
     const d = await api('GET', `/v2/web/tonight?${q}`);
     if (my !== TN.seq) return;
     TN.deck = d.cards;
+    TN.pairKey = TN.deck.length ? pairKey : null;
     if (!TN.deck.length) TN.error = t('Nothing found on your platforms – loosen the criteria.');
   } catch (e) {
     if (my !== TN.seq) return;
@@ -1015,7 +1027,7 @@ async function renderTonight() {
   if (f.type === 'MOVIE') box.append(tnChips(t('Length'), tr(o.lengths), (k) => f.length === k, (k) => (f.length = k)));
   box.append(tnChips(t('Offers'), [['sub', t('Subscription only')], ['all', t('Also rent and buy')]],
     (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub')));
-  const go = el('button', 'primary', TN.mode === 'pair' ? t('Find for us two') : TN.deck.length ? t('Draw again') : t('Draw'));
+  const go = el('button', 'primary', tnGoLabel());
   go.id = 'tn-go';
   go.type = 'button';
   go.disabled = !mine.length;

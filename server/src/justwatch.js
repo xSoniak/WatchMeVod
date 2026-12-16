@@ -195,24 +195,24 @@ class JustWatch {
   }
 
   // Losowe tytuły z filtrem (bez pamięci podręcznej – za każdym razem inne).
-  async discover(filter, packages, country, language) {
+  async discover(filter, packages, country, language, quality = null, first = 40) {
     const loc = JustWatch.locale(country, language);
     const data = await this.gql(this.tonight.DISCOVER, {
-      filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), true),
-      ...loc, first: 40, seed: Math.floor(Math.random() * 1e6) + 1, offers: { bestOnly: false },
+      filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), true, quality),
+      ...loc, first: Math.min(100, first), seed: Math.floor(Math.random() * 1e6) + 1, offers: { bestOnly: false },
     });
     return this.titles(data?.popularTitles?.edges);
   }
 
-  // Podobne do tytułu (lista JustWatch), z tym samym filtrem platform.
-  async similar(id, filter, packages, country, language) {
+  // Podobne do tytułu (lista JustWatch, do 100), z tym samym filtrem platform i progiem jakości.
+  async similar(id, filter, packages, country, language, quality = null) {
     const loc = JustWatch.locale(country, language);
-    const key = `sim:${loc.country}:${loc.language}:${id}:${JSON.stringify(filter)}:${[...packages].sort()}`;
+    const key = `sim:${loc.country}:${loc.language}:${id}:${JSON.stringify(filter)}:${JSON.stringify(quality)}:${[...packages].sort()}`;
     return this.cached(key, async () => {
       const data = await this.gql(this.tonight.SIMILAR, {
         id: String(id),
-        filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), false),
-        ...loc, first: 40, offers: { bestOnly: false },
+        filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), false, quality),
+        ...loc, first: 100, offers: { bestOnly: false },
       });
       return this.titles(data?.node?.similarTitlesV2?.edges);
     });

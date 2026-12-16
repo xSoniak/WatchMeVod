@@ -46,6 +46,14 @@ class TonightTest {
         assertNull(s["runtime"])
         assertNull(s["genres"])
         assertEquals(5, s["monetizationTypes"]!!.jsonArray.size)
+        assertNull(s["imdbScore"])
+        // Próg jakości: ocena i liczba głosów IMDb (serial – połowa głosów).
+        val q = Tonight.filterJson(f, listOf("nfx"), withGenres = true, quality = Tonight.QUALITY[0])
+        assertEquals("6.5", q["imdbScore"]!!.jsonObject["min"]!!.jsonPrimitive.content)
+        assertEquals("20000", q["imdbVotes"]!!.jsonObject["min"]!!.jsonPrimitive.content)
+        val qs = Tonight.filterJson(f.copy(type = "SHOW"), listOf("nfx"), withGenres = true, quality = Tonight.QUALITY[0])
+        assertEquals("10000", qs["imdbVotes"]!!.jsonObject["min"]!!.jsonPrimitive.content)
+        assertNull(Tonight.QUALITY.last())
     }
 
     @Test
@@ -122,5 +130,26 @@ class TonightTest {
         // Bez kolejnych części Harry'ego Pottera i Igrzysk, jeden Władca Pierścieni; najpierw to, co ma gatunek z obu.
         assertEquals(listOf("lotr1", "div", "maze", "narnia"), deck.map { it.title.id })
         assertEquals(listOf(true, false, false, false), deck.map { it.both })
+    }
+
+    @Test
+    fun pairShowsOtherSuggestionsFirst() {
+        val hp = named("hp1", "Harry Potter i Kamień Filozoficzny", "Harry Potter and the Philosopher's Stone", listOf("fnt", "fml"))
+        val hg = named("hg1", "Igrzyska śmierci", "The Hunger Games", listOf("scf", "act"))
+        val a = listOf(
+            named("lotr1", "Władca Pierścieni: Drużyna Pierścienia", genres = listOf("fnt", "act")),
+            named("lotr3", "Władca Pierścieni: Powrót króla", genres = listOf("fnt", "act")),
+            named("narnia", "Opowieści z Narnii", genres = listOf("fnt", "fml")),
+        )
+        val b = listOf(
+            named("div", "Niezgodna", "Divergent", listOf("scf", "act")),
+            named("maze", "Więzień labiryntu", "The Maze Runner", listOf("scf", "trl")),
+        )
+        // Pokazane wcześniej (lotr1, div) idą na koniec: najpierw nowe propozycje.
+        val next = Tonight.pair(a, b, TonightFilter(), mine, setOf(hp.id, hg.id), 2, listOf(hp, hg), skip = setOf("lotr1", "div"))
+        assertEquals(listOf("lotr3", "maze"), next.map { it.title.id })
+        // Gdy nowych za mało, talię dopełniają już pokazane.
+        val all = Tonight.pair(a, b, TonightFilter(), mine, setOf(hp.id, hg.id), 5, listOf(hp, hg), skip = setOf("lotr1", "div", "maze", "narnia"))
+        assertEquals(listOf("lotr3", "div", "maze", "narnia"), all.map { it.title.id })
     }
 }

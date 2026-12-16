@@ -27,7 +27,13 @@ interfejs (Material 3 zamiast Compose for TV).
 - **Na wieczór** (od 26.23.0, zakładka z kostką): „Losuj” albo „Dla dwojga” jak na TV, tylko z moich platform.
   Kryteria to przewijane w bok rzędy pastylek. Talia kart: przesunięcie karty palcem z prawej do lewej pokazuje
   następną, z lewej do prawej – poprzednią (od 26.23.1; są też przyciski), dotknięcie otwiera film w aplikacji
-  serwisu. „Dla dwojga” od 26.23.1 pomija kolejne części wpisanych serii.
+  serwisu. „Dla dwojga” od 26.23.1 pomija kolejne części wpisanych serii. Od 26.24.0: najpierw dobrze oceniane
+  i znane tytuły (progi IMDb, ocena na karcie), „Pokaż inne propozycje” dla tej samej pary, a w Ustawieniach →
+  Na wieczór liczba kart w talii (3/5/10/15, domyślnie 5).
+- **Konta domowników** (od 26.24.0, tylko administrator serwera): Ustawienia → Konta domowników – lista kont,
+  dodanie konta (nazwa, hasło, opcjonalnie administrator), nowe hasło dla domownika, usunięcie konta
+  (`/v2/admin/users`, to samo co w panelu www). Urządzenie zalogowane przed 26.24.0 samo sprawdza przy
+  synchronizacji (`GET /v2/me`), czy konto to administrator.
 - **Udostępnij → WatchMeVod:** link albo tekst udostępniony z dowolnej aplikacji (np. „Obejrzyj
   „Lupin” w serwisie Netflix: https://…”) od razu uruchamia wyszukiwarkę z samym tytułem.
 - **Pasek na dole:** pastylkę zakładek można przeciągać palcem (wskaźnik jedzie za palcem, po puszczeniu

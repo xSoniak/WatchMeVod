@@ -77,10 +77,16 @@ and any browser through the sync server.
   by type (films by default, series or both), genre, years, length and "subscription only"; "For two" takes
   one title from each of you and finds 5 similar ones, putting those similar to both first ("Suits you both");
   other parts of the two series are left out (since 26.23.1) and the deck has at most one film per series.
+  Since 26.24.0 both draw well-rated, known titles first (IMDb 6.5+ with 20,000+ votes, then 6.0+ with 3,000+,
+  only then anything), cards show the IMDb rating, "Show other suggestions" gives a new set for the same two
+  titles, and on the phone you can set how many cards one draw gives (3/5/10/15, default 5).
   The results come as a deck of cards: the top card has the poster, title and a short description, the next
   ones peek out to the right (swipe, arrows or the remote). Picking the card opens the film in the service.
   Data: JustWatch (random titles and "similar titles"); the rules are shared in `shared/tonight.js` and
   `android-tv/core/.../Tonight.kt`.
+- **Household accounts on the phone** (since 26.24.0): an administrator signed in on the phone gets
+  Settings → Household accounts – the same as in the browser panel: list of accounts, add an account,
+  set a new password, remove an account.
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away
   from home. A TV links with a code or a QR code. Every device keeps a full copy and works without the server.

@@ -1027,7 +1027,7 @@ function tonightPairField(i) {
 function tonightCard(c, i) {
   const it = c.title;
   const s = c.offer?.serviceId && svc(c.offer.serviceId);
-  const meta = [it.year, it.type === 'tv' ? t('Series') : t('Movie'), it.runtime ? t('{n} min', { n: it.runtime }) : null,
+  const meta = [it.imdb ? `IMDb ${Number(it.imdb).toFixed(1)}` : null, it.year, it.type === 'tv' ? t('Series') : t('Movie'), it.runtime ? t('{n} min', { n: it.runtime }) : null,
     ...(it.genres || []).slice(0, 3).map((g) => {
       const name = tonightState.opts?.genres.find(([k]) => k === g)?.[1];
       return name ? t(name) : null;
@@ -1067,6 +1067,8 @@ function tonightGo(i) {
 function renderTonightDeck() {
   const wrap = $('#tn-deck');
   if (!wrap) return;
+  const go = $('#tn-go');
+  if (go) go.textContent = tonightGoLabel();
   const st = tonightState;
   if (st.loading) return wrap.replaceChildren(h('p', { class: 'muted' }, st.mode === 'pair' ? t('Looking for titles you both may like…') : t('Drawing…')));
   if (st.error) return wrap.replaceChildren(h('p', { class: 'tn-error' }, st.error));
@@ -1082,10 +1084,21 @@ function renderTonightDeck() {
   );
 }
 
+// Para tytułów i kryteria – ta sama co przy obecnej talii: przycisk daje inne propozycje.
+const tonightPairKey = (st) => (st.picked[0] && st.picked[1]
+  ? [st.picked[0].id, st.picked[1].id].sort().join('|') + JSON.stringify(st.filter) : null);
+
+function tonightGoLabel() {
+  const st = tonightState;
+  if (st.mode !== 'pair') return st.deck.length ? t('Draw again') : t('Draw');
+  return st.deck.length && st.pairKey && st.pairKey === tonightPairKey(st) ? t('Show other suggestions') : t('Find for us two');
+}
+
 async function tonightRun() {
   const st = tonightState;
   if (st.mode === 'pair' && !(st.picked[0] && st.picked[1])) return toast(t('Pick both titles first.'));
   const my = ++st.seq;
+  const pairKey = st.mode === 'pair' ? tonightPairKey(st) : null;
   Object.assign(st, { loading: true, error: '', deck: [], index: 0 });
   renderTonightDeck();
   $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -1097,6 +1110,7 @@ async function tonightRun() {
   if (res.error) st.error = res.error;
   else if (!res.cards.length) st.error = t('Nothing found on your platforms – loosen the criteria.');
   else st.deck = res.cards;
+  st.pairKey = st.deck.length ? pairKey : null;
   renderTonightDeck();
   if (st.deck.length) setTimeout(() => { $('.tn-card.top')?.focus(); $('#tn-deck')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 0);
 }
@@ -1130,7 +1144,7 @@ async function renderTonight() {
         (k) => f.subscriptionOnly === (k === 'sub'), (k) => (f.subscriptionOnly = k === 'sub'))),
     h('div', { class: 'tn-go' },
       h('button', { id: 'tn-go', class: 'search-go', disabled: !mine.length, onclick: tonightRun },
-        st.mode === 'pair' ? t('Find for us two') : st.deck.length ? t('Draw again') : t('Draw'))),
+        tonightGoLabel())),
     h('div', { id: 'tn-deck' }),
   ].filter(Boolean));
   renderTonightDeck();

@@ -51,6 +51,9 @@ data class CloudData(
     val token: String? = null,
     val deviceId: String? = null,
     val userName: String? = null,
+    /** Id konta i czy to administrator (null = jeszcze nie wiadomo – urządzenie zalogowane przed 26.24.0). */
+    val userId: String? = null,
+    val admin: Boolean? = null,
     val cursor: Long = 0,
     val offset: Long = 0,
     val first: Boolean = true,
@@ -76,6 +79,16 @@ data class ServerInfo(
 
 @Serializable
 data class CloudUser(val id: String = "", val name: String = "", val admin: Boolean = false)
+
+/** Konto domownika na liście administratora (`GET /v2/admin/users`). */
+@Serializable
+data class AdminUser(val id: String = "", val name: String = "", val admin: Boolean = false, val createdAt: Long = 0, val devices: Int = 0)
+
+@Serializable
+private data class AdminUsers(val users: List<AdminUser> = emptyList())
+
+@Serializable
+private data class MeResult(val user: CloudUser = CloudUser())
 
 @Serializable
 data class LoginResult(val token: String = "", val deviceId: String = "", val user: CloudUser = CloudUser(), val pending: Boolean = false, val key: JsonObject? = null)
@@ -108,6 +121,11 @@ class CloudException(val code: String, val status: Int = 0) : Exception(code) {
             "unauthorized" -> tr("The server signed this device out. Connect it again.")
             "bad_code" -> tr("No such code, or it has expired.")
             "expired" -> tr("The code has expired. Generate a new one.")
+            "bad_username" -> tr("The name may contain letters, digits, dots, dashes and underscores (up to 40).")
+            "weak_password" -> tr("The password needs at least 8 characters.")
+            "user_exists" -> tr("An account with this name already exists.")
+            "cannot_delete_self" -> tr("You can’t delete the account you are signed in with.")
+            "forbidden" -> tr("Only an administrator can do this.")
             else -> tr("The server answered with an error ({code}).", "code" to code)
         }
 }
@@ -447,7 +465,8 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         // Inny serwer albo konto: uzgadnianie od zera (ustawienia urządzenia zostają).
         val fresh = prev.serverId != info.serverId || prev.userName?.lowercase() != r.user.name.lowercase()
         val base = if (fresh) CloudData() else prev
-        save(base.copy(urls = urls, serverId = info.serverId, serverName = info.name, token = r.token, deviceId = r.deviceId, userName = r.user.name))
+        save(base.copy(urls = urls, serverId = info.serverId, serverName = info.name, token = r.token, deviceId = r.deviceId, userName = r.user.name,
+            userId = r.user.id.ifEmpty { null }, admin = r.user.admin))
     }
 
     suspend fun login(address: String, username: String, password: String, deviceName: String, kind: String) {
@@ -522,6 +541,28 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         val left = cur.pending.filter { p -> changes.none { it.k == p.k && it.t == p.t } }
         save(cur.copy(records = records + left.associateBy { it.k }, pending = left, cursor = res.cursor, offset = res.time - now(), first = false, lastSync = now()))
         return CloudRecords.remoteSettings(winners)
+    }
+
+    /** Kim jest to urządzenie (`GET /v2/me`): zapamiętuje id konta i czy to administrator. */
+    suspend fun refreshMe() {
+        val me = json.decodeFromString(MeResult.serializer(), call("GET", "/v2/me", null)).user
+        if (data.token != null) save(data.copy(userId = me.id.ifEmpty { null }, admin = me.admin, userName = me.name.ifEmpty { data.userName }))
+    }
+
+    // --- konta domowników (tylko administrator) ---
+    suspend fun users(): List<AdminUser> =
+        json.decodeFromString(AdminUsers.serializer(), call("GET", "/v2/admin/users", null)).users
+
+    suspend fun addUser(name: String, password: String, admin: Boolean) {
+        call("POST", "/v2/admin/users", """{"username":${JsonPrimitive(name.trim())},"password":${JsonPrimitive(password)},"admin":$admin}""")
+    }
+
+    suspend fun setUserPassword(id: String, password: String) {
+        call("POST", "/v2/admin/users/$id/password", """{"password":${JsonPrimitive(password)}}""")
+    }
+
+    suspend fun deleteUser(id: String) {
+        call("DELETE", "/v2/admin/users/$id", null)
     }
 
     fun continueList(library: List<ContinueItem> = emptyList()): List<ContinueItem> = CloudRecords.continueList(data.records, library = library)
