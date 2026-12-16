@@ -39,6 +39,7 @@ Każde urządzenie ma u siebie pełną kopię danych. Gdy serwer jest wyłączon
 | `WMV_PUBLIC_URLS` | – | adresy dla urządzeń po przecinku, np. `http://192.168.1.20:47800,https://wmv.example.com` |
 | `WMV_TRUST_PROXY` | `0` | `1`, gdy ruch z zewnątrz idzie przez Cloudflare Tunnel albo reverse proxy (limit logowań liczy się wtedy po prawdziwym adresie klienta) |
 | `WMV_NAME` | `WatchMeVod` | nazwa serwera pokazywana w aplikacjach |
+| `WMV_UPDATES` | `<WMV_DATA>/updates` | katalog z plikami aktualizacji aplikacji (sekcja „Aktualizacje aplikacji” niżej) |
 | `WMV_SHARED` | – | katalog z `services.json`, gdy kod uruchamiasz bez obrazu (wariant TrueNAS niżej) |
 
 ## TrueNAS SCALE 24.10 / 25.04
@@ -68,6 +69,16 @@ Najprostszy wariant nie wymaga budowania obrazu: oficjalny `node:22-alpine` uruc
 **Aktualizacja:** podmień pliki w `server/` i `shared/`, potem **Apps → watchmevod-sync → Restart**.
 
 Obraz można też zbudować na NAS-ie (`docker build -f server/Dockerfile -t watchmevod-sync:26.11.0 .` w katalogu repozytorium). Wtedy w YAML-u użyj `image: watchmevod-sync:26.11.0` i `pull_policy: never`. W takim wariancie wolumeny `server` i `shared` są zbędne.
+
+## Aktualizacje aplikacji
+
+Telewizor, telefon i komputer mają w Ustawieniach przycisk **Sprawdź aktualizację**. Nowe wersje pobierają z tego serwera, więc przy każdym wydaniu wgraj pliki z [GitHub Releases](https://github.com/xSoniak/WatchMeVod/releases) do katalogu `updates` w danych serwera (np. `/mnt/…/watchmevod-sync/data/updates`):
+
+- `WatchMeVod-TV-<wersja>.apk`
+- `WatchMeVod-Telefon-<wersja>.apk`
+- `WatchMeVod-<wersja>-x86_64.AppImage`
+
+Nazw nie zmieniaj, bo serwer po nich rozpoznaje aplikację i wersję. Wystarczy najnowsza wersja każdej aplikacji, starsze pliki możesz usuwać. Pliki muszą być czytelne dla użytkownika kontenera (np. 568 na TrueNAS). Restart nie jest potrzebny.
 
 ## Dostęp spoza domu (np. Cloudflare)
 
@@ -100,6 +111,7 @@ Zwykły rekord DNS z „pomarańczową chmurką” Cloudflare nie przepuści por
 - Panel www:
   - konta domowników dodaje i usuwa administrator;
   - reset hasła przez administratora usuwa zapisane logowania do serwisów, bo bez starego hasła nie da się ich odszyfrować.
+- Aktualizacje pobierają tylko zalogowane urządzenia. Aplikacja instaluje plik dopiero po zgodności sumy SHA-256 z tą podaną przez serwer, a Android dodatkowo sprawdza, czy APK ma ten sam podpis co zainstalowana wersja.
 - Kopia zapasowa: wystarczy katalog `data/`, np. snapshot datasetu.
 
 ## Rozwój

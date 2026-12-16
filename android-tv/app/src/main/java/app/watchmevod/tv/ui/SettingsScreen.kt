@@ -74,6 +74,8 @@ fun SettingsScreen(
     onUnpair: () -> Unit,
     cloud: CloudActions,
     onNav: (Screen) -> Unit,
+    onUpdateCheck: () -> Unit = {},
+    onUpdateInstall: () -> Unit = {},
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -177,6 +179,31 @@ fun SettingsScreen(
                 state.syncMessage?.let {
                     Spacer(Modifier.height(12.dp))
                     Text(it, fontSize = 14.sp, color = Wmv.cyan)
+                }
+            }
+        }
+        item {
+            // Aktualizacje z serwera synchronizacji: sprawdzenie, pobranie i instalacja (system pyta o zgodę).
+            val u = state.update
+            Card {
+                SectionTitle(tr("Updates"))
+                Text(
+                    tr("This TV: WatchMeVod {version}.", "version" to u.current.ifEmpty { BuildConfig.VERSION_NAME }) + " " +
+                        if (state.cloud != null) tr("New versions come from your sync server.")
+                        else tr("Updates come from your sync server – connect to it first."),
+                    fontSize = 14.sp, color = Wmv.muted,
+                )
+                if (state.cloud != null) {
+                    Spacer(Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Pill(if (u.busy) tr("Please wait…") else tr("Check for updates"), { if (!u.busy) onUpdateCheck() }, active = true)
+                        if (u.ready && !u.busy) Pill(tr("Install"), onUpdateInstall)
+                        u.progress?.let { p -> Text("${(p * 100).toInt()} %", fontSize = 16.sp, color = Wmv.text) }
+                    }
+                }
+                u.message?.let {
+                    Spacer(Modifier.height(10.dp))
+                    Text(it, fontSize = 15.sp, color = Wmv.cyan)
                 }
             }
         }

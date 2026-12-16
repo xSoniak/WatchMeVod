@@ -46,6 +46,14 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   a ponowne „Znajdź” dla tej samej pary („Pokaż inne propozycje”) daje inne tytuły. Liczba kart jak w ustawieniu
   telefonu (na TV domyślnie 5). Talia kart: strzałki w lewo/prawo przekładają karty, OK otwiera film w aplikacji
   serwisu. Zasady: `core/.../data/Tonight.kt` (ten sam algorytm co `shared/tonight.js`).
+- **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer
+  synchronizacji o najnowszy plik (`WatchMeVod-TV-<wersja>.apk`, `GET /v2/updates/tv`) i odpowiada „Masz najnowszą wersję”
+  albo pobiera nowszą, sprawdza SHA-256 i instaluje ją przez instalator systemu (`PackageInstaller`). Za pierwszym
+  razem trzeba zezwolić na „Instalowanie nieznanych aplikacji” (aplikacja otwiera ten ekran, potem „Zainstaluj”),
+  a każdą aktualizację potwierdzasz w oknie systemu; aplikacja zamyka się i otwierasz ją ponownie. Działa tylko
+  po połączeniu z serwerem; pliki wgrywa administrator ([server/README.md](../server/README.md#aktualizacje-aplikacji)).
+- **Górny pasek** (od 26.25.0): pastylka zakładek jest wyśrodkowana na ekranie i nie nachodzi na logo (przy długich
+  nazwach przesuwa się w prawo od logo).
 - **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
   „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www

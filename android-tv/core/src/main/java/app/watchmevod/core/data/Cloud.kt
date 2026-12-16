@@ -543,6 +543,40 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         return CloudRecords.remoteSettings(winners)
     }
 
+    /** Najnowsza wersja aplikacji [app] (tv | phone | pc) wgrana na serwer. */
+    suspend fun updateInfo(app: String): UpdateInfo =
+        json.decodeFromString(UpdateInfo.serializer(), call("GET", "/v2/updates/$app", null))
+
+    /** Pobiera plik wersji [version] do [dest] (adres, który ostatnio odpowiedział); [onProgress] = pobrane bajty. */
+    suspend fun downloadUpdate(app: String, version: String, dest: File, onProgress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+        val url = usingUrl ?: throw CloudException("network")
+        val client = remote.newBuilder().readTimeout(60, TimeUnit.SECONDS).build()
+        val req = Request.Builder().url("$url/v2/updates/$app/$version").header("Authorization", "Bearer ${data.token}").build()
+        try {
+            client.newCall(req).execute().use { res ->
+                if (!res.isSuccessful) throw CloudException("http_${res.code}", res.code)
+                dest.parentFile?.mkdirs()
+                val tmp = File(dest.path + ".part")
+                res.body.byteStream().use { input ->
+                    tmp.outputStream().use { out ->
+                        val buf = ByteArray(64 * 1024)
+                        var total = 0L
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n < 0) break
+                            out.write(buf, 0, n)
+                            total += n
+                            onProgress(total)
+                        }
+                    }
+                }
+                if (!tmp.renameTo(dest)) throw CloudException("network")
+            }
+        } catch (e: IOException) {
+            throw CloudException("network")
+        }
+    }
+
     /** Kim jest to urządzenie (`GET /v2/me`): zapamiętuje id konta i czy to administrator. */
     suspend fun refreshMe() {
         val me = json.decodeFromString(MeResult.serializer(), call("GET", "/v2/me", null)).user

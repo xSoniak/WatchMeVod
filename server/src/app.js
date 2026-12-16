@@ -13,6 +13,9 @@ const A = require('./auth');
 const { JustWatch, JustWatchError } = require('./justwatch');
 const { findSiteIcon } = require('./site-icon');
 const { publicUrl } = require('./net-guard');
+const { Updates } = require('./updates');
+
+const STREAM = Symbol('stream');
 
 const MAX_BODY = 4 * 1024 * 1024;
 const KINDS = new Set(['pc', 'tv', 'phone', 'web']);
@@ -39,7 +42,7 @@ class HttpError extends Error {
   }
 }
 
-function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now, fetchImpl = globalThis.fetch, urlGuard = publicUrl }) {
+function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod', publicUrls = [], trustProxy = false, webDir, sharedDir, now = Date.now, fetchImpl = globalThis.fetch, urlGuard = publicUrl }) {
   const db = new Db(dataDir);
   const limiter = new A.Limiter({ now });
   const links = new A.Links({ now });
@@ -56,6 +59,8 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
   const tonightSeen = new Map(); // userId -> ostatnio pokazane tytuły (żeby kolejne losowanie dało inne)
   const pairSeen = new Map(); // userId|para|kryteria -> propozycje „dla dwojga” już pokazane
   const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
+  // Pliki aplikacji do aktualizacji (wgrywane przy wydaniu): <dane>/updates.
+  const updates = new Updates(updatesDir || path.join(dataDir, 'updates'));
 
   // Wersja w przeglądarce: zapytania do JustWatch tylko dla zalogowanych, najwyżej 30 na minutę.
   async function viaJustWatch(req, fn) {
@@ -271,6 +276,19 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
       return { ...records.since(store, body.cursor), accepted, time: t, deviceId: dev.id };
     }],
 
+    // --- aktualizacje aplikacji (tv | phone | pc) ---
+    ['GET', /^\/v2\/updates\/(tv|phone|pc)$/, (req, _b, [app]) => {
+      auth(req);
+      const u = updates.latest(app);
+      return u ? { app, version: u.version, size: u.size, sha256: u.sha256, name: u.name } : { app, version: null };
+    }],
+    ['GET', /^\/v2\/updates\/(tv|phone|pc)\/(\d{1,4}\.\d{1,4}\.\d{1,4})$/, (req, _b, [app, ver]) => {
+      auth(req);
+      const f = updates.file(app, ver);
+      if (!f) throw new HttpError(404, 'not_found');
+      return { [STREAM]: f };
+    }],
+
     // --- administracja ---
     ['GET', /^\/v2\/admin\/users$/, (req) => {
       admin(req);
@@ -368,7 +386,23 @@ function createApp({ dataDir, version = '0.0.0', name = 'WatchMeVod', publicUrls
     }
     const body = req.method === 'GET' || req.method === 'DELETE' ? {} : await readJson(req);
     const params = p.match(route[1]).slice(1);
-    return send(res, 200, await route[2](req, body, params));
+    const out = await route[2](req, body, params);
+    if (out && out[STREAM]) return sendFile(res, out[STREAM]);
+    return send(res, 200, out);
+  }
+
+  // Plik aktualizacji strumieniem (AppImage ma ok. 150 MB – nie do pamięci).
+  function sendFile(res, f) {
+    res.writeHead(200, {
+      'content-type': f.type,
+      'content-length': f.size,
+      'content-disposition': `attachment; filename="${f.name}"`,
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+    });
+    const s = fs.createReadStream(f.file);
+    s.on('error', () => res.destroy());
+    s.pipe(res);
   }
 
   function serveStatic(req, res, url) {

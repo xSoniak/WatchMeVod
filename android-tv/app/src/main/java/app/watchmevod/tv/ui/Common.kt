@@ -197,18 +197,20 @@ private val NAV_TABS = listOf(
 @Composable
 fun TopBar(current: app.watchmevod.core.Screen, onNav: (app.watchmevod.core.Screen) -> Unit, modifier: Modifier = Modifier) {
     val active = remember { FocusRequester() }
-    Box(modifier.fillMaxWidth()) {
-        Brand(Modifier.align(Alignment.CenterStart))
+    // Pastylka na środku ekranu, ale nigdy bliżej logo niż 32 dp (dłuższe polskie nazwy zakładek).
+    androidx.compose.ui.layout.Layout(
+        modifier = modifier.fillMaxWidth(),
+        content = {
+        Brand()
         Row(
             Modifier
-                .align(Alignment.Center)
                 .background(Wmv.navy.copy(alpha = .6f), RoundedCornerShape(50))
                 .border(1.dp, Color(0x1F8CAAEB), RoundedCornerShape(50))
                 .padding(5.dp)
                 // Wejście pilotem z dowolnego kierunku trafia na aktywną zakładkę (jak na komputerze).
                 .focusProperties { onEnter = { active.requestFocus() } }
                 .focusGroup(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             for (t in NAV_TABS) {
                 val on = t.screen == current
@@ -226,15 +228,28 @@ fun TopBar(current: app.watchmevod.core.Screen, onNav: (app.watchmevod.core.Scre
                     Row(
                         Modifier
                             .background(if (on) Wmv.gradSoft else SolidColor(Color.Transparent), RoundedCornerShape(50))
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        androidx.tv.material3.Icon(t.icon, null, Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(t.label, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Color.Unspecified)
+                        androidx.tv.material3.Icon(t.icon, null, Modifier.size(16.dp))
+                        Spacer(Modifier.width(7.dp))
+                        Text(t.label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = if (on) Color.White else Color.Unspecified)
                     }
                 }
             }
+        }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val brand = measurables[0].measure(loose)
+        val gap = 32.dp.roundToPx()
+        val pill = measurables[1].measure(loose.copy(maxWidth = (constraints.maxWidth - brand.width - gap).coerceAtLeast(0)))
+        val width = constraints.maxWidth
+        val height = maxOf(brand.height, pill.height)
+        layout(width, height) {
+            brand.placeRelative(0, (height - brand.height) / 2)
+            val centered = (width - pill.width) / 2
+            pill.placeRelative(maxOf(centered, brand.width + gap), (height - pill.height) / 2)
         }
     }
 }

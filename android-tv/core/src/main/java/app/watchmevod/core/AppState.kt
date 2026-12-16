@@ -37,6 +37,9 @@ import app.watchmevod.core.data.SyncLink
 import app.watchmevod.core.data.SyncState
 import app.watchmevod.core.data.Title
 import app.watchmevod.core.data.Tonight
+import app.watchmevod.core.data.ApkInstaller
+import app.watchmevod.core.data.AppVersions
+import app.watchmevod.core.data.UpdateInfo
 import app.watchmevod.core.data.TonightCard
 import app.watchmevod.core.data.TonightFilter
 import app.watchmevod.core.data.TvSettings
@@ -126,6 +129,7 @@ data class UiState(
     /** Łączenie kodem w toku (telewizor): kod do pokazania i adres do kodu QR. */
     val link: LinkView? = null,
     val users: UsersView = UsersView(),
+    val update: UpdateView = UpdateView(),
 ) {
     /** Moje platformy: wybrane albo (dopóki nikt nie wybrał) zainstalowane aplikacje serwisów, plus własne strony. */
     val mine: Set<String> get() = (settings?.myPlatforms ?: installed.keys) + services.filter { it.custom }.map { it.id }
@@ -150,6 +154,19 @@ data class CloudView(
     /** Konto administratora: na telefonie karta „Konta domowników”. */
     val admin: Boolean = false,
     val userId: String? = null,
+)
+
+/**
+ * Karta „Aktualizacje”: wersja tego urządzenia, najnowsza na serwerze, postęp pobierania (0–1) i komunikat.
+ * [ready] = pobrany i sprawdzony plik czeka na instalację (np. po zgodzie na instalowanie aplikacji).
+ */
+data class UpdateView(
+    val current: String = "",
+    val busy: Boolean = false,
+    val latest: String? = null,
+    val progress: Float? = null,
+    val message: String? = null,
+    val ready: Boolean = false,
 )
 
 /** Karta „Konta domowników” (administrator): lista kont, trwa operacja, komunikat. */
@@ -244,6 +261,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun allServices(): List<Service> = baseServices + cloud.customSites()
 
     init {
+        _state.update { it.copy(update = UpdateView(current = currentVersion())) }
+        // Błąd albo przerwanie instalacji zgłoszone przez system.
+        viewModelScope.launch {
+            ApkInstaller.failure.collect { f ->
+                if (f != null) updateSet {
+                    it.copy(busy = false, progress = null,
+                        message = if (f == "aborted") tr("Installation cancelled. Press “Install” to try again.") else tr("The installation failed: {error}", "error" to f))
+                }
+            }
+        }
         baseServices = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
         _state.update { it.copy(services = baseServices) }
         if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(libCont.map { c -> c.item }), cloud = cloudView(), services = allServices()) }
@@ -1075,6 +1102,87 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun localNetworkDenied() {
         val text = tr("Without the “Nearby devices” permission (local network) this device can’t connect to an address on your home network – only the domain address is left. You can turn the permission on in system settings: Apps → WatchMeVod → Permissions.")
         _state.update { it.copy(cloudMessage = text, syncMessage = text) }
+    }
+
+    // ---------- aktualizacje z serwera ----------
+
+    private var updateJob: Job? = null
+    private var updateFile: java.io.File? = null
+
+    private fun updateSet(f: (UpdateView) -> UpdateView) = _state.update { it.copy(update = f(it.update)) }
+
+    private fun currentVersion(): String = runCatching {
+        val ctx = getApplication<Application>()
+        ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
+    }.getOrNull()?.substringBefore('-').orEmpty()
+
+    /**
+     * „Sprawdź aktualizację”: pyta serwer o najnowszą wersję tej aplikacji; gdy jest nowsza – pobiera ją,
+     * sprawdza sumę SHA-256 i uruchamia instalację (system pyta o potwierdzenie).
+     */
+    fun updateCheck() {
+        if (!cloud.data.loggedIn) {
+            updateSet { it.copy(message = tr("Updates come from your sync server – connect to it first.")) }
+            return
+        }
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            val current = currentVersion()
+            updateSet { it.copy(current = current, busy = true, progress = null, ready = false, message = tr("Checking…")) }
+            try {
+                val info = cloud.updateInfo(kind)
+                val latest = info.version
+                when {
+                    latest == null -> updateSet { it.copy(busy = false, latest = null, message = tr("The server has no version of this app yet.")) }
+                    AppVersions.compare(current, latest) >= 0 ->
+                        updateSet { it.copy(busy = false, latest = latest, message = tr("You have the latest version ({version}).", "version" to current)) }
+                    else -> download(info, latest)
+                }
+            } catch (e: CloudException) {
+                updateSet { it.copy(busy = false, progress = null, message = e.text) }
+            }
+        }
+    }
+
+    private suspend fun download(info: UpdateInfo, latest: String) {
+        val ctx = getApplication<Application>()
+        updateSet { it.copy(latest = latest, progress = 0f, message = tr("Version {version} is available – downloading…", "version" to latest)) }
+        val dir = java.io.File(ctx.cacheDir, "updates").apply { mkdirs() }
+        dir.listFiles()?.forEach { it.delete() } // stare pobrania
+        val file = java.io.File(dir, "WatchMeVod-$latest.apk")
+        cloud.downloadUpdate(kind, latest, file) { got ->
+            val p = if (info.size > 0) (got.toFloat() / info.size).coerceIn(0f, 1f) else 0f
+            if (p - (_state.value.update.progress ?: 0f) >= 0.02f || p >= 1f) updateSet { it.copy(progress = p) }
+        }
+        val ok = withContext(Dispatchers.IO) { info.sha256.isEmpty() || AppVersions.sha256(file).equals(info.sha256, ignoreCase = true) }
+        if (!ok) {
+            file.delete()
+            updateSet { it.copy(busy = false, progress = null, message = tr("The downloaded file is damaged (checksum mismatch). Try again.")) }
+            return
+        }
+        updateFile = file
+        updateSet { it.copy(busy = false, progress = null, ready = true) }
+        updateInstall()
+    }
+
+    /** Instalacja pobranej wersji; bez zgody na instalowanie aplikacji najpierw otwiera ekran tej zgody. */
+    fun updateInstall() {
+        val ctx = getApplication<Application>()
+        val file = updateFile?.takeIf { it.exists() } ?: return updateCheck()
+        if (!ApkInstaller.canInstall(ctx)) {
+            val opened = ApkInstaller.openPermission(ctx)
+            updateSet {
+                it.copy(message = if (opened) tr("Allow WatchMeVod to install apps (one time), come back and press “Install”.")
+                else tr("Allow installing apps from WatchMeVod in the system settings, then press “Install”."))
+            }
+            return
+        }
+        try {
+            ApkInstaller.install(ctx, file)
+            updateSet { it.copy(message = tr("Confirm the update in the system window. WatchMeVod then closes – open it again and you have the new version.")) }
+        } catch (e: Exception) {
+            updateSet { it.copy(message = tr("The installation failed: {error}", "error" to (e.message ?: e.javaClass.simpleName))) }
+        }
     }
 
     // ---------- konta domowników (administrator) ----------

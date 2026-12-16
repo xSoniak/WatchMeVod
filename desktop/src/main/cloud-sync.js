@@ -313,6 +313,44 @@ class CloudSync {
     return this.call('POST', '/v2/link/approve', { userCode, key });
   }
 
+  // ---------- aktualizacje (pliki wgrane na serwer, shared/sync-protocol-v2.md) ----------
+  async updateInfo(app) {
+    return this.call('GET', `/v2/updates/${app}`);
+  }
+
+  // Pobiera plik do dest (przez .part) pod adresem, który właśnie odpowiedział; zwraca jego SHA-256.
+  async downloadUpdate(app, version, dest, onProgress = () => {}) {
+    const url = this.lastUrl || (this.cfg.urls || [])[0];
+    if (!url) throw new CloudError('no_address');
+    let r;
+    try {
+      r = await this.fetch(`${url}/v2/updates/${app}/${version}`, { headers: { authorization: `Bearer ${this.secret.token}` } });
+    } catch {
+      throw new CloudError('network');
+    }
+    if (!r.ok || !r.body) throw new CloudError(`http_${r.status}`, r.status);
+    const total = Number(r.headers.get('content-length')) || 0;
+    const part = dest + '.part';
+    const hash = crypto.createHash('sha256');
+    const out = fs.createWriteStream(part, { mode: 0o755 });
+    let done = 0;
+    try {
+      for await (const chunk of r.body) {
+        hash.update(chunk);
+        done += chunk.length;
+        if (!out.write(chunk)) await new Promise((res) => out.once('drain', res));
+        onProgress(done, total);
+      }
+      await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
+    } catch (e) {
+      out.destroy();
+      fs.rmSync(part, { force: true });
+      throw e.code ? e : new CloudError('network');
+    }
+    fs.renameSync(part, dest);
+    return hash.digest('hex');
+  }
+
   // ---------- pętla ----------
   start() {
     if (!this.loggedIn || this.timer) return;

@@ -43,6 +43,12 @@ interfejs (Material 3 zamiast Compose for TV).
   (rekord `s:site:<id>`, więc trzeba być z nim połączonym) i pojawia się też na komputerze, TV i w panelu www.
   Na telefonie otwiera się w przeglądarce. Ikonę (favicon strony, tylko ostry, ≥ 96 px) szuka serwer
   synchronizacji; bez niej kafelek pokazuje litery. Zmiana czeka w kolejce, jeśli serwer chwilowo nie odpowiada.
+- **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer
+  synchronizacji o najnowszy plik (`WatchMeVod-Telefon-<wersja>.apk`, `GET /v2/updates/phone`) i odpowiada „Masz najnowszą wersję”
+  albo pobiera nowszą, sprawdza SHA-256 i instaluje ją przez instalator systemu (`PackageInstaller`). Za pierwszym
+  razem trzeba zezwolić na „Instalowanie nieznanych aplikacji” (aplikacja otwiera ten ekran, potem „Zainstaluj”),
+  a każdą aktualizację potwierdzasz w oknie systemu; aplikacja zamyka się i otwierasz ją ponownie. Działa tylko
+  po połączeniu z serwerem; pliki wgrywa administrator ([server/README.md](../server/README.md#aktualizacje-aplikacji)).
 - **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
   serwisu (1–5), parowanie z komputerem, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): logowanie nazwą konta i hasłem.

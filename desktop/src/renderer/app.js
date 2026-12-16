@@ -751,6 +751,36 @@ const CLOUD_ERRORS = {
   unauthorized: 'The server signed this computer out (removed in the panel or the account changed). Sign in again.',
   bad_code: 'No such code, or it has expired. Check the code on the TV.',
 };
+// ---------- aktualizacja AppImage z serwera synchronizacji ----------
+const UPDATE_ERRORS = {
+  not_logged_in: 'Updates come from your sync server – connect to it first.',
+  not_appimage: 'Updates work only in the AppImage version of WatchMeVod.',
+  not_writable: 'The folder with the AppImage is read-only – download the new version manually.',
+  bad_checksum: 'The downloaded file is damaged (checksum mismatch). Try again.',
+  busy: 'Checking…',
+};
+async function checkUpdate() {
+  const btn = $('#update-check');
+  const msg = $('#update-msg');
+  const say = (text) => (msg.textContent = text);
+  const fail = (e) => say(UPDATE_ERRORS[e] ? t(UPDATE_ERRORS[e]) : cloudErr(e));
+  btn.disabled = true;
+  say(t('Checking…'));
+  try {
+    const c = await wmv.update.check();
+    if (c.error) return fail(c.error);
+    if (!c.latest) return say(t('The server has no version of this app yet.'));
+    if (!c.newer) return say(t('You have the latest version ({version}).', { version: c.current }));
+    say(t('Version {version} is available – downloading…', { version: c.latest }));
+    const r = await wmv.update.install();
+    if (r.error) return fail(r.error);
+    if (r.installed) say(t('Version {version} installed – restarting…', { version: r.latest }));
+    else if (r.latest && !r.newer) say(t('You have the latest version ({version}).', { version: r.current }));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 const cloudErr = (e) => (CLOUD_ERRORS[e] ? t(CLOUD_ERRORS[e]) : t('Error: {e}', { e }));
 
 async function renderCloud(st) {
@@ -1312,6 +1342,11 @@ async function init() {
   wmv.on.widevine((w) => {
     state.widevine = w;
     renderStart();
+  });
+  $('#update-check').onclick = checkUpdate;
+  wmv.on.update(({ done, total }) => {
+    const v = $('#update-msg').textContent.match(/\d+\.\d+\.\d+/)?.[0] || '';
+    if (total) $('#update-msg').textContent = `${t('Version {version} is available – downloading…', { version: v })} ${Math.floor((done * 100) / total)}%`;
   });
   wmv.on.cloud((st) => {
     if (state.screen === 'settings' && state.settingsTab === 'sync') {

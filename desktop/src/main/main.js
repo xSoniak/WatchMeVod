@@ -16,6 +16,7 @@ const { ServiceViews, chromeUserAgent, baseDomain } = require('./views');
 const { Extensions, pathFor: extensionsPathFor } = require('./extensions');
 const { SyncServer } = require('./sync-server');
 const { CloudSync, EXTRA_COOKIE_DOMAINS } = require('./cloud-sync');
+const { Updater, relaunchAfterExit } = require('./updater');
 const { ContinueStore, Covers, continueSettings } = require('./continue');
 const { AccountImport } = require('./continue-import');
 const desktopEntry = require('./desktop-entry');
@@ -36,6 +37,7 @@ let views;
 let settings;
 let sync;
 let cloud;
+let updater;
 let services;
 let justwatch;
 let logos;
@@ -461,6 +463,8 @@ function registerIpc() {
   ipcMain.handle('cloud:sessions', cloudCall(({ on }) => cloud.setSessions(on)));
   ipcMain.handle('cloud:link-check', cloudCall(({ code }) => cloud.checkLink(code)));
   ipcMain.handle('cloud:link-approve', cloudCall(({ code }) => cloud.approveLink(code)));
+  ipcMain.handle('update:check', cloudCall(() => updater.check().then(({ info, ...r }) => r)));
+  ipcMain.handle('update:install', cloudCall(() => updater.install().then(({ info, ...r }) => r)));
   ipcMain.handle('cloud:panel', (_e, url) => {
     const u = String(url || cloud.status().usingUrl || cloud.status().urls[0] || '');
     if (/^https?:\/\/[^\s]+$/i.test(u)) shell.openExternal(u);
@@ -545,6 +549,16 @@ app.whenReady().then(async () => {
     cookies: serviceCookies(),
     libraryAuth: () => library.knownAuth(),
     onStatus: (st) => send('cloud', st),
+  });
+  updater = new Updater({
+    cloud,
+    current: app.getVersion(),
+    appImage: process.env.APPIMAGE,
+    onProgress: (p) => send('update', p),
+    relaunch: (file) => {
+      relaunchAfterExit(file, process.argv.slice(1));
+      setTimeout(() => app.quit(), 300);
+    },
   });
   let sitesKey = JSON.stringify(settings.get().customSites || []);
   settings.onChange((s) => {

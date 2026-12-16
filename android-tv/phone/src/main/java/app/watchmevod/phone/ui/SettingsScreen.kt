@@ -91,6 +91,8 @@ fun SettingsScreen(
     onSaveSite: SaveSite,
     onRemoveSite: (String) -> Unit,
     onTonightCount: (Int) -> Unit = {},
+    onUpdateCheck: () -> Unit = {},
+    onUpdateInstall: () -> Unit = {},
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -201,6 +203,7 @@ fun SettingsScreen(
         if (state.cloud != null) item { JellyfinCard(state, cloud) }
         if (state.cloud != null) item { PlexCard(state, cloud) }
         if (state.cloud == null) item { PairCard(state, onPair, onSyncNow, onUnpair) }
+        item { UpdateCard(state, onUpdateCheck, onUpdateInstall) }
         item {
             CardBox {
                 SectionTitle(tr("About"))
@@ -674,5 +677,34 @@ private fun HouseholdCard(state: UiState, cloud: CloudActions) {
             confirmButton = { TextButton(onClick = { cloud.userDelete(x.id); deleteFor = null }) { Text(tr("Remove"), color = Color(0xFFFF6B8A)) } },
             dismissButton = { TextButton(onClick = { deleteFor = null }) { Text(tr("Cancel")) } },
         )
+    }
+}
+
+/** Aktualizacje z serwera synchronizacji: przycisk „Sprawdź aktualizację”, postęp pobierania, instalacja. */
+@Composable
+private fun UpdateCard(state: UiState, onCheck: () -> Unit, onInstall: () -> Unit) {
+    val u = state.update
+    CardBox {
+        SectionTitle(tr("Updates"))
+        Text(
+            tr("This phone: WatchMeVod {version}.", "version" to u.current.ifEmpty { BuildConfig.VERSION_NAME }) + " " +
+                if (state.cloud != null) tr("New versions come from your sync server.")
+                else tr("Updates come from your sync server – connect to it first."),
+            fontSize = 13.sp, color = Wmv.muted,
+        )
+        if (state.cloud != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Button(onClick = onCheck, enabled = !u.busy, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) {
+                    Text(if (u.busy) tr("Please wait…") else tr("Check for updates"))
+                }
+                if (u.ready && !u.busy) OutlinedButton(onClick = onInstall) { Text(tr("Install")) }
+            }
+            u.progress?.let { p ->
+                androidx.compose.material3.LinearProgressIndicator(
+                    progress = { p }, modifier = Modifier.fillMaxWidth(), color = Wmv.cyan, trackColor = Wmv.navy3,
+                )
+            }
+        }
+        u.message?.let { Text(it, fontSize = 13.sp, color = Wmv.cyan) }
     }
 }

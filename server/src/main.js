@@ -21,6 +21,7 @@ const { server, db } = createApp({
   publicUrls,
   trustProxy: env.WMV_TRUST_PROXY === '1' || env.WMV_TRUST_PROXY === 'true',
   sharedDir: env.WMV_SHARED,
+  updatesDir: env.WMV_UPDATES,
 });
 
 server.listen(port, host, () => {

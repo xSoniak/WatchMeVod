@@ -84,6 +84,8 @@ class MainActivity : ComponentActivity() {
                             onUnpair = { app.unpair() },
                             cloud = lan.wrap(app.cloudActions()),
                             onNav = app::show,
+                            onUpdateCheck = { app.updateCheck() },
+                            onUpdateInstall = { app.updateInstall() },
                         )
                     }
                     MessageBar(state.message)

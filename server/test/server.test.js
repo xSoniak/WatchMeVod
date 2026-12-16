@@ -334,3 +334,34 @@ test('ikona własnej strony: ostry favicon, sieć lokalna zablokowana', async (t
   assert.deepEqual((await s.call('GET', '/v2/web/siteicon?url=https://lan.example/', undefined, token)).body, { icon: null, size: null });
   assert.equal((await s.call('GET', '/v2/web/siteicon?url=file:///etc/passwd', undefined, token)).status, 400);
 });
+
+test('aktualizacje: najnowsza wersja z katalogu updates/, plik tylko dla zalogowanych', async (t) => {
+  const { compareVersions } = require('../src/updates');
+  assert.ok(compareVersions('26.9.0', '26.10.0') < 0);
+  assert.ok(compareVersions('26.25.0', '26.24.3') > 0);
+  assert.equal(compareVersions('26.20.0', '26.20.0'), 0);
+
+  const s = await start(t);
+  const up = path.join(s.dir, 'updates');
+  fs.mkdirSync(up);
+  fs.writeFileSync(path.join(up, 'WatchMeVod-TV-26.9.0.apk'), 'stara');
+  fs.writeFileSync(path.join(up, 'WatchMeVod-TV-26.25.0.apk'), 'nowa wersja TV');
+  fs.writeFileSync(path.join(up, 'WatchMeVod-26.21.0-x86_64.AppImage'), 'appimage');
+  fs.writeFileSync(path.join(up, 'WatchMeVod-TV-evil.apk'), 'x');
+  const { body: { token } } = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', kind: 'pc' });
+
+  assert.equal((await s.call('GET', '/v2/updates/tv')).status, 401);
+  const tv = (await s.call('GET', '/v2/updates/tv', undefined, token)).body;
+  assert.equal(tv.version, '26.25.0');
+  assert.equal(tv.size, 14);
+  assert.equal(tv.sha256, require('node:crypto').createHash('sha256').update('nowa wersja TV').digest('hex'));
+  assert.equal((await s.call('GET', '/v2/updates/pc', undefined, token)).body.version, '26.21.0');
+  assert.equal((await s.call('GET', '/v2/updates/phone', undefined, token)).body.version, null, 'nic nie wgrano');
+
+  const r = await fetch(`${s.base}/v2/updates/tv/26.25.0`, { headers: { authorization: `Bearer ${token}` } });
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive');
+  assert.equal(await r.text(), 'nowa wersja TV');
+  assert.equal((await fetch(`${s.base}/v2/updates/tv/26.25.0`)).status, 401);
+  assert.equal((await s.call('GET', '/v2/updates/tv/26.1.0', undefined, token)).status, 404);
+});

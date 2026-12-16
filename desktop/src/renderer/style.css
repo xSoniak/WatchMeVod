@@ -453,3 +453,4 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 @keyframes tn-in { from { transform: translateX(40px); opacity: .4; } }
 body.tv .tn-chip { font-size: 18px; padding: 7px 18px; }
 body.tv .tn-card.top:focus { outline: none; box-shadow: 0 0 0 3px #fff, 0 26px 50px rgba(0, 0, 0, .6); }
+.update-box { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 4px 0 10px; }

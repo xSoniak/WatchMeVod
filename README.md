@@ -87,6 +87,11 @@ and any browser through the sync server.
 - **Household accounts on the phone** (since 26.24.0): an administrator signed in on the phone gets
   Settings → Household accounts – the same as in the browser panel: list of accounts, add an account,
   set a new password, remove an account.
+- **Updates from your sync server** (since 26.25.0 on Android, 26.21.0 on the computer): Settings → “Check for
+  updates” on the TV, phone and computer. The app says “You have the latest version” or downloads the newer file
+  from the sync server, checks its SHA-256 and installs it (Android: the system installer asks for confirmation;
+  computer: the new AppImage replaces the old one next to it and the app restarts). The administrator copies the
+  release files to the server's `updates` folder ([server/README.md](server/README.md#aktualizacje-aplikacji)).
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,
   continue watching and service logins (encrypted on the computer). Local address at home, a domain away
   from home. A TV links with a code or a QR code. Every device keeps a full copy and works without the server.

@@ -361,6 +361,15 @@
     'Up to 90 min': 'Do 90 min',
     'Up to 2 h': 'Do 2 h',
     'Over 2 h': 'Ponad 2 h',
+    'Check for updates': 'Sprawdź aktualizację',
+    'Updates come from your sync server – connect to it first.': 'Aktualizacje pochodzą z serwera synchronizacji – najpierw połącz się z nim.',
+    'Updates work only in the AppImage version of WatchMeVod.': 'Aktualizacje działają tylko w wersji AppImage WatchMeVod.',
+    'The folder with the AppImage is read-only – download the new version manually.': 'Folder z plikiem AppImage jest tylko do odczytu – pobierz nową wersję ręcznie.',
+    'The downloaded file is damaged (checksum mismatch). Try again.': 'Pobrany plik jest uszkodzony (niezgodna suma kontrolna). Spróbuj ponownie.',
+    'The server has no version of this app yet.': 'Na serwerze nie ma jeszcze żadnej wersji tej aplikacji.',
+    'You have the latest version ({version}).': 'Masz najnowszą wersję ({version}).',
+    'Version {version} is available – downloading…': 'Dostępna jest wersja {version} – pobieram…',
+    'Version {version} installed – restarting…': 'Zainstalowano wersję {version} – uruchamiam ponownie…',
   };
   if (typeof module === 'object' && module.exports) module.exports = PL;
   else root.WMV_PL = PL;

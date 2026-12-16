@@ -151,6 +151,26 @@ GET /v2/web/tonight?mine=netflix,max&type=MOVIE&genres=drm,cmy&years=2010&length
 - Błędy JustWatch: 502 `justwatch_network` | `justwatch_rate` | `justwatch_http` | `justwatch_schema`.
 - Ustawienia i „Oglądaj dalej” przeglądarka czyta i zapisuje zwykłym `/v2/sync` (urządzenie rodzaju `web`).
 
+## Aktualizacje aplikacji (tylko z tokenem)
+
+Administrator wgrywa pliki z wydania do katalogu aktualizacji serwera (`WMV_UPDATES`, domyślnie `<WMV_DATA>/updates`). Serwer rozpoznaje je po nazwie:
+
+| app | plik |
+|---|---|
+| `tv` | `WatchMeVod-TV-<wersja>.apk` |
+| `phone` | `WatchMeVod-Telefon-<wersja>.apk` |
+| `pc` | `WatchMeVod-<wersja>-x86_64.AppImage` |
+
+```
+GET /v2/updates/<tv|phone|pc>            -> { app, version, size, sha256, name } | { app, version: null }   (najnowsza wersja w katalogu)
+GET /v2/updates/<tv|phone|pc>/<wersja>   -> plik (application/octet-stream), 404 not_found
+```
+
+- Klient porównuje `version` ze swoją wersją (RR.G.P, liczbowo) i pobiera plik tylko wtedy, gdy na serwerze jest nowsza.
+- Po pobraniu klient sprawdza `sha256`; przy niezgodności plik jest usuwany.
+- Android instaluje plik przez instalator systemu (`PackageInstaller`, potwierdzenie użytkownika, jednorazowa zgoda „Instalowanie nieznanych aplikacji”). Komputer zapisuje nowy AppImage obok obecnego, usuwa stary i uruchamia się ponownie.
+- Sprawdzanie odbywa się tylko na żądanie (przycisk „Sprawdź aktualizację”), bez sprawdzania w tle.
+
 ## Logowania do serwisów (`x:`), szyfrowane na urządzeniu
 
 Serwer nie widzi ciasteczek serwisów. Każde konto ma losowy klucz danych (32 bajty). Jest on zapakowany hasłem i zapisany na serwerze:

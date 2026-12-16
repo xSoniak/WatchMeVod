@@ -83,6 +83,11 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   (losowe tytuły i „podobne tytuły”); zasady są wspólne w `shared/tonight.js` i `android-tv/core/.../Tonight.kt`.
 - **Konta domowników na telefonie** (od 26.24.0): administrator zalogowany na telefonie ma w Ustawieniach kartę
   „Konta domowników” – to samo co w panelu www: lista kont, dodanie konta, nowe hasło, usunięcie konta.
+- **Aktualizacje z serwera synchronizacji** (od 26.25.0 na Androidzie, 26.21.0 na komputerze): Ustawienia →
+  „Sprawdź aktualizację” na TV, telefonie i komputerze. Aplikacja odpowiada „Masz najnowszą wersję” albo pobiera
+  nowszy plik z serwera synchronizacji, sprawdza SHA-256 i instaluje go (Android: potwierdzenie w instalatorze
+  systemu; komputer: nowy AppImage zastępuje stary w tym samym folderze i aplikacja uruchamia się ponownie).
+  Pliki z wydania administrator wgrywa do folderu `updates` na serwerze ([server/README.md](server/README.md#aktualizacje-aplikacji)).
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
   ustawienia, „Oglądaj dalej” i logowania do serwisów (szyfrowane na komputerze). W domu po adresie lokalnym,
   poza domem przez domenę. Telewizor łączy się kodem lub kodem QR. Każde urządzenie ma pełną kopię

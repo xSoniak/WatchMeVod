@@ -64,6 +64,10 @@ contextBridge.exposeInMainWorld('wmv', {
     linkApprove: (code) => invoke('cloud:link-approve', { code }),
     panel: (url) => invoke('cloud:panel', url),
   },
+  update: {
+    check: () => invoke('update:check'),
+    install: () => invoke('update:install'),
+  },
   ext: {
     list: () => invoke('ext:list'),
     store: () => invoke('ext:store'),
@@ -87,6 +91,7 @@ contextBridge.exposeInMainWorld('wmv', {
     widevine: on('widevine'),
     sync: on('sync'),
     cloud: on('cloud'),
+    update: on('update'),
     continue: on('continue'),
   },
 });
