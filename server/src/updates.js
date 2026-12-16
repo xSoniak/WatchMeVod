@@ -59,17 +59,33 @@ class Updates {
   }
 
   // Najnowsza wersja aplikacji: { app, version, name, size, sha256 } albo null, gdy nic nie wgrano.
+  // Starsze pliki tej aplikacji serwer usuwa (urządzenia i tak dostają tylko najnowszy), jeśli może pisać w katalogu.
   latest(app) {
-    for (const f of this.list(app)) {
+    const files = this.list(app);
+    for (let i = 0; i < files.length; i++) {
+      const f = files[i];
       try {
         const st = fs.statSync(path.join(this.dir, f.name));
         if (!st.isFile() || !st.size) continue;
-        return { app, version: f.version, name: f.name, size: st.size, sha256: this.sha256(f.name, st) };
+        const out = { app, version: f.version, name: f.name, size: st.size, sha256: this.sha256(f.name, st) };
+        this.prune(files.slice(i + 1).filter((x) => compareVersions(x.version, f.version) < 0));
+        return out;
       } catch {
         // plik zniknął w międzyczasie – następny
       }
     }
     return null;
+  }
+
+  prune(old) {
+    for (const f of old) {
+      try {
+        fs.rmSync(path.join(this.dir, f.name));
+        this.sums.delete(f.name);
+      } catch {
+        // brak prawa zapisu (pliki wgrane przez innego użytkownika) – zostają
+      }
+    }
   }
 
   // Plik konkretnej wersji do pobrania (tylko taki, który pasuje do wzorca nazw – bez ścieżek z zewnątrz).

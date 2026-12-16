@@ -78,7 +78,7 @@ Telewizor, telefon i komputer mają w Ustawieniach przycisk **Sprawdź aktualiza
 - `WatchMeVod-Telefon-<wersja>.apk`
 - `WatchMeVod-<wersja>-x86_64.AppImage`
 
-Nazw nie zmieniaj, bo serwer po nich rozpoznaje aplikację i wersję. Wystarczy najnowsza wersja każdej aplikacji, starsze pliki możesz usuwać. Pliki muszą być czytelne dla użytkownika kontenera (np. 568 na TrueNAS). Restart nie jest potrzebny.
+Nazw nie zmieniaj, bo serwer po nich rozpoznaje aplikację i wersję. Starsze wersje tej samej aplikacji serwer usuwa sam (od 26.24.1), jeśli użytkownik kontenera (np. 568 na TrueNAS) może pisać w katalogu `updates`. Pliki muszą być dla niego czytelne. Restart nie jest potrzebny.
 
 ## Dostęp spoza domu (np. Cloudflare)
 

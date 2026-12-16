@@ -169,6 +169,7 @@ GET /v2/updates/<tv|phone|pc>/<wersja>   -> plik (application/octet-stream), 404
 - Klient porównuje `version` ze swoją wersją (RR.G.P, liczbowo) i pobiera plik tylko wtedy, gdy na serwerze jest nowsza.
 - Po pobraniu klient sprawdza `sha256`; przy niezgodności plik jest usuwany.
 - Android instaluje plik przez instalator systemu (`PackageInstaller`, potwierdzenie użytkownika, jednorazowa zgoda „Instalowanie nieznanych aplikacji”). Komputer zapisuje nowy AppImage obok obecnego, usuwa stary i uruchamia się ponownie.
+- Serwer usuwa starsze pliki aplikacji, gdy w katalogu jest nowsza wersja (inne pliki zostawia).
 - Sprawdzanie odbywa się tylko na żądanie (przycisk „Sprawdź aktualizację”), bez sprawdzania w tle.
 
 ## Logowania do serwisów (`x:`), szyfrowane na urządzeniu

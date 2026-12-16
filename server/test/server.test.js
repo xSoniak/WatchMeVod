@@ -364,4 +364,6 @@ test('aktualizacje: najnowsza wersja z katalogu updates/, plik tylko dla zalogow
   assert.equal(await r.text(), 'nowa wersja TV');
   assert.equal((await fetch(`${s.base}/v2/updates/tv/26.25.0`)).status, 401);
   assert.equal((await s.call('GET', '/v2/updates/tv/26.1.0', undefined, token)).status, 404);
+  assert.deepEqual(fs.readdirSync(up).sort(), ['WatchMeVod-26.21.0-x86_64.AppImage', 'WatchMeVod-TV-26.25.0.apk', 'WatchMeVod-TV-evil.apk'],
+    'starsza wersja TV usunięta, obce pliki zostają');
 });
