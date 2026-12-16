@@ -103,7 +103,7 @@ input[type=checkbox] { accent-color: var(--violet); width: 17px; height: 17px; }
 .tab { display: flex; align-items: center; gap: 8px; background: transparent; border-color: transparent; padding: 8px 18px; font-weight: 600; color: #cfd6e6; }
 .tab svg { width: 18px; height: 18px; opacity: .85; }
 .tab:hover { background: var(--glass); }
-.tab.active { background: var(--grad-soft); color: #fff; box-shadow: 0 6px 22px rgba(124, 77, 255, .4); }
+.tab.active { background: var(--grad-soft) border-box; color: #fff; box-shadow: 0 6px 22px rgba(124, 77, 255, .4); }
 .tab.active svg { opacity: 1; }
 /* Gradient liczony od krawędzi ramki: inaczej powtarza się pod przezroczystą ramką 1 px
    (różowy pasek z lewej, niebieski z prawej). */
@@ -251,8 +251,8 @@ body.tv .cont-main:focus { transform: scale(1.06); border-color: #fff; outline: 
 /* Szukaj: przed pierwszym wyszukiwaniem duży pasek na środku, potem pasek u góry nad wynikami. */
 .search-top { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 0 auto 18px; max-width: 760px; }
 .search-top .searchbox.big { width: 100%; max-width: 760px; padding-right: 6px; }
-.search-go { background: var(--grad-soft); border: 0; color: #fff; font-weight: 700; padding: 10px 22px; flex: none; }
-.search-go:hover { background: var(--grad); }
+.search-go { background: var(--grad-soft) border-box; border: 0; color: #fff; font-weight: 700; padding: 10px 22px; flex: none; }
+.search-go:hover { background: var(--grad) border-box; }
 .search-title { margin: 0 0 10px; font-size: clamp(32px, 4.2vw, 52px); line-height: 1.05; letter-spacing: -.03em; font-weight: 800;
   background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .search-sub { margin: 0 0 26px; color: var(--muted); max-width: 560px; }
@@ -316,7 +316,7 @@ body.tv .pill-ctl { width: 46px; height: 46px; }
 .subtabs { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-bottom: 18px; padding: 5px;
   background: rgba(20, 22, 32, .55); border: 1px solid var(--glass-line); border-radius: 999px; backdrop-filter: blur(18px); }
 .subtabs button { background: transparent; border-color: transparent; font-weight: 600; color: #d6dae5; }
-.subtabs button.active { background: var(--grad-soft); color: #fff; }
+.subtabs button.active { background: var(--grad-soft) border-box; color: #fff; }
 .card { background: var(--glass); border: 1px solid var(--glass-line); border-radius: var(--radius); padding: 18px 22px; margin-bottom: 14px; max-width: 920px; backdrop-filter: blur(10px); }
 .card h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -.01em; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -418,7 +418,7 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 .tn-group .plabel { flex: 0 0 90px; color: var(--muted); font-size: 13px; }
 .tn-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .tn-chip { border-radius: 99px; padding: 5px 14px; font-size: 14px; background: var(--glass-2); border: 1px solid var(--line); }
-.tn-chip.on { background: var(--grad-soft); border-color: transparent; color: #fff; font-weight: 650; }
+.tn-chip.on { background: var(--grad-soft) border-box; border-color: transparent; color: #fff; font-weight: 650; }
 .tn-chip.big { font-size: 16px; padding: 8px 20px; }
 .tn-pair { margin-bottom: 16px; text-align: center; }
 .tn-fields { display: flex; gap: 12px; align-items: flex-start; }
@@ -446,7 +446,7 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 .tn-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .tn-body h3 { margin: 0; font-size: 22px; }
 .tn-body .overview { margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
-.tn-both { align-self: flex-start; background: var(--grad-soft); color: #fff; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
+.tn-both { align-self: flex-start; background: var(--grad-soft) border-box; color: #fff; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
 .tn-offer { margin-top: auto; display: flex; align-items: center; gap: 8px; }
 .tn-hint { margin-left: auto; font-size: 12px; }
 .tn-nav { display: flex; gap: 14px; align-items: center; justify-content: center; }
