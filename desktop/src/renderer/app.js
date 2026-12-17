@@ -759,25 +759,47 @@ const UPDATE_ERRORS = {
   bad_checksum: 'The downloaded file is damaged (checksum mismatch). Try again.',
   busy: 'Checking…',
 };
-async function checkUpdate() {
-  const btn = $('#update-check');
+// „Sprawdź aktualizację” tylko sprawdza; pobranie i instalacja dopiero po kliknięciu „Pobierz i zainstaluj”.
+function updateUi() {
   const msg = $('#update-msg');
   const say = (text) => (msg.textContent = text);
   const fail = (e) => say(UPDATE_ERRORS[e] ? t(UPDATE_ERRORS[e]) : cloudErr(e));
-  btn.disabled = true;
+  const busy = (on) => {
+    $('#update-check').disabled = on;
+    $('#update-install').disabled = on;
+  };
+  return { say, fail, busy };
+}
+async function checkUpdate() {
+  const { say, fail, busy } = updateUi();
+  $('#update-install').hidden = true;
+  busy(true);
   say(t('Checking…'));
   try {
     const c = await wmv.update.check();
     if (c.error) return fail(c.error);
     if (!c.latest) return say(t('The server has no version of this app yet.'));
     if (!c.newer) return say(t('You have the latest version ({version}).', { version: c.current }));
-    say(t('Version {version} is available – downloading…', { version: c.latest }));
+    say(t('Version {version} is available (you have {current}).', { version: c.latest, current: c.current }));
+    $('#update-install').hidden = false;
+  } finally {
+    busy(false);
+  }
+}
+async function installUpdate() {
+  const { say, fail, busy } = updateUi();
+  busy(true);
+  say(t('Downloading the new version…'));
+  try {
     const r = await wmv.update.install();
     if (r.error) return fail(r.error);
     if (r.installed) say(t('Version {version} installed – restarting…', { version: r.latest }));
-    else if (r.latest && !r.newer) say(t('You have the latest version ({version}).', { version: r.current }));
+    else if (r.latest && !r.newer) {
+      $('#update-install').hidden = true;
+      say(t('You have the latest version ({version}).', { version: r.current }));
+    }
   } finally {
-    btn.disabled = false;
+    busy(false);
   }
 }
 
@@ -1349,9 +1371,9 @@ async function init() {
     renderStart();
   });
   $('#update-check').onclick = checkUpdate;
+  $('#update-install').onclick = installUpdate;
   wmv.on.update(({ done, total }) => {
-    const v = $('#update-msg').textContent.match(/\d+\.\d+\.\d+/)?.[0] || '';
-    if (total) $('#update-msg').textContent = `${t('Version {version} is available – downloading…', { version: v })} ${Math.floor((done * 100) / total)}%`;
+    if (total) $('#update-msg').textContent = `${t('Downloading the new version…')} ${Math.floor((done * 100) / total)}%`;
   });
   wmv.on.cloud((st) => {
     if (state.screen === 'settings' && state.settingsTab === 'sync') {

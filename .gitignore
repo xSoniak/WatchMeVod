@@ -11,3 +11,5 @@ keystore.properties
 *.jks
 *.keystore
 server/data/
+# Najnowsze pliki wydania (APK, AppImage, paczka serwera) – tylko lokalnie
+release/

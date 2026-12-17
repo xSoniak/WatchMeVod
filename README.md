@@ -90,8 +90,9 @@ and any browser through the sync server.
   Settings → Household accounts – the same as in the browser panel: list of accounts, add an account,
   set a new password, remove an account.
 - **Updates from your sync server** (since 26.25.0 on Android, 26.21.0 on the computer): Settings → “Check for
-  updates” on the TV, phone and computer. The app says “You have the latest version” or downloads the newer file
-  from the sync server, checks its SHA-256 and installs it (Android: the system installer asks for confirmation;
+  updates” on the TV, phone and computer. The app only checks and says “You have the latest version” or
+  “Version … is available”; only the “Download and install” button (since 26.27.0, PC 26.23.0) downloads the newer
+  file from the sync server, checks its SHA-256 and installs it (Android: the system installer asks for confirmation;
   computer: the new AppImage replaces the old one next to it and the app restarts). The administrator copies the
   release files to the server's `updates` folder ([server/README.md](server/README.md#aktualizacje-aplikacji)).
 - **Sync server (Docker, e.g. on a NAS):** one account for all your computers, phones and TVs: settings,

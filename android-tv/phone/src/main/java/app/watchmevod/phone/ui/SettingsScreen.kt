@@ -693,12 +693,11 @@ private fun UpdateCard(state: UiState, onCheck: () -> Unit, onInstall: () -> Uni
             fontSize = 13.sp, color = Wmv.muted,
         )
         if (state.cloud != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onCheck, enabled = !u.busy, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) {
-                    Text(if (u.busy) tr("Please wait…") else tr("Check for updates"))
-                }
-                if (u.ready && !u.busy) OutlinedButton(onClick = onInstall) { Text(tr("Install")) }
+            Button(onClick = onCheck, enabled = !u.busy, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) {
+                Text(if (u.busy) tr("Please wait…") else tr("Check for updates"))
             }
+            // Pobranie i instalacja tylko na wyraźne żądanie, gdy sprawdzenie znalazło nowszą wersję.
+            if (u.available && !u.busy) OutlinedButton(onClick = onInstall) { Text(tr("Download and install")) }
             u.progress?.let { p ->
                 androidx.compose.material3.LinearProgressIndicator(
                     progress = { p }, modifier = Modifier.fillMaxWidth(), color = Wmv.cyan, trackColor = Wmv.navy3,

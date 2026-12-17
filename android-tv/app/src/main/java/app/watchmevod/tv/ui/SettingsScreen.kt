@@ -183,7 +183,7 @@ fun SettingsScreen(
             }
         }
         item {
-            // Aktualizacje z serwera synchronizacji: sprawdzenie, pobranie i instalacja (system pyta o zgodę).
+            // Aktualizacje z serwera synchronizacji: „Sprawdź” tylko sprawdza; pobranie i instalacja dopiero osobnym przyciskiem.
             val u = state.update
             Card {
                 SectionTitle(tr("Updates"))
@@ -197,7 +197,7 @@ fun SettingsScreen(
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Pill(if (u.busy) tr("Please wait…") else tr("Check for updates"), { if (!u.busy) onUpdateCheck() }, active = true)
-                        if (u.ready && !u.busy) Pill(tr("Install"), onUpdateInstall)
+                        if (u.available && !u.busy) Pill(tr("Download and install"), onUpdateInstall)
                         u.progress?.let { p -> Text("${(p * 100).toInt()} %", fontSize = 16.sp, color = Wmv.text) }
                     }
                 }

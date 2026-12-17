@@ -166,7 +166,8 @@ data class UpdateView(
     val latest: String? = null,
     val progress: Float? = null,
     val message: String? = null,
-    val ready: Boolean = false,
+    /** Serwer ma nowszą wersję niż zainstalowana – pokazujemy „Pobierz i zainstaluj”. */
+    val available: Boolean = false,
 )
 
 /** Karta „Konta domowników” (administrator): lista kont, trwa operacja, komunikat. */
@@ -267,7 +268,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             ApkInstaller.failure.collect { f ->
                 if (f != null) updateSet {
                     it.copy(busy = false, progress = null,
-                        message = if (f == "aborted") tr("Installation cancelled. Press “Install” to try again.") else tr("The installation failed: {error}", "error" to f))
+                        message = if (f == "aborted") tr("Installation cancelled. Press “Download and install” to try again.") else tr("The installation failed: {error}", "error" to f))
                 }
             }
         }
@@ -1116,9 +1117,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
         ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName
     }.getOrNull()?.substringBefore('-').orEmpty()
 
+    private var updateInfo: UpdateInfo? = null
+
     /**
-     * „Sprawdź aktualizację”: pyta serwer o najnowszą wersję tej aplikacji; gdy jest nowsza – pobiera ją,
-     * sprawdza sumę SHA-256 i uruchamia instalację (system pyta o potwierdzenie).
+     * „Sprawdź aktualizację”: tylko pyta serwer o najnowszą wersję tej aplikacji i mówi, czy jest nowsza.
+     * Niczego nie pobiera – to robi dopiero „Pobierz i zainstaluj” ([updateInstall]).
      */
     fun updateCheck() {
         if (!cloud.data.loggedIn) {
@@ -1128,15 +1131,19 @@ class AppState(app: Application) : AndroidViewModel(app) {
         updateJob?.cancel()
         updateJob = viewModelScope.launch {
             val current = currentVersion()
-            updateSet { it.copy(current = current, busy = true, progress = null, ready = false, message = tr("Checking…")) }
+            updateSet { it.copy(current = current, busy = true, progress = null, available = false, message = tr("Checking…")) }
             try {
                 val info = cloud.updateInfo(kind)
                 val latest = info.version
+                updateInfo = info.takeIf { latest != null && AppVersions.compare(current, latest) < 0 }
                 when {
                     latest == null -> updateSet { it.copy(busy = false, latest = null, message = tr("The server has no version of this app yet.")) }
                     AppVersions.compare(current, latest) >= 0 ->
                         updateSet { it.copy(busy = false, latest = latest, message = tr("You have the latest version ({version}).", "version" to current)) }
-                    else -> download(info, latest)
+                    else -> updateSet {
+                        it.copy(busy = false, latest = latest, available = true,
+                            message = tr("Version {version} is available (you have {current}).", "version" to latest, "current" to current))
+                    }
                 }
             } catch (e: CloudException) {
                 updateSet { it.copy(busy = false, progress = null, message = e.text) }
@@ -1144,12 +1151,36 @@ class AppState(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun download(info: UpdateInfo, latest: String) {
-        val ctx = getApplication<Application>()
-        updateSet { it.copy(latest = latest, progress = 0f, message = tr("Version {version} is available – downloading…", "version" to latest)) }
-        val dir = java.io.File(ctx.cacheDir, "updates").apply { mkdirs() }
-        dir.listFiles()?.forEach { it.delete() } // stare pobrania
-        val file = java.io.File(dir, "WatchMeVod-$latest.apk")
+    /**
+     * „Pobierz i zainstaluj”: pobiera sprawdzoną wcześniej nowszą wersję (jeśli jeszcze jej nie ma), sprawdza
+     * sumę SHA-256 i uruchamia instalację (system pyta o potwierdzenie). Bez zgody na instalowanie aplikacji
+     * najpierw otwiera ekran tej zgody – plik zostaje, więc ponowne kliknięcie od razu instaluje.
+     */
+    fun updateInstall() {
+        val info = updateInfo ?: return updateCheck()
+        val latest = info.version ?: return updateCheck()
+        if (_state.value.update.busy) return
+        updateJob?.cancel()
+        updateJob = viewModelScope.launch {
+            val ctx = getApplication<Application>()
+            val file = java.io.File(java.io.File(ctx.cacheDir, "updates"), "WatchMeVod-$latest.apk")
+            if (updateFile != file || !file.exists()) {
+                updateSet { it.copy(busy = true, progress = 0f, message = tr("Downloading version {version}…", "version" to latest)) }
+                try {
+                    if (!download(info, latest, file)) return@launch
+                } catch (e: CloudException) {
+                    updateSet { it.copy(busy = false, progress = null, message = e.text) }
+                    return@launch
+                }
+            }
+            install(file)
+        }
+    }
+
+    /** Pobiera plik i sprawdza sumę; false (z komunikatem), gdy plik jest uszkodzony. */
+    private suspend fun download(info: UpdateInfo, latest: String, file: java.io.File): Boolean {
+        file.parentFile?.apply { mkdirs(); listFiles()?.forEach { it.delete() } } // stare pobrania
+        updateFile = null
         cloud.downloadUpdate(kind, latest, file) { got ->
             val p = if (info.size > 0) (got.toFloat() / info.size).coerceIn(0f, 1f) else 0f
             if (p - (_state.value.update.progress ?: 0f) >= 0.02f || p >= 1f) updateSet { it.copy(progress = p) }
@@ -1158,22 +1189,20 @@ class AppState(app: Application) : AndroidViewModel(app) {
         if (!ok) {
             file.delete()
             updateSet { it.copy(busy = false, progress = null, message = tr("The downloaded file is damaged (checksum mismatch). Try again.")) }
-            return
+            return false
         }
         updateFile = file
-        updateSet { it.copy(busy = false, progress = null, ready = true) }
-        updateInstall()
+        updateSet { it.copy(busy = false, progress = null) }
+        return true
     }
 
-    /** Instalacja pobranej wersji; bez zgody na instalowanie aplikacji najpierw otwiera ekran tej zgody. */
-    fun updateInstall() {
+    private fun install(file: java.io.File) {
         val ctx = getApplication<Application>()
-        val file = updateFile?.takeIf { it.exists() } ?: return updateCheck()
         if (!ApkInstaller.canInstall(ctx)) {
             val opened = ApkInstaller.openPermission(ctx)
             updateSet {
-                it.copy(message = if (opened) tr("Allow WatchMeVod to install apps (one time), come back and press “Install”.")
-                else tr("Allow installing apps from WatchMeVod in the system settings, then press “Install”."))
+                it.copy(message = if (opened) tr("Allow WatchMeVod to install apps (one time), come back and press “Download and install” again.")
+                else tr("Allow installing apps from WatchMeVod in the system settings, then press “Download and install” again."))
             }
             return
         }

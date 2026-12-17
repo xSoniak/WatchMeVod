@@ -50,8 +50,9 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   koprodukcje), widoczny tylko w polskim interfejsie (język aplikacji polski albo systemowy polski).
 - **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer
   synchronizacji o najnowszy plik (`WatchMeVod-TV-<wersja>.apk`, `GET /v2/updates/tv`) i odpowiada „Masz najnowszą wersję”
-  albo pobiera nowszą, sprawdza SHA-256 i instaluje ją przez instalator systemu (`PackageInstaller`). Za pierwszym
-  razem trzeba zezwolić na „Instalowanie nieznanych aplikacji” (aplikacja otwiera ten ekran, potem „Zainstaluj”),
+  albo „Dostępna jest wersja …”. Niczego nie pobiera sama – dopiero przycisk „Pobierz i zainstaluj” (od 26.27.0)
+  pobiera nowszą wersję, sprawdza SHA-256 i instaluje ją przez instalator systemu (`PackageInstaller`). Za pierwszym
+  razem trzeba zezwolić na „Instalowanie nieznanych aplikacji” (aplikacja otwiera ten ekran, potem ponownie „Pobierz i zainstaluj”),
   a każdą aktualizację potwierdzasz w oknie systemu; aplikacja zamyka się i otwierasz ją ponownie. Działa tylko
   po połączeniu z serwerem; pliki wgrywa administrator ([server/README.md](../server/README.md#aktualizacje-aplikacji)).
 - **Górny pasek** (od 26.25.0): pastylka zakładek jest wyśrodkowana na ekranie i nie nachodzi na logo (przy długich

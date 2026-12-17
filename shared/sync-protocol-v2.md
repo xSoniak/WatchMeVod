@@ -167,7 +167,7 @@ GET /v2/updates/<tv|phone|pc>            -> { app, version, size, sha256, name }
 GET /v2/updates/<tv|phone|pc>/<wersja>   -> plik (application/octet-stream), 404 not_found
 ```
 
-- Klient porównuje `version` ze swoją wersją (RR.G.P, liczbowo) i pobiera plik tylko wtedy, gdy na serwerze jest nowsza.
+- Klient porównuje `version` ze swoją wersją (RR.G.P, liczbowo) i pokazuje, czy na serwerze jest nowsza. Plik pobiera dopiero po osobnym potwierdzeniu użytkownika („Pobierz i zainstaluj”), nigdy przy samym sprawdzeniu.
 - Po pobraniu klient sprawdza `sha256`; przy niezgodności plik jest usuwany.
 - Android instaluje plik przez instalator systemu (`PackageInstaller`, potwierdzenie użytkownika, jednorazowa zgoda „Instalowanie nieznanych aplikacji”). Komputer zapisuje nowy AppImage obok obecnego, usuwa stary i uruchamia się ponownie.
 - Serwer usuwa starsze pliki aplikacji, gdy w katalogu jest nowsza wersja (inne pliki zostawia).

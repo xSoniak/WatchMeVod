@@ -86,8 +86,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
 - **Konta domowników na telefonie** (od 26.24.0): administrator zalogowany na telefonie ma w Ustawieniach kartę
   „Konta domowników” – to samo co w panelu www: lista kont, dodanie konta, nowe hasło, usunięcie konta.
 - **Aktualizacje z serwera synchronizacji** (od 26.25.0 na Androidzie, 26.21.0 na komputerze): Ustawienia →
-  „Sprawdź aktualizację” na TV, telefonie i komputerze. Aplikacja odpowiada „Masz najnowszą wersję” albo pobiera
-  nowszy plik z serwera synchronizacji, sprawdza SHA-256 i instaluje go (Android: potwierdzenie w instalatorze
+  „Sprawdź aktualizację” na TV, telefonie i komputerze. Aplikacja tylko sprawdza i odpowiada „Masz najnowszą wersję”
+  albo „Dostępna jest wersja …”; dopiero przycisk „Pobierz i zainstaluj” (od 26.27.0, PC 26.23.0) pobiera nowszy plik
+  z serwera synchronizacji, sprawdza SHA-256 i instaluje go (Android: potwierdzenie w instalatorze
   systemu; komputer: nowy AppImage zastępuje stary w tym samym folderze i aplikacja uruchamia się ponownie).
   Pliki z wydania administrator wgrywa do folderu `updates` na serwerze ([server/README.md](server/README.md#aktualizacje-aplikacji)).
 - **Serwer synchronizacji (Docker, np. na NAS-ie):** jedno konto dla wszystkich komputerów, telefonów i telewizorów:
