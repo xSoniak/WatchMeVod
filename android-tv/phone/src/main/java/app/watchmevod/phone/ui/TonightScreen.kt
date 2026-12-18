@@ -49,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -285,17 +286,33 @@ private fun PairInput(slot: Int, label: String, t: TonightState, a: TonightActio
 private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
     val i = t.index.coerceIn(0, t.deck.size - 1)
     // Przesunięcie górnej karty w px: za palcem na żywo, po puszczeniu animowane (odjazd albo powrót).
-    var dragX by remember { mutableFloatStateOf(0f) }
+    // Pamiętamy, której karty dotyczy (dragFor): po zmianie karty to samo przerysowanie bierze już 0,
+    // bez czekania na LaunchedEffect – inaczej przez klatkę-dwie talia była rysowana ze starym
+    // przesunięciem i mignęła inna karta.
+    var rawDragX by remember { mutableFloatStateOf(0f) }
+    var dragFor by remember { mutableStateOf(-1 to emptyList<TonightCard>()) }
+    val dragX = if (dragFor.first == i && dragFor.second === t.deck) rawDragX else 0f
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
-    LaunchedEffect(i, t.deck) { dragX = 0f }
+    LaunchedEffect(i, t.deck) { rawDragX = 0f; dragFor = i to t.deck }
     Column {
         BoxWithConstraints(Modifier.fillMaxWidth().height(380.dp)) {
             val peek = 14.dp
             val behindCount = minOf(3, t.deck.size - 1 - i)
             val cardWidth = maxWidth - peek * 3
             val widthPx = with(density) { cardWidth.toPx() }
-            for (k in behindCount downTo 1) {
+            // Przeciąganie w prawo odsłania poprzednią kartę, która leży pod spodem na miejscu wierzchniej.
+            if (dragX > 0f && i > 0) {
+                Box(
+                    Modifier
+                        .width(cardWidth).height(360.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Wmv.navy2),
+                ) {
+                    CardBody(state, t.deck[i - 1], Modifier.fillMaxSize())
+                }
+            }
+            if (dragX <= 0f || i == 0) for (k in behindCount downTo 1) {
                 val card = t.deck[i + k]
                 // Gdy górna karta odjeżdża w lewo (następna), karty pod nią przesuwają się o krok w lewo.
                 val progress = (-dragX / widthPx).coerceIn(0f, 1f)
@@ -324,7 +341,10 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                     .clickable { a.open(top) }
                     .draggable(
                         orientation = Orientation.Horizontal,
-                        state = rememberDraggableState { d -> dragX += d },
+                        state = rememberDraggableState { d ->
+                            if (dragFor.first != i || dragFor.second !== t.deck) { dragFor = i to t.deck; rawDragX = 0f }
+                            rawDragX += d
+                        },
                         onDragStopped = { velocity ->
                             // Daleko albo szybkim ruchem: z prawej do lewej – następna karta,
                             // z lewej do prawej – poprzednia. Na końcu talii karta wraca na miejsce.
@@ -333,10 +353,10 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                             val to = if (dir < 0) i + 1 else i - 1
                             if (away && to in t.deck.indices) {
                                 haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                animate(dragX, dir * widthPx * 1.3f) { v, _ -> dragX = v }
+                                animate(rawDragX, dir * widthPx * 1.3f) { v, _ -> rawDragX = v }
                                 a.index(to)
                             } else {
-                                animate(dragX, 0f) { v, _ -> dragX = v }
+                                animate(rawDragX, 0f) { v, _ -> rawDragX = v }
                             }
                         },
                     ),
