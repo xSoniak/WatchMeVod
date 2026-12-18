@@ -34,7 +34,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +71,7 @@ fun StartScreen(
     padding: PaddingValues,
     onSearch: () -> Unit,
     onSettings: () -> Unit,
+    onCloseSyncHint: () -> Unit,
     onOpen: (Service) -> Unit,
     onContinue: (ContinueItem) -> Unit,
     canEditSites: Boolean,
@@ -123,14 +126,21 @@ fun StartScreen(
                     items(cont, key = { it.key }) { ContinueCard(it, state) { onContinue(it) } }
                 }
             }
-        } else if (state.settings?.sync == null && state.settings != null) full {
-            // Lista „Oglądaj dalej” przychodzi z komputera – podpowiedź, skąd ją wziąć.
+        } else if (state.settings?.let { !it.syncHintDone && it.sync == null } == true && state.cloud == null) full {
+            // Tylko dla nowego urządzenia: znika po „X” albo po pierwszym połączeniu (serwer lub komputer).
             CardBox(Modifier.clickable(onClick = onSettings)) {
-                Text(tr("Continue watching"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
-                Text(
-                    tr("Connect the phone to a sync server or to WatchMeVod on your computer (Settings), and what you have started in all services shows up here."),
-                    fontSize = 13.sp, color = Wmv.muted,
-                )
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(tr("Continue watching"), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
+                        Text(
+                            tr("Connect the phone to a sync server or to WatchMeVod on your computer (Settings), and what you have started in all services shows up here."),
+                            fontSize = 13.sp, color = Wmv.muted,
+                        )
+                    }
+                    IconButton(onClick = onCloseSyncHint, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.Close, tr("Close"), Modifier.size(20.dp), tint = Wmv.muted)
+                    }
+                }
             }
         }
         if (mine.isNotEmpty()) {

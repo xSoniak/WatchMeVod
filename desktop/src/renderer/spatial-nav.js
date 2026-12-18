@@ -13,10 +13,51 @@
   }
 
   // Otwarte okno (np. wybór regionu) zatrzymuje nawigację w sobie.
+  // Karta wyniku wyszukiwania jest jednym celem; jej pastylki są osiągalne dopiero po otwarciu (OK),
+  // a otwarta karta sama nie jest celem – tylko jej przyciski.
+  function reachable(el) {
+    const card = el.closest('.result');
+    if (!card) return true;
+    return el === card ? !card.classList.contains('open') : card.classList.contains('open');
+  }
+
   function candidates() {
     const root = document.querySelector('.modal:not([hidden])') || document;
-    return [...root.querySelectorAll(SELECTOR)].filter(visible);
+    return [...root.querySelectorAll(SELECTOR)].filter((el) => visible(el) && reachable(el));
   }
+
+  function closeCards(except) {
+    for (const c of document.querySelectorAll('.result.open')) if (c !== except) c.classList.remove('open');
+  }
+
+  // OK na karcie: otwiera ją (pozycja tylko z biblioteki ma jeden serwer – od razu go otwiera).
+  // Wstecz w otwartej karcie: wraca na całą kartę zamiast zamykać ekran.
+  function onCardKey(e) {
+    if (!document.body.classList.contains('tv')) return;
+    const t = e.target;
+    if (!(t instanceof Element)) return;
+    if (e.key === 'Enter' && t.classList.contains('result')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const chips = [...t.querySelectorAll('button:not([disabled]), a[href]')].filter(visible);
+      if (t.classList.contains('lib-only')) { chips[0]?.click(); return; }
+      if (!chips.length) return;
+      closeCards(t);
+      t.classList.add('open');
+      chips[0].focus();
+      return;
+    }
+    const open = t.closest('.result.open');
+    if (open && (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack')) {
+      e.preventDefault();
+      e.stopPropagation();
+      open.classList.remove('open');
+      open.focus();
+    }
+  }
+  document.addEventListener('keydown', onCardKey, true);
+  // Fokus poza otwartą kartą (strzałka na inną kartę, pole wyszukiwania) zamyka ją.
+  document.addEventListener('focusin', (e) => closeCards(e.target.closest?.('.result.open') || null));
 
   function center(r) {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -112,7 +153,7 @@
   window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
 
   function focusFirst() {
-    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result button, .screen:not([hidden]) .subtabs button, .screen:not([hidden]) input');
+    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result, .screen:not([hidden]) .subtabs button, .screen:not([hidden]) input');
     if (el) el.focus();
     else move('down');
   }

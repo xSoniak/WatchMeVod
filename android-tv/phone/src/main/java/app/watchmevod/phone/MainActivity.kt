@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
                                 state, padding,
                                 onSearch = { app.show(Screen.SEARCH) },
                                 onSettings = { app.show(Screen.SETTINGS) },
+                                onCloseSyncHint = { app.closeSyncHint() },
                                 onOpen = app::openService,
                                 onContinue = app::openContinue,
                                 canEditSites = app.canEditSites,

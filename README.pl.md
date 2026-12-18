@@ -116,7 +116,7 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
   <img src="docs/screenshots/desktop-search.webp" alt="Linux app: where-to-watch search" width="49%">
 </p>
 
-**Tryb TV i Android TV / Google TV:** duże kafelki pod pilota, ta sama wyszukiwarka, oferta otwiera aplikację serwisu.
+**Tryb TV i Android TV / Google TV:** duże kafelki pod pilota, ta sama wyszukiwarka, oferta otwiera aplikację serwisu; pilot przeskakuje całymi kartami filmów, OK otwiera serwisy karty.
 
 <p>
   <img src="docs/screenshots/desktop-tv-mode.webp" alt="Linux app in TV mode" width="32%">

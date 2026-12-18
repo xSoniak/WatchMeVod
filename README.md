@@ -119,7 +119,7 @@ and any browser through the sync server.
   <img src="docs/screenshots/desktop-search.webp" alt="Linux app: where-to-watch search" width="49%">
 </p>
 
-**TV mode and Android TV / Google TV:** big tiles for the remote, the same search with offers that open the service's app.
+**TV mode and Android TV / Google TV:** big tiles for the remote, the same search with offers that open the service's app; the remote moves card by card and OK opens a card's services.
 
 <p>
   <img src="docs/screenshots/desktop-tv-mode.webp" alt="Linux app in TV mode" width="32%">

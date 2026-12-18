@@ -123,6 +123,8 @@ internal val PL: Map<String, String> = mapOf(
     "Language: " to "Język: ",
     "System" to "Systemowy",
     "Close" to "Zamknij",
+    "OK – choose a service" to "OK – wybierz serwis",
+    "Back – return to the list" to "Wstecz – powrót do listy",
     "Cancel" to "Anuluj",
     "About" to "O programie",
     "WatchMeVod {version} – free software (GPL-3.0). Tiles launch the service apps installed on the TV; WatchMeVod doesn’t play anything itself and doesn’t bypass any protection. Movie data: JustWatch." to

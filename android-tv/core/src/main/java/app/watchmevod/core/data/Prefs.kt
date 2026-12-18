@@ -29,6 +29,8 @@ data class TvSettings(
     val searchLibrary: Boolean = true,
     /** „Na wieczór”: ile kart w talii (3/5/10/15, tylko to urządzenie). */
     val tonightCount: Int = Tonight.DEFAULT_COUNT,
+    /** Podpowiedź o synchronizacji na ekranie startowym: zamknięta „X” albo urządzenie już raz połączone. */
+    val syncHintDone: Boolean = false,
 )
 
 private val Context.store by preferencesDataStore("settings")
@@ -46,6 +48,11 @@ class Prefs(private val context: Context) {
         val perService = intPreferencesKey("continuePerService")
         val searchLibrary = androidx.datastore.preferences.core.booleanPreferencesKey("searchLibrary")
         val tonightCount = intPreferencesKey("tonightCount")
+        val syncHintDone = androidx.datastore.preferences.core.booleanPreferencesKey("syncHintDone")
+    }
+
+    suspend fun setSyncHintDone() {
+        context.store.edit { it[K.syncHintDone] = true }
     }
 
     suspend fun setTonightCount(n: Int) {
@@ -72,6 +79,7 @@ class Prefs(private val context: Context) {
             continuePerService = (p[K.perService] ?: 3).coerceIn(1, 5),
             searchLibrary = p[K.searchLibrary] ?: true,
             tonightCount = p[K.tonightCount]?.takeIf { it in Tonight.COUNTS } ?: Tonight.DEFAULT_COUNT,
+            syncHintDone = p[K.syncHintDone] ?: false,
         )
     }
 
@@ -114,6 +122,7 @@ class Prefs(private val context: Context) {
             if (link == null) {
                 p.remove(K.host); p.remove(K.port); p.remove(K.token); p.remove(K.pcName)
             } else {
+                p[K.syncHintDone] = true
                 p[K.host] = link.host; p[K.port] = link.port; p[K.token] = link.token; p[K.pcName] = link.pcName
             }
         }

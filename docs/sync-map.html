@@ -96,7 +96,7 @@ footer{color:var(--mute);font-size:14px}
 <button id="b-poza" data-m="poza" aria-pressed="false">Poza domem</button>
 <button id="b-off" data-m="off" aria-pressed="false">Serwer wyłączony</button>
 </div>
-<p id="say" aria-live="polite">Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę i od razu po każdej zmianie ustawień.</p>
+<p id="say" aria-live="polite">Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę (tylko gdy aplikacja jest na ekranie) i od razu po każdej zmianie ustawień.</p>
 
 <figure>
 <div class="map">
@@ -273,8 +273,8 @@ footer{color:var(--mute);font-size:14px}
 <script>
 {
 const say = {
-  dom: 'Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę i od razu po każdej zmianie ustawień.',
-  poza: 'Telefon poza domem najpierw próbuje adresu lokalnego (ok. 2 sekundy). Gdy ten nie odpowiada, łączy się przez domenę z szyfrowaniem HTTPS i tunel do tego samego serwera. Po powrocie do domu sam wraca na adres lokalny.',
+  dom: 'Wszystkie urządzenia są w domowej sieci Wi-Fi i łączą się z serwerem po adresie lokalnym, bez wychodzenia do internetu. Wymieniają zmiany co minutę (tylko gdy aplikacja jest na ekranie) i od razu po każdej zmianie ustawień.',
+  poza: 'Telefon poza domem najpierw próbuje adresu lokalnego (ok. 2 sekundy). Gdy ten nie odpowiada, łączy się przez domenę z szyfrowaniem HTTPS i tunel do tego samego serwera. Po powrocie do domu sam wraca na adres lokalny. Na danych komórkowych wymienia zmiany co 5 minut zamiast co minutę, a w tle w ogóle się nie łączy.',
   off: 'Serwer wyłączony albo brak sieci: każde urządzenie działa na swojej kopii, a filmy grają normalnie, bo idą prosto z serwisów. Zmiany zrobione w tym czasie wymienią się po ponownym połączeniu.'
 };
 const m = document.getElementById('m');

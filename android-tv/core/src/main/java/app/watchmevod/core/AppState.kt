@@ -247,6 +247,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private var libCont: List<app.watchmevod.core.data.LibContinue> = emptyList()
     private var libContAt = 0L
     @Volatile private var foreground = false
+    /** Ostatnia próba synchronizacji (udana lub nie) – żeby nie łączyć się częściej niż trzeba. */
+    @Volatile private var lastSyncAt = 0L
     private val justWatch = JustWatch(http) { _state.value.services }
 
     private val _state = MutableStateFlow(UiState())
@@ -279,14 +281,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s, search = it.search.copy(withLibrary = s.searchLibrary)) } } }
         refreshApps()
         viewModelScope.launch {
+            // Urządzenie połączone przed tą wersją: podpowiedź o synchronizacji już mu niepotrzebna.
+            prefs.get().let { p -> if (!p.syncHintDone && (cloud.data.loggedIn || p.sync != null)) prefs.setSyncHintDone() }
             syncNow(quiet = true)
             loadLogos()
         }
-        // Serwer: co minutę, gdy aplikacja jest na ekranie (zmiany z komputera i innych urządzeń).
+        // Serwer: tylko gdy aplikacja jest na ekranie – w Wi-Fi co minutę, na danych komórkowych co 5 minut.
         viewModelScope.launch {
             while (true) {
                 delay(60_000)
-                if (foreground && cloud.data.loggedIn) syncNow(quiet = true)
+                if (foreground && cloud.data.loggedIn && System.currentTimeMillis() - lastSyncAt >= syncEvery() - 5_000) syncNow(quiet = true)
             }
         }
     }
@@ -308,8 +312,16 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun onResume() {
         foreground = true
         refreshApps()
-        viewModelScope.launch { syncNow(quiet = true) }
+        // Krótki powrót (np. z aplikacji serwisu, obrót ekranu) nie łączy się drugi raz z rzędu.
+        if (System.currentTimeMillis() - lastSyncAt >= 30_000) viewModelScope.launch { syncNow(quiet = true) }
     }
+
+    /** Sieć płatna za dane (komórkowa, hotspot): rzadsza synchronizacja w tle ekranu. */
+    private fun metered(): Boolean = runCatching {
+        getApplication<Application>().getSystemService(android.net.ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
+    }.getOrDefault(false)
+
+    private fun syncEvery(): Long = if (metered()) 5 * 60_000L else 60_000L
 
     fun onPause() {
         foreground = false
@@ -669,6 +681,9 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     fun setTonightCount(n: Int) = viewModelScope.launch { prefs.setTonightCount(n) }
 
+    /** „X” na podpowiedzi o synchronizacji: więcej się nie pokaże. */
+    fun closeSyncHint() = viewModelScope.launch { prefs.setSyncHintDone() }
+
     fun openTonight(card: TonightCard) {
         val offer = card.offer ?: return toast(tr("{name}: not on your platforms.", "name" to card.title.title))
         openProvider(card.title, offer)
@@ -903,6 +918,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Ostatni zapis wygrywa: nowszy stan z komputera zapisujemy, nowszy z TV wysyłamy. */
     suspend fun syncNow(quiet: Boolean = false) {
+        lastSyncAt = System.currentTimeMillis()
         if (cloud.data.loggedIn) return cloudSync(quiet)
         val local = prefs.get()
         val link = local.sync ?: return
@@ -976,7 +992,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
      */
     private fun refreshLibraryContinue(force: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (!force && now - libContAt < 3 * 60_000) return
+        if (!force && now - libContAt < (if (metered()) 15 else 3) * 60_000) return
         libContAt = now
         viewModelScope.launch {
             val servers = withContext(Dispatchers.IO) { cloud.libraryServers(vault.load()) }
@@ -990,6 +1006,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     private suspend fun afterLogin() {
         prefs.setSync(null) // połączenie bezpośrednio z komputerem zastępuje serwer
+        prefs.setSyncHintDone()
         contFile.delete()
         _state.update { it.copy(link = null, cloud = cloudView()) }
         cloudSync(quiet = true)

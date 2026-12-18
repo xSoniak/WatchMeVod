@@ -387,7 +387,7 @@ function libGroup(list, title) {
 
 // Pozycja tylko z biblioteki (nie ma jej w JustWatch, np. własne nagrania).
 function libCard(x) {
-  return h('article', { class: 'result lib-only' },
+  return h('article', { class: 'result lib-only', tabindex: '-1', 'data-focus': '' },
     x.poster ? h('img', { class: 'poster', src: x.poster, alt: '' }) : h('div', { class: 'poster none' }, '🎬'),
     h('div', { class: 'rbody' },
       h('h3', {}, x.title, x.year ? h('span', { class: 'year' }, ` (${x.year})`) : null),
@@ -403,12 +403,15 @@ function resultCard(item, lib = []) {
       h('div', { class: 'pchips' }, ...item.providers[k].map((p) => providerChip(p, item)))));
   return h(
     'article',
-    { class: 'result' },
+    // Tryb TV: pilot chodzi po całych kartach (spatial-nav.js), OK odsłania pastylki serwisów.
+    { class: 'result', tabindex: '-1', 'data-focus': '' },
     item.poster ? h('img', { class: 'poster', src: item.poster, alt: '', loading: 'lazy' }) : h('div', { class: 'poster none' }, '🎬'),
     h(
       'div',
       { class: 'rbody' },
-      h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null),
+      h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null,
+        h('span', { class: 'card-hint pick' }, t('OK – choose a service')),
+        h('span', { class: 'card-hint back' }, t('Back – return to the list'))),
       h('div', { class: 'meta' }, item.type === 'tv' ? t('Series') : t('Movie'), item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
       lib.length ? libGroup(lib, item.title) : null,
       groups.length ? groups : lib.length ? null : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
@@ -474,6 +477,8 @@ async function runSearch(q) {
   } else {
     state.lastResults = res.items;
     renderResults();
+    // Tryb TV: po wyszukaniu pilot od razu na pierwszej karcie, nie w polu tekstowym.
+    if (document.body.classList.contains('tv') && document.activeElement?.closest?.('#screen-search .search-top, #topbar, #screen-start')) $('#results .result')?.focus();
   }
   if (!libP) return;
   const lib = await libP;

@@ -2,6 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Aktualizacje z serwera synchronizacji: instalacja pobranego APK (system i tak pyta użytkownika). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

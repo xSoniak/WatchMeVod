@@ -20,7 +20,9 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   ile pozycji z jednego serwisu (1–5, domyślnie 3) – w Ustawieniach na TV albo na komputerze (wartość jest wspólna).
 - **Wyszukiwarka „Gdzie obejrzę?”:** JustWatch (publiczne API, bez klucza). Oferty są pogrupowane
   (abonament, za darmo, z reklamami, wypożyczenie, kupno, w kinie), z najlepszą jakością i oznaczeniem
-  „brak aplikacji”. Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
+  „brak aplikacji”. Pilot chodzi po całych kartach filmów (jedno kliknięcie = następny film); OK otwiera
+  kartę i dopiero wtedy wybiera się serwis, a Wstecz wraca na całą kartę (od 26.28.0).
+  Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
   i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
 - **Też na moim Plex / Jellyfin** (od 26.17.0): obok JustWatch, równolegle (limit 3 s, wyniki w pamięci
@@ -64,7 +66,9 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   klucz publiczny, a urządzenie, które zatwierdza (komputer, telefon zalogowany hasłem albo panel – ten raz
   pyta o hasło konta), odsyła mu klucz konta w zaszyfrowanej kopercie. Serwer jej nie otworzy. Dzięki temu TV
   połączony kodem też ma Plex/Jellyfin w wyszukiwarce i logowania stron. Logowanie hasłem też jest dostępne.
-  Co minutę, gdy aplikacja jest na ekranie, ustawienia i „Oglądaj dalej” są dociągane z serwera.
+  Tylko gdy aplikacja jest na ekranie (w tle nic się nie łączy): w Wi-Fi/Ethernet co minutę, na sieci
+  płatnej za dane (komórkowa, hotspot) co 5 minut, plus przy powrocie do aplikacji, jeśli od ostatniej
+  synchronizacji minęło ponad 30 s. Plex/Jellyfin („Oglądaj dalej”) co 3 min, na danych komórkowych co 15 min.
   Bez połączenia aplikacja działa na zapisanej kopii.
 - **Synchronizacja z komputerem bez serwera:** adres i 6-cyfrowy kod z WatchMeVod na PC
   ([protokół](../shared/sync-protocol.md)). Moje platformy, region i język są wspólne, a zapis zmiany

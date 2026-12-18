@@ -10,7 +10,9 @@ interfejs (Material 3 zamiast Compose for TV).
 ## Co potrafi
 
 - **Start:** wyszukiwarka, rząd „Oglądaj dalej” (z komputera albo serwera synchronizacji; od 26.21.0 także rozpoczęte
-  filmy i odcinki z Twojego Jellyfin/Plex) i kafelki serwisów:
+  filmy i odcinki z Twojego Jellyfin/Plex) i kafelki serwisów. Nowe, niepołączone urządzenie widzi w miejscu
+  „Oglądaj dalej” podpowiedź o synchronizacji; znika na zawsze po „X” albo po pierwszym połączeniu (od 26.28.0).
+  Kafelki:
   „Moje platformy” na górze, „Pozostałe” niżej. Kafelek uruchamia aplikację serwisu, a gdy jej nie ma,
   otwiera jej stronę w Sklepie Play (bez Sklepu Play: w przeglądarce).
 - **Wyszukiwarka „Gdzie obejrzę?”:** ta sama co na TV: oferty z JustWatch pogrupowane według rodzaju,
@@ -58,6 +60,8 @@ interfejs (Material 3 zamiast Compose for TV).
   Android 17+: przy pierwszym połączeniu z adresem w sieci domowej (serwer, komputer) aplikacja prosi o zgodę „Urządzenia w pobliżu” (`ACCESS_LOCAL_NETWORK`); bez niej działa tylko adres z domeną.
   Ustawienia i „Oglądaj dalej” są wspólne z komputerami i telewizorami. Telefon zatwierdza też kod
   z telewizora (pole „Połącz telewizor”). Bez połączenia aplikacja działa na zapisanej kopii.
+  Z serwerem łączy się tylko, gdy jest na ekranie: w Wi-Fi co minutę, na danych komórkowych co 5 minut
+  (Plex/Jellyfin co 15 min), przy powrocie do aplikacji najwyżej raz na 30 s; w tle nic nie wysyła.
 - **Synchronizacja z komputerem bez serwera:** jak na TV, ten sam protokół i ten sam kod parowania
   ([protokół](../shared/sync-protocol.md)). Telefon i telewizor mogą być sparowane jednocześnie.
   Działa tylko w sieci domowej, bo komputer nie wystawia niczego do internetu.
