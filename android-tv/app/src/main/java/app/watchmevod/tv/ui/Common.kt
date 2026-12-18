@@ -57,7 +57,7 @@ import app.watchmevod.tv.R
 @Composable
 fun Brand(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(36.dp))
+        Image(painterResource(R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(36.dp))
         Spacer(Modifier.width(12.dp))
         Text(
             buildAnnotatedString {

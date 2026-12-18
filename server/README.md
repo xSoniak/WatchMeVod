@@ -68,7 +68,7 @@ Najprostszy wariant nie wymaga budowania obrazu: oficjalny `node:22-alpine` uruc
 
 **Aktualizacja:** podmień pliki w `server/` i `shared/`, potem **Apps → watchmevod-sync → Restart**.
 
-Obraz można też zbudować na NAS-ie (`docker build -f server/Dockerfile -t watchmevod-sync:26.11.0 .` w katalogu repozytorium). Wtedy w YAML-u użyj `image: watchmevod-sync:26.11.0` i `pull_policy: never`. W takim wariancie wolumeny `server` i `shared` są zbędne.
+Obraz można też zbudować na NAS-ie (`docker build -f server/Dockerfile -t watchmevod-sync:latest .` w katalogu repozytorium). Wtedy w YAML-u użyj `image: watchmevod-sync:latest` i `pull_policy: never`. W takim wariancie wolumeny `server` i `shared` są zbędne.
 
 ## Aktualizacje aplikacji
 

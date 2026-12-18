@@ -2,6 +2,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Synchronizacja z komputerem idzie zwykłym HTTP w sieci domowej (adres komputera wpisuje
      użytkownik, więc nie da się go tu wymienić). Wszystko inne (JustWatch, obrazy) to HTTPS. -->
-<network-security-config>
-    <base-config cleartextTrafficPermitted="true" />
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!-- Celowo (lint InsecureBaseConfiguration): serwer synchronizacji na NAS-ie, komputer i Jellyfin/Plex w sieci
+         domowej działają po zwykłym http pod adresem wpisanym przez użytkownika. -->
+    <base-config cleartextTrafficPermitted="true" tools:ignore="InsecureBaseConfiguration" />
 </network-security-config>

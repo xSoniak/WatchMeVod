@@ -89,7 +89,7 @@ import coil3.compose.AsyncImage
 @Composable
 fun Brand(modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.logo), contentDescription = null, modifier = Modifier.size(30.dp))
+        Image(painterResource(R.mipmap.ic_launcher), contentDescription = null, modifier = Modifier.size(30.dp))
         Spacer(Modifier.width(10.dp))
         Text(
             buildAnnotatedString {

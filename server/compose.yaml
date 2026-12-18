@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# WatchMeVod Sync – zwykły Docker / Podman (docker compose up -d -f server/compose.yaml z katalogu głównego repo).
+# WatchMeVod Sync – zwykły Docker / Podman (z katalogu głównego repo: docker compose -f server/compose.yaml up -d --build).
 # TrueNAS SCALE: patrz server/truenas-app.yaml i server/README.md.
 services:
   watchmevod-sync:
     build:
       context: ..
       dockerfile: server/Dockerfile
-    image: watchmevod-sync:26.11.0
+    image: watchmevod-sync:latest  # budowany lokalnie z tego repozytorium (build wyżej)
     container_name: watchmevod-sync
     restart: unless-stopped
     ports:
