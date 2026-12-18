@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package app.watchmevod.core
 
+import app.watchmevod.core.data.LocalSites
 import app.watchmevod.core.data.LibItem
 import app.watchmevod.core.data.LibServer
 import app.watchmevod.core.data.LibError
@@ -223,6 +224,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val apps = Apps(app)
     private val sync = SyncClient(http)
     private val cloud = CloudSync(http, java.io.File(app.filesDir, "cloud.json"))
+    /** Własne strony bez serwera – tylko na tym urządzeniu; po zalogowaniu przechodzą na serwer. */
+    private val localSites = LocalSites(java.io.File(app.filesDir, "sites.json"))
     private var linkJob: Job? = null
     /** Klucz do logowań z komputera (tylko telewizor zalogowany hasłem). */
     private val vault = KeyVault(java.io.File(app.filesDir, "weblogins.key"))
@@ -261,7 +264,10 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Serwisy z services.json; własne strony z serwera synchronizacji dochodzą w allServices(). */
     private var baseServices: List<Service> = emptyList()
-    private fun allServices(): List<Service> = baseServices + cloud.customSites()
+    private fun allServices(): List<Service> = baseServices + sites()
+
+    /** Własne strony: z serwera, gdy urządzenie jest zalogowane, inaczej zapisane na tym urządzeniu. */
+    private fun sites(): List<Service> = if (cloud.data.loggedIn) cloud.customSites() else localSites.services()
 
     init {
         _state.update { it.copy(update = UpdateView(current = currentVersion())) }
@@ -275,7 +281,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             }
         }
         baseServices = Services.parse(app.assets.open("services.json").bufferedReader().use { it.readText() })
-        _state.update { it.copy(services = baseServices) }
+        _state.update { it.copy(services = allServices()) }
         if (cloud.data.loggedIn) _state.update { it.copy(cont = cloud.continueList(libCont.map { c -> c.item }), cloud = cloudView(), services = allServices()) }
         else runCatching { sync.parseContinue(contFile.readText()) }.getOrNull()?.let { c -> _state.update { it.copy(cont = c) } }
         viewModelScope.launch { prefs.flow.collect { s -> _state.update { it.copy(settings = s, search = it.search.copy(withLibrary = s.searchLibrary)) } } }
@@ -803,14 +809,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     // ---------- własne strony (kafelek „+”) ----------
 
-    /** Czy można dodawać strony: zapisują się na serwerze synchronizacji (wspólne z komputerem i TV). */
-    val canEditSites: Boolean get() = cloud.data.loggedIn
+    // Strony można dodawać zawsze: z serwerem są wspólne dla urządzeń, bez niego zostają na tym urządzeniu.
 
     /** Zapis nowej (id = null) albo zmienionej strony. Zwraca komunikat błędu albo null. */
     fun saveSite(id: String?, name: String, address: String): String? {
-        if (!cloud.data.loggedIn) return tr("Your own websites are saved on the sync server. Connect to it in Settings first.")
         val url = app.watchmevod.core.data.Sites.normalizeUrl(address)
-        val others = cloud.customSites().filter { it.id != id }
+        val all = sites()
+        val others = all.filter { it.id != id }
         when (app.watchmevod.core.data.Sites.check(url, if (id == null) others else others.filter { it.home == url })) {
             "bad_url" -> return tr("Enter the website address, e.g. arte.tv.")
             "exists" -> return tr("This website is already on the list.")
@@ -818,29 +823,61 @@ class AppState(app: Application) : AndroidViewModel(app) {
         }
         val home = url!!
         val clean = app.watchmevod.core.data.Sites.cleanName(name).ifEmpty { app.watchmevod.core.data.Sites.nameFromUrl(home) }
-        val old = cloud.customSites().firstOrNull { it.id == id }
+        val old = all.firstOrNull { it.id == id }
         val color = old?.takeIf { it.home == home }?.color ?: app.watchmevod.core.data.Sites.colorFor(home)
         val icon = old?.takeIf { it.home == home }?.logoUrl
         val siteId = id ?: app.watchmevod.core.data.Sites.newId()
-        cloud.putSite(siteId, clean, home, color, icon)
+        if (cloud.data.loggedIn) cloud.putSite(siteId, clean, home, color, icon)
+        else localSites.put(app.watchmevod.core.data.LocalSites.Site(siteId, clean, home, color, icon))
         afterSiteChange(if (id == null) tr("Added: {name}.", "name" to clean) else tr("Saved."))
         if (icon == null) viewModelScope.launch { findSiteIcon(siteId, home) }
         return null
     }
 
     fun removeSite(id: String) {
-        val name = cloud.customSites().firstOrNull { it.id == id }?.name ?: return
-        cloud.removeSite(id)
+        val name = sites().firstOrNull { it.id == id }?.name ?: return
+        if (cloud.data.loggedIn) cloud.removeSite(id) else localSites.remove(id)
         afterSiteChange(tr("Removed: {name}.", "name" to name))
     }
 
-    /** Favicon nowej strony (szuka serwer, tylko ostre ≥ 96 px). Adres trafia do rekordu – inne urządzenia go dostaną. */
+    /**
+     * Ostra ikona nowej strony: z serwerem szuka jej serwer (favicon ≥ 96 px, adres trafia do rekordu –
+     * inne urządzenia go dostaną), bez serwera telefon sam sprawdza apple-touch-icon strony.
+     */
     private suspend fun findSiteIcon(id: String, home: String) {
-        val icon = cloud.siteIcon(home) ?: return
-        val cur = cloud.customSites().firstOrNull { it.id == id }?.takeIf { it.home == home } ?: return
-        cloud.putSite(id, cur.name, home, cur.color, icon)
-        _state.update { it.copy(services = allServices(), logos = it.logos + (id to icon)) }
+        if (cloud.data.loggedIn) {
+            val icon = cloud.siteIcon(home) ?: return
+            val cur = cloud.customSites().firstOrNull { it.id == id }?.takeIf { it.home == home } ?: return
+            cloud.putSite(id, cur.name, home, cur.color, icon)
+            _state.update { it.copy(services = allServices(), logos = it.logos + (id to icon)) }
+            syncNow(quiet = true)
+        } else {
+            val icon = app.watchmevod.core.data.LocalSites.touchIcon(http, home) ?: return
+            val cur = localSites.all().firstOrNull { it.id == id }?.takeIf { it.url == home } ?: return
+            localSites.put(cur.copy(icon = icon))
+            _state.update { it.copy(services = allServices(), logos = it.logos + (id to icon)) }
+        }
+    }
+
+    /**
+     * Po zalogowaniu do serwera: strony dodane wcześniej bez serwera przechodzą na serwer (bez tych,
+     * które już tam są pod tym samym adresem), a kopia na urządzeniu znika – jedna wspólna lista.
+     */
+    private suspend fun moveLocalSites() {
+        val local = localSites.all()
+        if (local.isEmpty()) return
+        val onServer = cloud.customSites()
+        var free = app.watchmevod.core.data.Sites.MAX_SITES - onServer.size
+        for (x in local) {
+            if (onServer.any { it.home == x.url } || free <= 0) continue
+            cloud.putSite(x.id, x.name, x.url, x.color, x.icon)
+            free--
+        }
+        localSites.clear()
+        _state.update { it.copy(services = allServices()) }
         syncNow(quiet = true)
+        // Strony bez ikony: teraz poszuka jej serwer (ostre favicony ≥ 96 px).
+        for (x in local) if (x.icon == null && cloud.customSites().any { it.id == x.id }) findSiteIcon(x.id, x.url)
     }
 
     private fun afterSiteChange(message: String) {
@@ -1010,6 +1047,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         contFile.delete()
         _state.update { it.copy(link = null, cloud = cloudView()) }
         cloudSync(quiet = true)
+        moveLocalSites()
         val d = cloud.data
         _state.update { it.copy(syncBusy = false, cloudMessage = tr("Connected to the server {server} as {name}. Settings downloaded.", "server" to (d.serverName ?: ""), "name" to d.userName)) }
     }

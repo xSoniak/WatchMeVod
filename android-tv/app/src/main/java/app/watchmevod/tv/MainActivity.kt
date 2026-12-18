@@ -86,6 +86,8 @@ class MainActivity : ComponentActivity() {
                             onNav = app::show,
                             onUpdateCheck = { app.updateCheck() },
                             onUpdateInstall = { app.updateInstall() },
+                            onSaveSite = app::saveSite,
+                            onRemoveSite = app::removeSite,
                         )
                     }
                     MessageBar(state.message)

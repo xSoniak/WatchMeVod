@@ -76,6 +76,8 @@ fun SettingsScreen(
     onNav: (Screen) -> Unit,
     onUpdateCheck: () -> Unit = {},
     onUpdateInstall: () -> Unit = {},
+    onSaveSite: (String?, String, String) -> String? = { _, _, _ -> null },
+    onRemoveSite: (String) -> Unit = {},
 ) {
     val settings = state.settings
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
@@ -146,6 +148,7 @@ fun SettingsScreen(
                 Pill(tr("Language: ") + I18n.label(uiLanguage), { dialog = "ui" })
             }
         }
+        item { SitesCard(state, onSaveSite, onRemoveSite) }
         item { ServerCard(state, cloud, onSyncNow) }
         if (state.cloud == null) item {
             Card {
@@ -261,6 +264,52 @@ private fun Field(value: String, onChange: (String) -> Unit, hint: String, width
             cursorColor = Wmv.cyan, focusedTextColor = Wmv.text, unfocusedTextColor = Wmv.text,
         ),
     )
+}
+
+/**
+ * Własne strony (otwierają się we wbudowanej przeglądarce TV). Z serwerem synchronizacji wspólne
+ * dla wszystkich urządzeń, bez niego zapisane tylko na tym telewizorze.
+ */
+@Composable
+private fun SitesCard(state: UiState, onSave: (String?, String, String) -> String?, onRemove: (String) -> Unit) {
+    var address by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf("") }
+    var error by rememberSaveable { mutableStateOf<String?>(null) }
+    val sites = state.services.filter { it.custom }
+    Card {
+        SectionTitle(tr("Your websites"))
+        Text(
+            if (state.cloud != null) tr("Any website with your own link. It shows up among your platforms here, on the computer, on the TV and in the browser version.")
+            else tr("Any website with your own link. It shows up among your platforms.") + " " +
+                tr("Saved only on this device. When you connect to a sync server, they move there and are shared with your other devices."),
+            fontSize = 14.sp, color = Wmv.muted,
+        )
+        for (x in sites) {
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(x.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text)
+                    Text(x.home.orEmpty(), fontSize = 13.sp, color = Wmv.muted, maxLines = 1)
+                }
+                Pill(tr("Remove"), { onRemove(x.id) })
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Field(address, { address = it; error = null }, tr("Website address"), 360, KeyboardType.Uri)
+            Spacer(Modifier.width(12.dp))
+            Field(name, { name = it; error = null }, tr("Name (optional)"), 240, KeyboardType.Text)
+            Spacer(Modifier.width(12.dp))
+            Pill(tr("Add website"), {
+                error = onSave(null, name, address)
+                if (error == null) { address = ""; name = "" }
+            }, active = true)
+        }
+        error?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it, fontSize = 15.sp, color = Wmv.pink)
+        }
+    }
 }
 
 /** Serwer synchronizacji (Docker, np. na NAS-ie): jedno miejsce dla komputera, telefonu i telewizora. */

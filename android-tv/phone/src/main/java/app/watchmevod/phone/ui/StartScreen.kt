@@ -74,7 +74,7 @@ fun StartScreen(
     onCloseSyncHint: () -> Unit,
     onOpen: (Service) -> Unit,
     onContinue: (ContinueItem) -> Unit,
-    canEditSites: Boolean,
+    sitesShared: Boolean,
     onSaveSite: SaveSite,
     onRemoveSite: (String) -> Unit,
 ) {
@@ -155,7 +155,7 @@ fun StartScreen(
         item(key = "add-site") { AddSiteTile { editing = "new" } }
     }
     editing?.let { id ->
-        SiteDialog(state.services.firstOrNull { it.id == id && it.custom }, canEditSites, onSaveSite, onRemoveSite) { editing = null }
+        SiteDialog(state.services.firstOrNull { it.id == id && it.custom }, sitesShared, onSaveSite, onRemoveSite) { editing = null }
     }
 }
 

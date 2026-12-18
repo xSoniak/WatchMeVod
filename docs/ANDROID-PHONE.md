@@ -28,7 +28,7 @@ interfejs (Material 3 zamiast Compose for TV).
   wylogować się z serwera i zalogować ponownie hasłem.
 - **Na wieczór** (od 26.23.0, zakładka z kostką): „Losuj” albo „Dla dwojga” jak na TV, tylko z moich platform.
   Kryteria to przewijane w bok rzędy pastylek. Talia kart: przesunięcie karty palcem z prawej do lewej pokazuje
-  następną, z lewej do prawej – poprzednią (od 26.23.1; są też przyciski), dotknięcie otwiera film w aplikacji
+  następną, z lewej do prawej – poprzednią (od 26.23.1; od 26.29.0 poprzednia wjeżdża z lewej na wierzch z etykietą „‹ Poprzednia”, a obecna chowa się w talię; na pierwszej karcie gumka; są też przyciski), dotknięcie otwiera film w aplikacji
   serwisu. „Dla dwojga” od 26.23.1 pomija kolejne części wpisanych serii. Od 26.24.0: najpierw dobrze oceniane
   i znane tytuły (progi IMDb, ocena na karcie), „Pokaż inne propozycje” dla tej samej pary, a w Ustawieniach →
   Na wieczór liczba kart w talii (3/5/10/15, domyślnie 5).
@@ -43,8 +43,10 @@ interfejs (Material 3 zamiast Compose for TV).
 - **Pasek na dole:** pastylkę zakładek można przeciągać palcem (wskaźnik jedzie za palcem, po puszczeniu
   otwiera się zakładka pod nim) albo po prostu stukać zakładki.
 - **Własne strony:** kafelek „+” na końcu sekcji „Pozostałe” albo Ustawienia → Twoje strony: adres i (opcjonalnie) nazwa.
-  Przytrzymanie kafelka strony otwiera edycję i usuwanie. Strona zapisuje się na serwerze synchronizacji
-  (rekord `s:site:<id>`, więc trzeba być z nim połączonym) i pojawia się też na komputerze, TV i w panelu www.
+  Przytrzymanie kafelka strony otwiera edycję i usuwanie. Z serwerem synchronizacji strona zapisuje się na nim
+  (rekord `s:site:<id>`) i pojawia się też na komputerze, TV i w panelu www. Bez serwera (od 26.29.0) zostaje
+  tylko na telefonie (`files/sites.json`, ikona: `apple-touch-icon` strony); po pierwszym zalogowaniu do serwera
+  takie strony przechodzą na serwer (bez powtórek adresów), a kopia na telefonie znika.
   Na telefonie otwiera się w przeglądarce. Ikonę (favicon strony, tylko ostry, ≥ 96 px) szuka serwer
   synchronizacji; bez niej kafelek pokazuje litery. Zmiana czeka w kolejce, jeśli serwer chwilowo nie odpowiada.
 - **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer

@@ -159,8 +159,8 @@ serwisu to jeden wpis w tym pliku.
   w których logujesz się własnym kontem.
 - FILMBOX+ i Cinobo nie mają linku wyszukiwania, więc „gdzie obejrzę” kopiuje tytuł do schowka i otwiera
   stronę główną serwisu. Cinobo nie ma aplikacji na Androida.
-- Własne strony: na telefonie i w wersji w przeglądarce dodasz je tylko z serwerem synchronizacji (tam są
-  zapisane). Wbudowana przeglądarka na TV korzysta z systemowego WebView: część serwisów odrzuca
+- Własne strony: w wersji w przeglądarce dodasz je tylko z serwerem synchronizacji (tam są zapisane);
+  telefon i TV bez serwera trzymają je u siebie i przenoszą na serwer po pierwszym zalogowaniu. Wbudowana przeglądarka na TV korzysta z systemowego WebView: część serwisów odrzuca
   przeglądarki wbudowane w aplikacje, a odtwarzanie z zabezpieczeniem (Widevine) zależy od telewizora.
   Logowania przechodzą między urządzeniami tylko dla stron https, a na TV tylko wtedy, gdy ma klucz konta
   (logowanie hasłem albo kod zatwierdzony z kluczem).

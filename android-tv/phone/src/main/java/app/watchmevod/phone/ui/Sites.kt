@@ -68,10 +68,10 @@ fun AddSiteTile(onClick: () -> Unit) {
 
 /**
  * Okno strony: adres i nazwa (nazwa opcjonalna). [site] = null → nowa strona.
- * [canEdit] = false → tylko informacja, że strony zapisują się na serwerze synchronizacji.
+ * [shared] = true → strony są na serwerze synchronizacji (wspólne), false → tylko na tym telefonie.
  */
 @Composable
-fun SiteDialog(site: Service?, canEdit: Boolean, onSave: SaveSite, onRemove: (String) -> Unit, onDismiss: () -> Unit) {
+fun SiteDialog(site: Service?, shared: Boolean, onSave: SaveSite, onRemove: (String) -> Unit, onDismiss: () -> Unit) {
     var address by rememberSaveable { mutableStateOf(site?.home.orEmpty()) }
     var name by rememberSaveable { mutableStateOf(site?.name.orEmpty()) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
@@ -89,12 +89,10 @@ fun SiteDialog(site: Service?, canEdit: Boolean, onSave: SaveSite, onRemove: (St
         title = { Text(if (site == null) tr("Add website") else tr("Edit website"), fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (!canEdit) {
-                    Text(tr("Your own websites are saved on the sync server. Connect to it in Settings first."), fontSize = 14.sp, color = Wmv.text)
-                    return@Column
-                }
                 Text(
-                    tr("Any website with your own link. It shows up among your platforms here, on the computer, on the TV and in the browser version."),
+                    if (shared) tr("Any website with your own link. It shows up among your platforms here, on the computer, on the TV and in the browser version.")
+                    else tr("Any website with your own link. It shows up among your platforms.") + " " +
+                        tr("Saved only on this device. When you connect to a sync server, they move there and are shared with your other devices."),
                     fontSize = 13.sp, color = Wmv.muted,
                 )
                 OutlinedTextField(
@@ -115,13 +113,12 @@ fun SiteDialog(site: Service?, canEdit: Boolean, onSave: SaveSite, onRemove: (St
             }
         },
         confirmButton = {
-            if (canEdit) Button(onClick = save, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) { Text(tr("Save")) }
-            else TextButton(onClick = onDismiss) { Text(tr("Close")) }
+            Button(onClick = save, colors = ButtonDefaults.buttonColors(containerColor = Wmv.violet)) { Text(tr("Save")) }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (canEdit && site != null) TextButton(onClick = { onRemove(site.id); onDismiss() }) { Text(tr("Remove"), color = Color(0xFFFF6B8B)) }
-                if (canEdit) TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
+                if (site != null) TextButton(onClick = { onRemove(site.id); onDismiss() }) { Text(tr("Remove"), color = Color(0xFFFF6B8B)) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )
@@ -129,13 +126,17 @@ fun SiteDialog(site: Service?, canEdit: Boolean, onSave: SaveSite, onRemove: (St
 
 /** Karta w Ustawieniach: lista własnych stron z edycją. */
 @Composable
-fun SitesCard(state: UiState, canEdit: Boolean, onSave: SaveSite, onRemove: (String) -> Unit) {
+fun SitesCard(state: UiState, shared: Boolean, onSave: SaveSite, onRemove: (String) -> Unit) {
     var editing by rememberSaveable { mutableStateOf<String?>(null) } // id, „new” albo null
     val sites = state.services.filter { it.custom }
     CardBox {
         SectionTitle(tr("Your websites"))
         Text(
             tr("Your own links (e.g. a TV station’s website), next to the services. On the phone they open in the web browser."),
+            fontSize = 13.sp, color = Wmv.muted,
+        )
+        if (state.cloud == null) Text(
+            tr("Saved only on this device. When you connect to a sync server, they move there and are shared with your other devices."),
             fontSize = 13.sp, color = Wmv.muted,
         )
         for (s in sites) {
@@ -154,6 +155,6 @@ fun SitesCard(state: UiState, canEdit: Boolean, onSave: SaveSite, onRemove: (Str
         }
     }
     editing?.let { id ->
-        SiteDialog(sites.firstOrNull { it.id == id }, canEdit, onSave, onRemove) { editing = null }
+        SiteDialog(sites.firstOrNull { it.id == id }, shared, onSave, onRemove) { editing = null }
     }
 }

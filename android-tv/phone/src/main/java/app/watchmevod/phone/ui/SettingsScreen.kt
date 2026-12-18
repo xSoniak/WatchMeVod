@@ -87,7 +87,7 @@ fun SettingsScreen(
     onSyncNow: () -> Unit,
     onUnpair: () -> Unit,
     cloud: CloudActions,
-    canEditSites: Boolean,
+    sitesShared: Boolean,
     onSaveSite: SaveSite,
     onRemoveSite: (String) -> Unit,
     onTonightCount: (Int) -> Unit = {},
@@ -131,7 +131,7 @@ fun SettingsScreen(
                 }
             }
         }
-        item { SitesCard(state, canEditSites, onSaveSite, onRemoveSite) }
+        item { SitesCard(state, sitesShared, onSaveSite, onRemoveSite) }
         item {
             CardBox {
                 SectionTitle(tr("Region and language"))

@@ -30,7 +30,6 @@ internal val PL: Map<String, String> = mapOf(
     "Website" to "Strona",
     "website" to "strona",
     "{name}: no web browser on {where} to open the website." to "{name}: na {where} nie ma przeglądarki, w której można otworzyć stronę.",
-    "Your own websites are saved on the sync server. Connect to it in Settings first." to "Własne strony zapisują się na serwerze synchronizacji. Najpierw połącz się z nim w Ustawieniach.",
     "Enter the website address, e.g. arte.tv." to "Wpisz adres strony, np. arte.tv.",
     "This website is already on the list." to "Ta strona już jest na liście.",
     "You can add up to 50 websites." to "Możesz dodać najwyżej 50 stron.",
@@ -124,6 +123,9 @@ internal val PL: Map<String, String> = mapOf(
     "System" to "Systemowy",
     "Close" to "Zamknij",
     "OK – choose a service" to "OK – wybierz serwis",
+    "Any website with your own link. It shows up among your platforms." to "Dowolna strona z Twoim linkiem. Pojawi się wśród Twoich platform.",
+    "Saved only on this device. When you connect to a sync server, they move there and are shared with your other devices." to
+        "Zapisane tylko na tym urządzeniu. Po połączeniu z serwerem synchronizacji przejdą na niego i będą wspólne z innymi urządzeniami.",
     "Back – return to the list" to "Wstecz – powrót do listy",
     "Cancel" to "Anuluj",
     "About" to "O programie",

@@ -301,27 +301,21 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
             val behindCount = minOf(3, t.deck.size - 1 - i)
             val cardWidth = maxWidth - peek * 3
             val widthPx = with(density) { cardWidth.toPx() }
-            // Przeciąganie w prawo odsłania poprzednią kartę, która leży pod spodem na miejscu wierzchniej.
-            if (dragX > 0f && i > 0) {
-                Box(
-                    Modifier
-                        .width(cardWidth).height(360.dp)
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(Wmv.navy2),
-                ) {
-                    CardBody(state, t.deck[i - 1], Modifier.fillMaxSize())
-                }
-            }
-            if (dragX <= 0f || i == 0) for (k in behindCount downTo 1) {
+            // W lewo: górna karta odjeżdża, karty spod spodu wysuwają się o krok do przodu (następna).
+            // W prawo (cofanie): poprzednia karta wjeżdża z lewej NA wierzch, a obecna chowa się
+            // o krok w głąb talii – odwrotny ruch, żeby było widać, że wracamy.
+            val back = dragX > 0f && i > 0
+            // Na pierwszej karcie nie ma dokąd wracać: karta stawia opór (gumka) i wraca na miejsce.
+            val shown = if (dragX > 0f && i == 0) (dragX * .25f).coerceAtMost(widthPx * .08f) else dragX
+            val p = if (back) (dragX / widthPx).coerceIn(0f, 1f) else 0f
+            for (k in behindCount downTo 1) {
                 val card = t.deck[i + k]
-                // Gdy górna karta odjeżdża w lewo (następna), karty pod nią przesuwają się o krok w lewo.
-                val progress = (-dragX / widthPx).coerceIn(0f, 1f)
-                val step = k - progress
+                val step = if (back) k + p else k - (-shown / widthPx).coerceIn(0f, 1f)
                 Box(
                     Modifier
                         .offset { IntOffset(with(density) { (peek * step).roundToPx() }, 0) }
                         .scale(1f - step * .04f)
-                        .alpha(1f - step * .2f)
+                        .alpha((1f - step * .2f).coerceAtLeast(0f))
                         .width(cardWidth).height(360.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .background(Wmv.navy2),
@@ -332,8 +326,14 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
             val top = t.deck[i]
             Box(
                 Modifier
-                    .offset { IntOffset(dragX.roundToInt(), 0) }
-                    .graphicsLayer { rotationZ = dragX / widthPx * 8f }
+                    .offset {
+                        if (back) IntOffset(with(density) { (peek * p).roundToPx() }, 0)
+                        else IntOffset(shown.roundToInt(), 0)
+                    }
+                    .graphicsLayer {
+                        if (back) { scaleX = 1f - p * .04f; scaleY = scaleX; alpha = 1f - p * .2f }
+                        else rotationZ = shown / widthPx * 8f
+                    }
                     .width(cardWidth).height(360.dp)
                     .clip(RoundedCornerShape(22.dp))
                     .background(Wmv.navy2)
@@ -353,7 +353,8 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                             val to = if (dir < 0) i + 1 else i - 1
                             if (away && to in t.deck.indices) {
                                 haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-                                animate(rawDragX, dir * widthPx * 1.3f) { v, _ -> rawDragX = v }
+                                // Wstecz: poprzednia dojeżdża dokładnie na miejsce wierzchniej, bez przeskoku.
+                                animate(rawDragX, if (dir > 0) widthPx else -widthPx * 1.3f) { v, _ -> rawDragX = v }
                                 a.index(to)
                             } else {
                                 animate(rawDragX, 0f) { v, _ -> rawDragX = v }
@@ -362,6 +363,32 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                     ),
             ) {
                 CardBody(state, top, Modifier.fillMaxSize())
+            }
+            if (back) {
+                // Poprzednia karta: wjeżdża z lewej za palcem, lekko przechylona, z etykietą „‹ Poprzednia”.
+                val x = dragX - widthPx
+                Box(
+                    Modifier
+                        .offset { IntOffset(x.roundToInt(), 0) }
+                        .graphicsLayer { rotationZ = x / widthPx * 8f }
+                        .width(cardWidth).height(360.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Wmv.navy2)
+                        .border(1.dp, Color.White.copy(alpha = .08f), RoundedCornerShape(22.dp)),
+                ) {
+                    CardBody(state, t.deck[i - 1], Modifier.fillMaxSize())
+                    Text(
+                        "‹ " + tr("Previous"),
+                        Modifier
+                            .align(Alignment.CenterEnd)
+                            .alpha((1f - p).coerceIn(0f, 1f) * .5f + .5f)
+                            .padding(end = 10.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color.Black.copy(alpha = .6f))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                    )
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

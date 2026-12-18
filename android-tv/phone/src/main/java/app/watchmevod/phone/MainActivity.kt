@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
                                 onCloseSyncHint = { app.closeSyncHint() },
                                 onOpen = app::openService,
                                 onContinue = app::openContinue,
-                                canEditSites = app.canEditSites,
+                                sitesShared = state.cloud != null,
                                 onSaveSite = app::saveSite,
                                 onRemoveSite = app::removeSite,
                             )
@@ -117,7 +117,7 @@ class MainActivity : ComponentActivity() {
                                 onSyncNow = { lan.syncNow() },
                                 onUnpair = { app.unpair() },
                                 cloud = lan.wrap(app.cloudActions()),
-                                canEditSites = app.canEditSites,
+                                sitesShared = state.cloud != null,
                                 onSaveSite = app::saveSite,
                                 onRemoveSite = app::removeSite,
                                 onTonightCount = { app.setTonightCount(it) },
