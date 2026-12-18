@@ -31,7 +31,8 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   przychodzą z komputera albo – od 26.19.0/26.20.0 – z telefonu lub panelu www (Ustawienia → Twój Jellyfin / Twój Plex; rekord
   `x:lib:<id>`, zaszyfrowany kluczem konta), więc TV potrzebuje klucza konta (patrz „Serwer synchronizacji” niżej).
 - **Własne strony** (dodane kafelkiem „+” na komputerze, telefonie albo w panelu, przychodzą z serwera synchronizacji, z ostrą ikoną strony albo literami;
-  od 26.29.0 też Ustawienia → Twoje strony na samym TV – bez serwera zapisane tylko na telewizorze, po zalogowaniu przechodzą na serwer): otwierają się
+  od 26.29.0 też Ustawienia → Twoje strony na samym TV – bez serwera zapisane tylko na telewizorze, po zalogowaniu przechodzą na serwer;
+  od 26.30.0 przy połączeniu z komputerem bez serwera przychodzą też strony z komputera, `GET /v1/sites`, tylko do odczytu – „Z komputera”): otwierają się
   we wbudowanej przeglądarce (`BrowserActivity`, systemowy WebView). Strzałki przesuwają kursor (przytrzymanie
   przyspiesza), przy krawędzi ekranu strona się przewija, OK klika, Wstecz cofa (najpierw wychodzi z pełnego
   ekranu), Kanał +/− przewija o ekran, Play/Pauza steruje filmem na stronie. Filmy z DRM (Widevine) dostają

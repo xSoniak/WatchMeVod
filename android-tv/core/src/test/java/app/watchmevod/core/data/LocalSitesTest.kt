@@ -38,4 +38,20 @@ class LocalSitesTest {
         assertFalse(f.exists())
         assertTrue(LocalSites(tmp()).all().isEmpty())
     }
+
+    @Test
+    fun readsSitesFromTheComputer() {
+        val list = SyncClient(okhttp3.OkHttpClient()).parseSites(
+            """{"items":[{"id":"site-0a1b2c3d4e","name":" Arte ","url":"https://www.arte.tv/","color":"zly","icon":"javascript:x"},
+                {"id":"site-1111111111","name":"Skrypt","url":"file:///etc/passwd","color":"#7C4DFF"},
+                {"id":"site-2222222222","name":"TVP","url":"https://vod.tvp.pl/","color":"#00A8E1","icon":"https://vod.tvp.pl/i.png","extra":1}]}""",
+        )
+        assertEquals(listOf("Arte", "TVP"), list.map { it.name })
+        assertEquals("#7C4DFF", list[0].color)
+        assertEquals(null, list[0].icon)
+        assertEquals("https://vod.tvp.pl/i.png", list[1].icon)
+        val f = tmp()
+        LocalSites(f).replace(list)
+        assertTrue(LocalSites(f).services(fromPc = true).all { it.fromPc && it.custom })
+    }
 }

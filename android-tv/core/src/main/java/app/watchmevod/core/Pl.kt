@@ -123,6 +123,8 @@ internal val PL: Map<String, String> = mapOf(
     "System" to "Systemowy",
     "Close" to "Zamknij",
     "OK – choose a service" to "OK – wybierz serwis",
+    "This website comes from the computer – change it there." to "Ta strona pochodzi z komputera – zmienisz ją tam.",
+    "From the computer" to "Z komputera",
     "Any website with your own link. It shows up among your platforms." to "Dowolna strona z Twoim linkiem. Pojawi się wśród Twoich platform.",
     "Saved only on this device. When you connect to a sync server, they move there and are shared with your other devices." to
         "Zapisane tylko na tym urządzeniu. Po połączeniu z serwerem synchronizacji przejdą na niego i będą wspólne z innymi urządzeniami.",

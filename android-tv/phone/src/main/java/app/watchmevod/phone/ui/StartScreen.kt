@@ -146,7 +146,7 @@ fun StartScreen(
         if (mine.isNotEmpty()) {
             full { SectionTitle(tr("My platforms")) }
             items(mine, key = { it.id }) { s ->
-                ServiceTile(s, state, onLongClick = if (s.custom) ({ editing = s.id }) else null) { onOpen(s) }
+                ServiceTile(s, state, onLongClick = if (s.custom && !s.fromPc) ({ editing = s.id }) else null) { onOpen(s) }
             }
         }
         // „Pozostałe” kończy kafelek „+ Dodaj stronę”, więc sekcja jest zawsze widoczna.

@@ -291,7 +291,8 @@ private fun SitesCard(state: UiState, onSave: (String?, String, String) -> Strin
                     Text(x.name, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text)
                     Text(x.home.orEmpty(), fontSize = 13.sp, color = Wmv.muted, maxLines = 1)
                 }
-                Pill(tr("Remove"), { onRemove(x.id) })
+                if (x.fromPc) Text(tr("From the computer"), fontSize = 14.sp, color = Wmv.muted)
+                else Pill(tr("Remove"), { onRemove(x.id) })
             }
         }
         Spacer(Modifier.height(12.dp))

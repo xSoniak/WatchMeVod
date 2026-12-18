@@ -6,6 +6,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const os = require('node:os');
 const { SYNCED } = require('./settings');
+const { cleanSites } = require('./sites');
 
 const PAIR_TTL_MS = 10 * 60e3;
 const MAX_PAIR_FAILS = 5;
@@ -146,6 +147,12 @@ class SyncServer {
         progress: it.progress,
         updatedAt: it.updatedAt,
       }));
+      return send(res, 200, { items });
+    }
+    // Własne strony z kafelka „+” (tylko odczyt): TV i telefon bez serwera synchronizacji pokazują je u siebie.
+    if (req.method === 'GET' && url.pathname === '/v1/sites') {
+      if (!this.authorized(req)) return send(res, 401, { error: 'unauthorized' });
+      const items = cleanSites(this.settings.get().customSites).map(({ id, name, url: u, color, icon }) => ({ id, name, url: u, color, icon: icon || null }));
       return send(res, 200, { items });
     }
     if (url.pathname === '/v1/state') {

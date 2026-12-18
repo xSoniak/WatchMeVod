@@ -226,6 +226,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private val cloud = CloudSync(http, java.io.File(app.filesDir, "cloud.json"))
     /** Własne strony bez serwera – tylko na tym urządzeniu; po zalogowaniu przechodzą na serwer. */
     private val localSites = LocalSites(java.io.File(app.filesDir, "sites.json"))
+    /** Kopia stron z komputera połączonego bez serwera (tylko do odczytu, odświeżana przy synchronizacji). */
+    private val pcSites = LocalSites(java.io.File(app.filesDir, "pc-sites.json"))
     private var linkJob: Job? = null
     /** Klucz do logowań z komputera (tylko telewizor zalogowany hasłem). */
     private val vault = KeyVault(java.io.File(app.filesDir, "weblogins.key"))
@@ -267,7 +269,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private fun allServices(): List<Service> = baseServices + sites()
 
     /** Własne strony: z serwera, gdy urządzenie jest zalogowane, inaczej zapisane na tym urządzeniu. */
-    private fun sites(): List<Service> = if (cloud.data.loggedIn) cloud.customSites() else localSites.services()
+    private fun sites(): List<Service> {
+        if (cloud.data.loggedIn) return cloud.customSites()
+        val own = localSites.services()
+        return pcSites.services(fromPc = true).filter { pc -> own.none { it.home == pc.home } } + own
+    }
 
     init {
         _state.update { it.copy(update = UpdateView(current = currentVersion())) }
@@ -532,13 +538,21 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun loadContinue(link: SyncLink) {
+        runCatching { sync.getSites(link) }.getOrNull()?.let { list ->
+            if (list != pcSites.all()) {
+                pcSites.replace(list)
+                _state.update { it.copy(services = allServices()) }
+            }
+        }
         val items = runCatching { sync.getContinue(link) }.getOrNull() ?: return
         _state.update { it.copy(cont = items) }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contFile.writeText(sync.encodeContinue(items)) } }
     }
 
+    /** Koniec połączenia z komputerem: znika jego „Oglądaj dalej” i jego strony. */
     private fun clearContinue() {
-        _state.update { it.copy(cont = emptyList()) }
+        pcSites.clear()
+        _state.update { it.copy(cont = emptyList(), services = allServices()) }
         contFile.delete()
     }
 
@@ -813,6 +827,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
 
     /** Zapis nowej (id = null) albo zmienionej strony. Zwraca komunikat błędu albo null. */
     fun saveSite(id: String?, name: String, address: String): String? {
+        if (id != null && pcSites.all().any { it.id == id }) return tr("This website comes from the computer – change it there.")
         val url = app.watchmevod.core.data.Sites.normalizeUrl(address)
         val all = sites()
         val others = all.filter { it.id != id }
@@ -835,6 +850,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeSite(id: String) {
+        if (pcSites.all().any { it.id == id }) return toast(tr("This website comes from the computer – change it there."))
         val name = sites().firstOrNull { it.id == id }?.name ?: return
         if (cloud.data.loggedIn) cloud.removeSite(id) else localSites.remove(id)
         afterSiteChange(tr("Removed: {name}.", "name" to name))
@@ -1044,6 +1060,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     private suspend fun afterLogin() {
         prefs.setSync(null) // połączenie bezpośrednio z komputerem zastępuje serwer
         prefs.setSyncHintDone()
+        pcSites.clear() // z serwerem strony komputera przychodzą jego rekordami
         contFile.delete()
         _state.update { it.copy(link = null, cloud = cloudView()) }
         cloudSync(quiet = true)

@@ -46,7 +46,9 @@ interfejs (Material 3 zamiast Compose for TV).
   Przytrzymanie kafelka strony otwiera edycję i usuwanie. Z serwerem synchronizacji strona zapisuje się na nim
   (rekord `s:site:<id>`) i pojawia się też na komputerze, TV i w panelu www. Bez serwera (od 26.29.0) zostaje
   tylko na telefonie (`files/sites.json`, ikona: `apple-touch-icon` strony); po pierwszym zalogowaniu do serwera
-  takie strony przechodzą na serwer (bez powtórek adresów), a kopia na telefonie znika.
+  takie strony przechodzą na serwer (bez powtórek adresów), a kopia na telefonie znika. Połączony z komputerem
+  bez serwera (od 26.30.0) pokazuje też strony z komputera (`GET /v1/sites`) – oznaczone „Z komputera”,
+  zmienia się je na komputerze.
   Na telefonie otwiera się w przeglądarce. Ikonę (favicon strony, tylko ostry, ≥ 96 px) szuka serwer
   synchronizacji; bez niej kafelek pokazuje litery. Zmiana czeka w kolejce, jeśli serwer chwilowo nie odpowiada.
 - **Aktualizacje** (od 26.25.0): Ustawienia → Aktualizacje → „Sprawdź aktualizację”. Aplikacja pyta serwer

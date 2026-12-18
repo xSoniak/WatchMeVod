@@ -1034,6 +1034,7 @@ function tonightGroup(label, list, isOn, onPick) {
     h('span', { class: 'plabel' }, label),
     h('div', { class: 'tn-chips' }, ...list.map(([k, name]) => h('button', {
       class: 'tn-chip' + (isOn(k) ? ' on' : ''),
+      'data-k': `${label}:${k}`,
       'aria-pressed': isOn(k) ? 'true' : 'false',
       onclick: () => { onPick(k); renderTonight(); },
     }, name))));
@@ -1112,7 +1113,7 @@ function tonightCard(c, i) {
     c.offer ? h('div', { class: 'tn-offer' },
       c.offer.icon && state.settings.logoSource !== 'off' ? h('img', { class: 'chip-icon', src: c.offer.icon, alt: '' }) : null,
       h('b', {}, s ? s.name : c.offer.name), h('small', { class: 'muted' }, ' · ', t(KIND_LABEL[c.offer.kind] || 'Subscription')),
-      h('span', { class: 'tn-hint muted' }, t('Click to open'))) : null));
+      h('span', { class: 'tn-hint muted' }, document.body.classList.contains('tv') ? t('OK – watch · ← → other cards') : t('Click to open'))) : null));
 }
 
 function tonightGo(i) {
@@ -1181,7 +1182,8 @@ async function renderTonight() {
   const o = st.opts;
   const f = st.filter;
   const mine = state.services.filter((s) => !s.custom && isMine(s.id));
-  const keepFocus = document.activeElement?.textContent;
+  // Grupa + klucz, nie sam napis: „Dowolne” jest i w „Latach”, i w „Pochodzeniu”.
+  const keepFocus = document.activeElement?.dataset?.k || null;
   $('#screen-tonight').replaceChildren(...[
     h('div', { class: 'tn-head' },
       h('h1', { class: 'search-title' }, t('Tonight')),
@@ -1189,8 +1191,8 @@ async function renderTonight() {
         ? t('Draws only from your platforms: {list}.', { list: mine.map((s) => s.name).join(', ') })
         : t('Tick your platforms in Settings first – the draw only uses those.')),
       h('div', { class: 'tn-modes' },
-        h('button', { class: 'tn-chip big' + (st.mode === 'random' ? ' on' : ''), onclick: () => { st.mode = 'random'; renderTonight(); } }, '🎲 ', t('Random pick')),
-        h('button', { class: 'tn-chip big' + (st.mode === 'pair' ? ' on' : ''), onclick: () => { st.mode = 'pair'; renderTonight(); } }, '💞 ', t('For two')))),
+        h('button', { 'data-k': 'mode:random', class: 'tn-chip big' + (st.mode === 'random' ? ' on' : ''), onclick: () => { st.mode = 'random'; renderTonight(); } }, '🎲 ', t('Random pick')),
+        h('button', { 'data-k': 'mode:pair', class: 'tn-chip big' + (st.mode === 'pair' ? ' on' : ''), onclick: () => { st.mode = 'pair'; renderTonight(); } }, '💞 ', t('For two')))),
     st.mode === 'pair' ? h('div', { class: 'tn-pair' },
       h('p', { class: 'muted' }, t('Enter one title each – I’ll find 5 similar ones that may suit you both.')),
       h('div', { class: 'tn-fields' }, tonightPairField(0), h('span', { class: 'tn-plus' }, '+'), tonightPairField(1))) : null,
@@ -1211,7 +1213,12 @@ async function renderTonight() {
   ].filter(Boolean));
   renderTonightDeck();
   // Po kliknięciu kryterium fokus zostaje na tym samym przycisku (ważne dla pilota).
-  if (keepFocus) [...$$('#screen-tonight .tn-chip')].find((b) => b.textContent === keepFocus)?.focus();
+  if (keepFocus) [...$$('#screen-tonight .tn-chip')].find((b) => b.dataset.k === keepFocus)?.focus();
+  // Tryb TV, wejście na ekran (fokus jeszcze na pasku zakładek): od razu wierzchnia karta albo „Losuj”.
+  const at = document.activeElement;
+  if (document.body.classList.contains('tv') && (!at || at === document.body || at.closest('.navpill'))) {
+    ($('.tn-card.top') || (st.mode === 'pair' ? $('#tn-q0') : $('#tn-go')))?.focus();
+  }
 }
 
 async function init() {

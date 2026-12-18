@@ -52,6 +52,11 @@ test('parowanie i wymiana stanu przez HTTP', async (t) => {
   const c = await j(await fetch(base + '/v1/continue', { headers: auth }));
   assert.deepEqual(c.body.items, [{ key: 'netflix:netflix.com/watch/1', serviceId: 'netflix', title: 'Film', subtitle: null, image: null, url: 'https://www.netflix.com/watch/1', progress: 0.5, updatedAt: 5 }]);
 
+  assert.equal((await fetch(base + '/v1/sites')).status, 401);
+  settings.update({ customSites: [{ id: 'site-0a1b2c3d4e', name: 'Arte', url: 'https://www.arte.tv/', color: '#7C4DFF', at: 1 }, { id: 'zle', name: 'X', url: 'javascript:1' }] });
+  const sites = await j(await fetch(base + '/v1/sites', { headers: auth }));
+  assert.deepEqual(sites.body.items, [{ id: 'site-0a1b2c3d4e', name: 'Arte', url: 'https://www.arte.tv/', color: '#7C4DFF', icon: null }]);
+
   srv.removeDevice(settings.get().sync.devices[0].id);
   assert.equal((await fetch(base + '/v1/state', { headers: auth })).status, 401);
 });

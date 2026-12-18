@@ -74,6 +74,8 @@
     const ca = center(a);
     let best = null;
     let bestScore = Infinity;
+    const vertical = dir === 'up' || dir === 'down';
+    const rows = []; // w górę/w dół: najpierw najbliższy rząd, w nim element najbliżej w poziomie
     for (const el of all) {
       if (el === cur) continue;
       const b = el.getBoundingClientRect();
@@ -89,8 +91,26 @@
       // W lewo/prawo tylko w tym samym rzędzie: na końcu rzędu kursor zostaje, zamiast skakać
       // do zakładek albo w inne miejsce ekranu.
       if ((dir === 'left' || dir === 'right') && (b.bottom <= a.top + 4 || b.top >= a.bottom - 4)) continue;
+      if (vertical) {
+        // Inny rząd, nie sąsiad z tego samego (kafelki różnią się wysokością o kilka pikseli).
+        const otherRow = dir === 'up' ? b.bottom <= a.top + a.height / 2 : b.top >= a.bottom - a.height / 2;
+        if (otherRow) rows.push({ el, primary: Math.max(primary, 0), ortho });
+        continue;
+      }
       const score = Math.max(primary, 0) + ortho * 2;
       if (score < bestScore) { bestScore = score; best = el; }
+    }
+    // Wcześniej liczył się wynik „odległość + 2× przesunięcie w bok”, więc przycisk z boku przegrywał
+    // z dalszym rzędem bliżej środka – strzałka przeskakiwała rzędy (np. kryteria w „Na wieczór”).
+    // Pasek u góry jest przyklejony, więc zawsze „blisko”: z treści ekranu idziemy do niego dopiero,
+    // gdy w tym kierunku nie ma już nic na ekranie (inaczej pomijało np. pole wyszukiwania nad kafelkami).
+    if (vertical && rows.length && !cur.closest('#topbar')) {
+      const inMain = rows.filter((r) => !r.el.closest('#topbar'));
+      if (inMain.length) rows.splice(0, rows.length, ...inMain);
+    }
+    if (vertical && rows.length) {
+      const near = Math.min(...rows.map((r) => r.primary));
+      best = rows.filter((r) => r.primary <= near + 12).sort((x, y) => x.ortho - y.ortho)[0].el;
     }
     if (best) {
       // Wejście z dołu/góry w pasek zakładek trafia na zakładkę otwartą, nie na najbliższą.
@@ -153,7 +173,8 @@
   window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
 
   function focusFirst() {
-    const el = document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result, .screen:not([hidden]) .subtabs button, .screen:not([hidden]) input');
+    // „Na wieczór”: wierzchnia karta talii, a bez talii przycisk „Losuj”.
+    const el = document.querySelector('.screen:not([hidden]) .tn-card.top') || document.querySelector('.screen:not([hidden]) .tile, .screen:not([hidden]) .result, .screen:not([hidden]) .subtabs button, .screen:not([hidden]) input, .screen:not([hidden]) #tn-go');
     if (el) el.focus();
     else move('down');
   }

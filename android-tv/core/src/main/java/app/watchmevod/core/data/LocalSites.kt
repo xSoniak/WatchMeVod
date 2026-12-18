@@ -28,9 +28,12 @@ class LocalSites(private val file: File) {
         .filter { Regex("^site-[a-z0-9]{6,16}$").matches(it.id) && (it.url.startsWith("https://") || it.url.startsWith("http://")) }
         .also { cache = it }
 
-    fun services(): List<Service> = all().map {
-        Service(id = it.id, name = it.name, color = it.color, home = it.url, custom = true, logoUrl = it.icon)
+    fun services(fromPc: Boolean = false): List<Service> = all().map {
+        Service(id = it.id, name = it.name, color = it.color, home = it.url, custom = true, logoUrl = it.icon, fromPc = fromPc)
     }
+
+    /** Cała lista naraz (kopia stron z komputera). */
+    fun replace(list: List<Site>) = save(list)
 
     fun put(site: Site) = save(all().filter { it.id != site.id } + site)
 

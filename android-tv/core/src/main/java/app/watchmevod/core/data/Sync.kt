@@ -42,6 +42,9 @@ data class ContinueItem(
 data class ContinueList(val items: List<ContinueItem> = emptyList())
 
 @Serializable
+data class SiteList(val items: List<LocalSites.Site> = emptyList())
+
+@Serializable
 data class PcInfo(val app: String = "", val version: String = "", val host: String = "", val protocol: Int = 0)
 
 @Serializable
@@ -83,6 +86,25 @@ class SyncClient(private val http: OkHttpClient) {
     } catch (e: SyncException) {
         if (e.notFound) emptyList() else throw e
     }
+
+    /** Własne strony z komputera (GET /v1/sites). Starszy komputer (404) – null (nie zmieniamy kopii). */
+    suspend fun getSites(link: SyncLink): List<LocalSites.Site>? = try {
+        call(link.host, link.port, "/v1/sites", null, null, link.token) { parseSites(it) }
+    } catch (e: SyncException) {
+        if (e.notFound) null else throw e
+    }
+
+    fun parseSites(text: String): List<LocalSites.Site> =
+        json.decodeFromString(SiteList.serializer(), text).items
+            .filter { Regex("^site-[a-z0-9]{6,16}$").matches(it.id) && (it.url.startsWith("https://") || it.url.startsWith("http://")) && it.name.isNotBlank() }
+            .map { s ->
+                s.copy(
+                    name = s.name.trim().take(Sites.MAX_NAME),
+                    color = s.color.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: "#7C4DFF",
+                    icon = s.icon?.takeIf { (it.startsWith("https://") || it.startsWith("http://")) && it.length <= 600 },
+                )
+            }
+            .take(Sites.MAX_SITES)
 
     fun parseContinue(text: String): List<ContinueItem> =
         json.decodeFromString(ContinueList.serializer(), text).items

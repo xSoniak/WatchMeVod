@@ -58,6 +58,16 @@ Stan:
 - Konflikty rozwiązuje zasada „ostatni zapis wygrywa”: `PUT` zostaje przyjęty tylko wtedy, gdy `updatedAt` klienta jest nowsze od stanu serwera. Odpowiedź zawsze zawiera aktualny stan serwera, który klient zapisuje u siebie.
 - `401`: token nieważny (urządzenie usunięte na komputerze), więc klient wraca do parowania.
 
+
+## Własne strony (od PC 26.25.0)
+
+```
+GET /v1/sites            Authorization: Bearer <token>
+```
+
+Odpowiedź: `{ "items": [ { "id": "site-…", "name", "url", "color", "icon" } ] }` – strony z kafelka „+” na
+komputerze (tylko odczyt). TV i telefon połączone bez serwera pokazują je wśród swoich platform i nie pozwalają
+ich zmieniać; własne strony urządzenia zostają osobno. Starszy komputer odpowiada 404 – klient zostawia swoją kopię.
 ## Oglądaj dalej (od 26.9.0)
 
 ```

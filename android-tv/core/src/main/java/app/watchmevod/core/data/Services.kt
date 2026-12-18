@@ -20,6 +20,8 @@ data class Service(
     val android: AndroidApp = AndroidApp(),
     /** Własna strona użytkownika (kafelek „+” na komputerze): otwiera się w przeglądarce. */
     val custom: Boolean = false,
+    /** Własna strona z komputera połączonego bez serwera (GET /v1/sites): tylko do odczytu, zmienia się na komputerze. */
+    val fromPc: Boolean = false,
 ) {
     /** Wyrażenia z „match” – nazwy dostawców z JustWatch i nazwy aplikacji na urządzeniu. */
     val matchers: List<Regex> by lazy { match.mapNotNull { runCatching { Regex(it, RegexOption.IGNORE_CASE) }.getOrNull() } }

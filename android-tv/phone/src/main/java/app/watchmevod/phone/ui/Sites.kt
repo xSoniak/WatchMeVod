@@ -140,13 +140,14 @@ fun SitesCard(state: UiState, shared: Boolean, onSave: SaveSite, onRemove: (Stri
             fontSize = 13.sp, color = Wmv.muted,
         )
         for (s in sites) {
-            Row(Modifier.fillMaxWidth().clickable { editing = s.id }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable(enabled = !s.fromPc) { editing = s.id }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ServiceLogo(s, state, 32.dp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(s.name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = Wmv.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(s.home.orEmpty(), fontSize = 12.sp, color = Wmv.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Text(tr("Edit"), fontSize = 13.sp, color = Wmv.cyan)
+                if (s.fromPc) Text(tr("From the computer"), fontSize = 13.sp, color = Wmv.muted)
+                else Text(tr("Edit"), fontSize = 13.sp, color = Wmv.cyan)
             }
         }
         OutlinedButton(onClick = { editing = "new" }) {
