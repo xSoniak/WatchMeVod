@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -404,7 +405,8 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
 private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
     val x = card.title
     Column(modifier.padding(14.dp)) {
-        Row {
+        // IntrinsicSize.Min: bez tego kolumna z wagą rozciągała wiersz na całą kartę i opis wypadał poza nią.
+        Row(Modifier.height(IntrinsicSize.Min)) {
             if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(120.dp).height(180.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop)
             else Spacer(Modifier.width(120.dp).height(180.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(14.dp))
@@ -432,8 +434,13 @@ private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
                 }
             }
         }
-        Gap(10)
-        Text(x.overview, fontSize = 14.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
+        if (x.overview.isNotBlank()) {
+            Gap(10)
+            Text(
+                x.overview, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 19.sp,
+                color = Wmv.text.copy(alpha = .85f), maxLines = 8, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
