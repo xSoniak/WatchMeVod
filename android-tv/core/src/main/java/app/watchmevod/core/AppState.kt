@@ -42,6 +42,7 @@ import app.watchmevod.core.data.ApkInstaller
 import app.watchmevod.core.data.AppVersions
 import app.watchmevod.core.data.UpdateInfo
 import app.watchmevod.core.data.TonightCard
+import app.watchmevod.core.data.Translator
 import app.watchmevod.core.data.TonightFilter
 import app.watchmevod.core.data.TvSettings
 import kotlinx.coroutines.Dispatchers
@@ -255,6 +256,11 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** Ostatnia próba synchronizacji (udana lub nie) – żeby nie łączyć się częściej niż trzeba. */
     @Volatile private var lastSyncAt = 0L
     private val justWatch = JustWatch(http) { _state.value.services }
+    private val translator = Translator(http)
+
+    /** Opisy kart, których JustWatch nie ma w wybranym języku, tłumaczone przed pokazaniem talii. */
+    private suspend fun localize(deck: List<TonightCard>, language: String): List<TonightCard> =
+        translator.localize(deck.map { it.title }, language).let { ts -> deck.mapIndexed { i, c -> c.copy(title = ts[i]) } }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state
@@ -605,6 +611,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 if (deck.size < n) deck = (deck + Tonight.deck(found, f, s.mine, n)).distinctBy { it.title.id }.take(n)
                 deck.forEach { tonightSeen.add(it.title.id) }
                 while (tonightSeen.size > 300) tonightSeen.remove(tonightSeen.first())
+                deck = localize(deck, language)
                 tonightUpdate {
                     it.copy(loading = false, deck = deck, index = 0, pairKey = null,
                         error = if (deck.isEmpty()) tr("Nothing matches on your platforms – loosen the criteria.") else null)
@@ -685,6 +692,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 // Wszystko już było: zaczynamy od nowa.
                 if (deck.none { it.title.id !in seen }) seen.clear()
                 deck.forEach { seen.add(it.title.id) }
+                deck = localize(deck, language)
                 tonightUpdate {
                     it.copy(loading = false, deck = deck, index = 0, pairKey = if (deck.isEmpty()) null else pairKey(a, b, f),
                         error = if (deck.isEmpty()) tr("Nothing similar on your platforms – try other titles or criteria.") else null)
@@ -724,8 +732,14 @@ class AppState(app: Application) : AndroidViewModel(app) {
         searchJob = viewModelScope.launch {
             val s = _state.value.settings
             try {
-                val res = justWatch.search(query, s?.region ?: "PL", s?.language ?: "pl-PL")
+                val language = s?.language ?: "pl-PL"
+                val res = justWatch.search(query, s?.region ?: "PL", language)
                 _state.update { it.copy(search = it.search.copy(loading = false, results = res)) }
+                // Wyniki od razu, przetłumaczone opisy (gdy JustWatch nie ma ich w wybranym języku) chwilę później.
+                if (res.any { it.overviewForeign }) {
+                    val done = translator.localize(res, language)
+                    _state.update { st -> if (st.search.results === res) st.copy(search = st.search.copy(results = done)) else st }
+                }
             } catch (e: JustWatchException) {
                 _state.update { it.copy(search = it.search.copy(loading = false, results = emptyList(), error = e.message)) }
             }

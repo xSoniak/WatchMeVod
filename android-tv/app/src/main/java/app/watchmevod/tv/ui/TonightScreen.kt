@@ -341,7 +341,7 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
                 Text(x.title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(meta(x), fontSize = 14.sp, color = Wmv.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
-                Text(x.overview, fontSize = 15.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                Text(x.overviewText, fontSize = 15.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 5, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.weight(1f))
                 card.offer?.let { p ->
                     val service = p.serviceId?.let { id -> state.services.firstOrNull { it.id == id } }

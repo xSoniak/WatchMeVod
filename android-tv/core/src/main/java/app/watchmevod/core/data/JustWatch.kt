@@ -38,7 +38,16 @@ data class Title(
     val runtime: Int? = null,
     /** Ocena IMDb (np. 7.5), gdy JustWatch ją zna. */
     val imdb: Double? = null,
-)
+    /**
+     * Opis nie jest w wybranym języku: JustWatch nie ma go np. po polsku i podał angielski.
+     * [Translator.localize] go tłumaczy; gdy się nie uda, [overview] jest pusty, a flaga zostaje.
+     */
+    val overviewForeign: Boolean = false,
+) {
+    /** Opis do pokazania: przy nieudanym tłumaczeniu notka zamiast pustego miejsca. */
+    val overviewText: String
+        get() = overview.ifBlank { if (overviewForeign) tr("No description in the chosen language.") else "" }
+}
 
 class JustWatchException(message: String) : Exception(message)
 
@@ -62,7 +71,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                 put("first", 20)
                 putJsonObject("offers") { put("bestOnly", false) }
             }
-            parseSearch(gql(SEARCH, vars), services())
+            parseSearch(gql(SEARCH, vars), services(), lang = lang)
         }
     }
 
@@ -85,7 +94,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             put("seed", seed)
             putJsonObject("offers") { put("bestOnly", false) }
         }
-        return parseSearch(gql(DISCOVER, vars), services(), "popularTitles")
+        return parseSearch(gql(DISCOVER, vars), services(), "popularTitles", lang)
     }
 
     /** Tytuły podobne do [id] (lista JustWatch „podobne”, do 100), z tym samym filtrem platform i progiem jakości. */
@@ -105,7 +114,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                 putJsonObject("offers") { put("bestOnly", false) }
             }
             val node = gql(SIMILAR, vars)["node"] as? JsonObject ?: JsonObject(emptyMap())
-            parseSearch(node, services(), "similarTitlesV2")
+            parseSearch(node, services(), "similarTitlesV2", lang)
         }
     }
 
@@ -182,6 +191,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                   content(country: ${'$'}country, language: ${'$'}language) {
                     title originalTitle originalReleaseYear fullPath posterUrl shortDescription
                   }
+                  en: content(country: ${'$'}country, language: "en") { shortDescription }
                   offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
                     monetizationType presentationType standardWebURL
                     package { technicalName clearName icon }
@@ -197,6 +207,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
               title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
               scoring { imdbScore }
             }
+            en: content(country: ${'$'}country, language: "en") { shortDescription }
             offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
               monetizationType presentationType standardWebURL
               package { technicalName clearName icon }
@@ -230,7 +241,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             template?.let { IMG + it.replace("{profile}", profile).replace("{format}", format) }
 
         /** Odpowiedź wyszukiwania -> tytuły (osobno, żeby dało się ją sprawdzić testem). */
-        fun parseSearch(data: JsonObject, services: List<Service>, field: String = "popularTitles"): List<Title> {
+        fun parseSearch(data: JsonObject, services: List<Service>, field: String = "popularTitles", lang: String = "en"): List<Title> {
             val edges = (data[field] as? JsonObject)?.get("edges")?.jsonArray.orEmpty()
             return edges.mapNotNull { e ->
                 val n = e.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
@@ -243,18 +254,21 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                     RawOffer(ob.str("monetizationType"), ob.str("presentationType"), ob.str("standardWebURL"),
                         pkg?.str("technicalName"), pkg?.str("clearName"), pkg?.str("icon"))
                 }
+                val overview = c.str("shortDescription").orEmpty()
+                val en = (n["en"] as? JsonObject)?.str("shortDescription")
                 Title(
                     id = n.str("id") ?: return@mapNotNull null,
                     isShow = type == "SHOW",
                     title = c.str("title") ?: return@mapNotNull null,
                     originalTitle = c.str("originalTitle"),
                     year = c.str("originalReleaseYear").orEmpty(),
-                    overview = c.str("shortDescription").orEmpty(),
+                    overview = overview,
                     poster = imageUrl(c.str("posterUrl"), "s332"),
                     providers = Offers.group(services, offers),
                     genres = (c["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("shortName") },
                     runtime = c.str("runtime")?.toIntOrNull()?.takeIf { it > 0 },
                     imdb = (c["scoring"] as? JsonObject)?.str("imdbScore")?.toDoubleOrNull()?.takeIf { it > 0 },
+                    overviewForeign = !lang.startsWith("en") && overview.isNotBlank() && overview == en,
                 )
             }
         }

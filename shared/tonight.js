@@ -39,6 +39,7 @@ const NODE = `id objectType
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
         scoring { imdbScore }
       }
+      en: content(country: $country, language: "en") { shortDescription }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
         package { technicalName clearName icon }

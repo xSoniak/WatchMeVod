@@ -293,9 +293,9 @@ private fun ResultCard(
                         }
                     }
                 }
-                if (t.overview.isNotEmpty()) {
+                if (t.overviewText.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
-                    Text(t.overview, fontSize = 13.sp, color = Wmv.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    Text(t.overviewText, fontSize = 13.sp, color = Wmv.muted, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
             }
         }

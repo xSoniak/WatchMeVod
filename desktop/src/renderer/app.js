@@ -415,7 +415,7 @@ function resultCard(item, lib = []) {
       h('div', { class: 'meta' }, item.type === 'tv' ? t('Series') : t('Movie'), item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
       lib.length ? libGroup(lib, item.title) : null,
       groups.length ? groups : lib.length ? null : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
-      h('p', { class: 'overview' }, item.overview || ''),
+      h('p', { class: 'overview' }, item.overview || (item.overviewForeign ? t('No description in the chosen language.') : '')),
       item.link ? h('a', { class: 'jwlink', href: item.link, 'data-ext': true }, t('Details on JustWatch')) : null,
     ),
   );
@@ -1109,7 +1109,7 @@ function tonightCard(c, i) {
     c.both ? h('span', { class: 'tn-both' }, t('Suits you both')) : null,
     h('h3', {}, it.title),
     h('div', { class: 'meta' }, meta),
-    h('p', { class: 'overview' }, it.overview || ''),
+    h('p', { class: 'overview' }, it.overview || (it.overviewForeign ? t('No description in the chosen language.') : '')),
     c.offer ? h('div', { class: 'tn-offer' },
       c.offer.icon && state.settings.logoSource !== 'off' ? h('img', { class: 'chip-icon', src: c.offer.icon, alt: '' }) : null,
       h('b', {}, s ? s.name : c.offer.name), h('small', { class: 'muted' }, ' · ', t(KIND_LABEL[c.offer.kind] || 'Subscription')),

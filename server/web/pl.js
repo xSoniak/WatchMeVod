@@ -207,6 +207,7 @@
     'First title (e.g. what you like)': 'Pierwszy tytuł (np. to, co lubisz)',
     'Second title (what the other person likes)': 'Drugi tytuł (to, co lubi druga osoba)',
     'Suits you both': 'Pasuje obojgu',
+    'No description in the chosen language.': 'Brak opisu w wybranym języku.',
     'Click to open': 'Kliknij, aby otworzyć',
     'Looking for titles you both may like…': 'Szukam tytułów, które mogą się spodobać wam obojgu…',
     'Drawing…': 'Losuję…',

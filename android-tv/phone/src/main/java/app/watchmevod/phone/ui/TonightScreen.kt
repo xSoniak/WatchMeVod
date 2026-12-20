@@ -434,10 +434,10 @@ private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
                 }
             }
         }
-        if (x.overview.isNotBlank()) {
+        if (x.overviewText.isNotBlank()) {
             Gap(10)
             Text(
-                x.overview, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 19.sp,
+                x.overviewText, Modifier.weight(1f, fill = false), fontSize = 14.sp, lineHeight = 19.sp,
                 color = Wmv.text.copy(alpha = .85f), maxLines = 8, overflow = TextOverflow.Ellipsis,
             )
         }

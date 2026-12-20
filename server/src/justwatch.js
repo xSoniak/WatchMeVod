@@ -19,6 +19,7 @@ const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $lang
       content(country: $country, language: $language) {
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
       }
+      en: content(country: $country, language: "en") { shortDescription }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
         package { technicalName clearName icon }
@@ -106,9 +107,12 @@ const COUNTRY_RE = /^[A-Z]{2}$/;
 const LANG_RE = /^[a-z]{2}$/;
 
 class JustWatch {
-  constructor({ servicesFile, tonight = null, fetchImpl = globalThis.fetch, now = Date.now }) {
+  constructor({ servicesFile, tonight = null, translate = null, fetchImpl = globalThis.fetch, now = Date.now }) {
     this.services = loadServices(servicesFile);
     this.tonight = tonight; // shared/tonight.js („Na wieczór”)
+    // shared/translate.js – opisy, których JustWatch nie ma w wybranym języku, tłumaczone.
+    this.translate = translate;
+    this.translator = translate ? translate.createTranslator(fetchImpl) : null;
     this.fetch = fetchImpl;
     this.now = now;
     this.cache = new Map();
@@ -152,13 +156,18 @@ class JustWatch {
     const q = String(query || '').trim().slice(0, 100);
     if (!q) return [];
     const loc = JustWatch.locale(country, language);
-    return this.cached(`s:${loc.country}:${loc.language}:${q.toLowerCase()}`, async () => {
+    const found = await this.cached(`s:${loc.country}:${loc.language}:${q.toLowerCase()}`, async () => {
       const data = await this.gql(SEARCH, { filter: { searchQuery: q }, ...loc, first: 20, offers: { bestOnly: false } });
-      return this.titles(data?.popularTitles?.edges);
+      return this.titles(data?.popularTitles?.edges, loc.language);
     });
+    return this.translator ? this.translator.localize(found, loc.language) : found;
   }
 
-  titles(edges) {
+  localizeCards(cards, language) {
+    return this.translator ? this.translator.localizeCards(cards, JustWatch.locale(null, language).language) : cards;
+  }
+
+  titles(edges, language = 'pl') {
     return (edges || [])
       .map((e) => e.node)
       .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
@@ -169,6 +178,7 @@ class JustWatch {
         originalTitle: n.content.originalTitle,
         year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
         overview: n.content.shortDescription || '',
+        overviewForeign: this.translate ? this.translate.foreign(n, language) : false,
         poster: imageUrl(n.content.posterUrl, 's332'),
         link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
         providers: groupOffers(this.services, n.offers),
@@ -201,7 +211,7 @@ class JustWatch {
       filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), true, quality),
       ...loc, first: Math.min(100, first), seed: Math.floor(Math.random() * 1e6) + 1, offers: { bestOnly: false },
     });
-    return this.titles(data?.popularTitles?.edges);
+    return this.titles(data?.popularTitles?.edges, loc.language);
   }
 
   // Podobne do tytułu (lista JustWatch, do 100), z tym samym filtrem platform i progiem jakości.
@@ -214,7 +224,7 @@ class JustWatch {
         filter: this.tonight.filterJson(filter, await this.codes(packages, loc.country), false, quality),
         ...loc, first: 100, offers: { bestOnly: false },
       });
-      return this.titles(data?.node?.similarTitlesV2?.edges);
+      return this.titles(data?.node?.similarTitlesV2?.edges, loc.language);
     });
   }
 

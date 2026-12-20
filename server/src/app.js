@@ -55,7 +55,9 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
   // shared/tonight.js – ta sama logika „Na wieczór” co w aplikacji na komputer.
   const tonight = servicesFile && fs.existsSync(path.join(path.dirname(servicesFile), 'tonight.js'))
     ? require(path.join(path.dirname(servicesFile), 'tonight.js')) : null;
-  const jw = new JustWatch({ servicesFile, tonight, fetchImpl, now });
+  const translateFile = servicesFile && path.join(path.dirname(servicesFile), 'translate.js');
+  const translate = translateFile && fs.existsSync(translateFile) ? require(translateFile) : null;
+  const jw = new JustWatch({ servicesFile, tonight, translate, fetchImpl, now });
   const tonightSeen = new Map(); // userId -> ostatnio pokazane tytuły (żeby kolejne losowanie dało inne)
   const pairSeen = new Map(); // userId|para|kryteria -> propozycje „dla dwojga” już pokazane
   const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
@@ -344,12 +346,13 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
         if (!pairSeen.has(key)) pairSeen.set(key, new Set());
         while (pairSeen.size > 500) pairSeen.delete(pairSeen.keys().next().value);
         const cards = await tonight.pairTiered((id, qq) => jw.similar(id, f, packages, country, language, qq), a, b, f, mine, n, [seed('a'), seed('b')], pairSeen.get(key));
-        return { cards };
+        return { cards: await jw.localizeCards(cards, language) };
       }
       const { user } = auth(req);
       const seen = tonightSeen.get(user.id) || new Set();
       tonightSeen.set(user.id, seen);
-      return { cards: await tonight.drawTiered((qq) => jw.discover(f, packages, country, language, qq, Math.max(40, n * 4)), f, mine, n, seen) };
+      const cards = await tonight.drawTiered((qq) => jw.discover(f, packages, country, language, qq, Math.max(40, n * 4)), f, mine, n, seen);
+      return { cards: await jw.localizeCards(cards, language) };
     })],
 
     ['GET', /^\/v2\/web\/icons$/, (req) => viaJustWatch(req, async (q) => ({ icons: await jw.icons(q.get('country')) }))],

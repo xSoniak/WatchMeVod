@@ -298,7 +298,7 @@ function registerIpc() {
     const packages = [...new Set(allServices().filter((x) => mine.has(x.id)).flatMap((x) => x.justwatch || []))];
     if (!packages.length) return { error: t('Tick your platforms in Settings first – the draw only uses those.'), code: 'NO_PLATFORMS' };
     try {
-      return { cards: await fn(tonight.normalizeFilter(arg?.filter), packages, mine, arg || {}) };
+      return { cards: await justwatch.localizeCards(await fn(tonight.normalizeFilter(arg?.filter), packages, mine, arg || {})) };
     } catch (err) {
       return { error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' };
     }

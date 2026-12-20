@@ -204,6 +204,12 @@ change it, and the search will then report a data-format change. All requests li
 ([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)), so a fix touches one place. A request is
 sent only when you search, and results are kept in memory for 6 hours.
 
+When JustWatch has no description in the chosen description language (it then quietly returns the English
+one), the app spots it by also fetching the English text and translates the description with the free public
+Google Translate address – no key, no Google library; only the description text is sent. If the translator
+does not answer, the card says "No description in the chosen language". Code: [`shared/translate.js`](shared/translate.js)
+(PC and web panel) and `android-tv/core/.../data/Translator.kt` (TV and phone).
+
 ### Logos
 
 Service logos are trademarks of their owners and cannot be covered by the GPL, so **the repository does not

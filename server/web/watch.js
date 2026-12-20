@@ -766,7 +766,8 @@ function renderResults() {
     const body = el('div', 'body');
     const h = el('h3', null, r.title);
     body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
-    if (r.overview) body.append(el('p', 'overview', r.overview));
+    const ov = r.overview || (r.overviewForeign ? t('No description in the chosen language.') : '');
+    if (ov) body.append(el('p', 'overview', ov));
     if (mineLib.length) body.append(libChips(mineLib, r.title));
     let any = !!mineLib.length;
     for (const [label, kinds] of GROUPS) {
@@ -908,7 +909,8 @@ function tnCard(c, i) {
   if (c.both) body.append(el('span', 'tn-both', t('Suits you both')));
   body.append(el('h3', null, r.title), el('div', 'sub', [r.imdb ? `IMDb ${Number(r.imdb).toFixed(1)}` : '', r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
     ...(r.genres || []).slice(0, 3).map(genre)].filter(Boolean).join(' · ')));
-  if (r.overview) body.append(el('p', 'overview', r.overview));
+  const ov = r.overview || (r.overviewForeign ? t('No description in the chosen language.') : '');
+  if (ov) body.append(el('p', 'overview', ov));
   if (c.offer) {
     const offer = el('div', 'tn-offer');
     // Bez linku w środku – cała karta jest linkiem.

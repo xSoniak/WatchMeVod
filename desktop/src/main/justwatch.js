@@ -8,12 +8,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { groupOffers } = require('./services');
 
-// shared/tonight.js – w zbudowanej aplikacji w resources/shared, w trybie dev obok desktop/.
-function loadTonight() {
-  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'shared', 'tonight.js');
-  return require(packaged && fs.existsSync(packaged) ? packaged : path.join(__dirname, '..', '..', '..', 'shared', 'tonight.js'));
+// shared/*.js – w zbudowanej aplikacji w resources/shared, w trybie dev obok desktop/.
+function loadShared(name) {
+  const packaged = process.resourcesPath && path.join(process.resourcesPath, 'shared', name);
+  return require(packaged && fs.existsSync(packaged) ? packaged : path.join(__dirname, '..', '..', '..', 'shared', name));
 }
-const tonight = loadTonight();
+const tonight = loadShared('tonight.js');
+const translate = loadShared('translate.js');
 
 const API = 'https://apis.justwatch.com/graphql';
 const IMG = 'https://images.justwatch.com';
@@ -26,6 +27,7 @@ const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $lang
       content(country: $country, language: $language) {
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
       }
+      ${translate.EN_DESC}
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
         package { technicalName clearName icon }
@@ -60,6 +62,16 @@ class JustWatch {
     this.services = services;
     this.fetch = fetchImpl;
     this.cache = new Map(); // klucz -> { at, data }
+    this.translator = translate.createTranslator(fetchImpl);
+  }
+
+  // Opisy, których JustWatch nie ma w wybranym języku (shared/translate.js), przetłumaczone.
+  localize(titles) {
+    return this.translator.localize(titles, this.locale().language);
+  }
+
+  localizeCards(cards) {
+    return this.translator.localizeCards(cards, this.locale().language);
   }
 
   locale() {
@@ -97,7 +109,7 @@ class JustWatch {
     const q = String(query || '').trim();
     if (!q) return [];
     const { country, language } = this.locale();
-    return this.cached(`s:${country}:${language}:${q.toLowerCase()}`, async () => {
+    const found = await this.cached(`s:${country}:${language}:${q.toLowerCase()}`, async () => {
       const data = await this.gql(SEARCH, {
         filter: { searchQuery: q },
         country,
@@ -107,9 +119,11 @@ class JustWatch {
       });
       return this.titles(data.popularTitles?.edges);
     });
+    return this.localize(found);
   }
 
   titles(edges) {
+    const { language } = this.locale();
     return (edges || [])
       .map((e) => e.node)
       .filter((n) => n && n.content && (n.objectType === 'MOVIE' || n.objectType === 'SHOW'))
@@ -120,6 +134,7 @@ class JustWatch {
         originalTitle: n.content.originalTitle,
         year: n.content.originalReleaseYear ? String(n.content.originalReleaseYear) : '',
         overview: n.content.shortDescription || '',
+        overviewForeign: translate.foreign(n, language),
         poster: imageUrl(n.content.posterUrl, 's332'),
         link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
         providers: withIcons(groupOffers(this.services, n.offers)),

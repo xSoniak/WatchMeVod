@@ -199,6 +199,12 @@ Wszystkie zapytania są w jednym pliku ([`desktop/src/main/justwatch.js`](deskto
 więc naprawa sprowadza się do jednego miejsca. Program wysyła zapytanie tylko wtedy, gdy czegoś szukasz,
 i trzyma wyniki w pamięci przez 6 godzin.
 
+Gdy JustWatch nie ma opisu w wybranym języku opisów (podaje wtedy po cichu angielski), aplikacja to wykrywa,
+pobierając obok tekst angielski, i tłumaczy opis darmowym, publicznym adresem tłumacza Google – bez klucza
+i bez bibliotek Google; wysyłany jest tylko tekst opisu. Gdy tłumacz nie odpowie, karta pokazuje „Brak opisu
+w wybranym języku”. Kod: [`shared/translate.js`](shared/translate.js) (PC i panel www)
+oraz `android-tv/core/.../data/Translator.kt` (TV i telefon).
+
 ### Logotypy
 
 Logotypy serwisów są znakami towarowymi ich właścicieli i nie mogą być objęte licencją GPL, dlatego

@@ -168,9 +168,9 @@ private fun ResultCard(t: Title, lib: List<LibItem>, state: UiState, onOpen: (Ti
                 )
                 val meta = (if (t.isShow) tr("Series") else tr("Movie")) + (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
                 Text(meta, fontSize = 12.sp, color = Wmv.muted)
-                if (t.overview.isNotEmpty()) {
+                if (t.overviewText.isNotEmpty()) {
                     Gap(6)
-                    Text(t.overview, fontSize = 12.sp, color = Wmv.muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                    Text(t.overviewText, fontSize = 12.sp, color = Wmv.muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
