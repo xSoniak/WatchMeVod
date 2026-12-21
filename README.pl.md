@@ -195,9 +195,10 @@ Bez pliku `keystore.properties` (albo zmiennych `WMV_KEYSTORE_*`) APK release s�
 
 Wyszukiwarka korzysta z tego samego publicznego interfejsu, którego używa strona justwatch.com. Nie jest to
 oficjalne API: JustWatch może je zmienić, a wtedy wyszukiwarka pokaże komunikat o zmianie formatu danych.
-Wszystkie zapytania są w jednym pliku ([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)),
-więc naprawa sprowadza się do jednego miejsca. Program wysyła zapytanie tylko wtedy, gdy czegoś szukasz,
-i trzyma wyniki w pamięci przez 6 godzin.
+Zapytania są zebrane w jednym miejscu na platformę ([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js),
+[`server/src/justwatch.js`](server/src/justwatch.js), [`shared/tonight.js`](shared/tonight.js) oraz
+`android-tv/core/.../data/JustWatch.kt`), więc ewentualna naprawa jest prosta. Program wysyła zapytanie tylko wtedy,
+gdy czegoś szukasz, i trzyma wyniki w pamięci przez 6 godzin.
 
 Gdy JustWatch nie ma opisu w wybranym języku opisów (podaje wtedy po cichu angielski), aplikacja to wykrywa,
 pobierając obok tekst angielski, i tłumaczy opis darmowym, publicznym adresem tłumacza Google – bez klucza
@@ -253,7 +254,7 @@ android-tv/ aplikacje na Androida (Kotlin, Compose)
   core/   wspólne: dane (JustWatch, synchronizacja, aplikacje serwisów), stan ekranów, testy JUnit
   app/    Android TV / Google TV (Compose for TV)
   phone/  telefon (Material 3)
-shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji, zasady „Na wieczór”
+shared/    wspólne dla wszystkich platform: lista serwisów, protokół synchronizacji, zasady „Na wieczór”, tłumaczenie opisów
 docs/      plany i dokumentacja
 ```
 

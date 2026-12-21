@@ -147,30 +147,35 @@
     el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
     if (k === 'Enter' && el !== document.body) el.click();
   }
+  let padRaf = 0;
   function poll() {
-    for (const gp of navigator.getGamepads?.() || []) {
-      if (!gp) continue;
-      const map = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape' };
-      for (const [i, k] of Object.entries(map)) {
-        const down = !!gp.buttons[i]?.pressed;
-        const id = gp.index + ':' + i;
-        if (down && !pressed.get(id)) {
-          if (k === 'Enter') key('Enter');
-          else if (k.startsWith('Arrow')) move(KEYS[k]);
-          else key(k);
+    padRaf = 0;
+    const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+    if (!pads.length) return;
+    if (document.body.classList.contains('tv') && document.hasFocus()) {
+      for (const gp of pads) {
+        const map = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Escape' };
+        for (const [i, k] of Object.entries(map)) {
+          const down = !!gp.buttons[i]?.pressed;
+          const id = gp.index + ':' + i;
+          if (down && !pressed.get(id)) {
+            if (k === 'Enter') key('Enter');
+            else if (k.startsWith('Arrow')) move(KEYS[k]);
+            else key(k);
+          }
+          pressed.set(id, down);
         }
-        pressed.set(id, down);
-      }
-      const [x, y] = gp.axes;
-      const now = performance.now();
-      if (now - lastAxis > 220) {
-        if (Math.abs(x) > 0.6) { move(x > 0 ? 'right' : 'left'); lastAxis = now; }
-        else if (Math.abs(y) > 0.6) { move(y > 0 ? 'down' : 'up'); lastAxis = now; }
+        const [x, y] = gp.axes;
+        const now = performance.now();
+        if (now - lastAxis > 220) {
+          if (Math.abs(x) > 0.6) { move(x > 0 ? 'right' : 'left'); lastAxis = now; }
+          else if (Math.abs(y) > 0.6) { move(y > 0 ? 'down' : 'up'); lastAxis = now; }
+        }
       }
     }
-    requestAnimationFrame(poll);
+    padRaf = requestAnimationFrame(poll);
   }
-  window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
+  window.addEventListener('gamepadconnected', () => { if (!padRaf) padRaf = requestAnimationFrame(poll); });
 
   function focusFirst() {
     // „Na wieczór”: wierzchnia karta talii, a bez talii przycisk „Losuj”.

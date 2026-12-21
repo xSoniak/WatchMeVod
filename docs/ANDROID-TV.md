@@ -24,7 +24,8 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   kartę i dopiero wtedy wybiera się serwis, a Wstecz wraca na całą kartę (od 26.28.0).
   Wybór oferty otwiera link do filmu w aplikacji serwisu (`ACTION_VIEW` z `setPackage`).
   Gdy aplikacja linku nie przyjmie, otwiera się jej strona główna. Jest też filtr „Tylko moje platformy”
-  i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy.
+  i wyszukiwanie głosowe, jeśli telewizor ma rozpoznawanie mowy. Od 26.31.0 opisy, których JustWatch nie ma
+  w wybranym języku, są automatycznie tłumaczone (`core/data/Translator.kt`, darmowy publiczny adres tłumacza Google).
 - **Też na moim Plex / Jellyfin** (od 26.17.0): obok JustWatch, równolegle (limit 3 s, wyniki w pamięci
   5 min), telewizor pyta Twój serwer Jellyfin/Plex. Film z biblioteki dostaje przycisk „Twój serwer”,
   który otwiera tę pozycję we wbudowanej przeglądarce, już zalogowaną (Jellyfin od 26.21.1, Plex od 26.22.0 – w aplikacji serwisu, jeśli jest na TV). Adres serwera i logowanie
@@ -61,7 +62,8 @@ i nie dotyka DRM. Ten sam silnik (moduł `:core`) napędza też [wersję na tele
   po połączeniu z serwerem; pliki wgrywa administrator ([server/README.md](../server/README.md#aktualizacje-aplikacji)).
 - **Górny pasek** (od 26.25.0): pastylka zakładek jest wyśrodkowana na ekranie i nie nachodzi na logo (przy długich
   nazwach przesuwa się w prawo od logo).
-- **Ustawienia:** moje platformy, region i język ofert, parowanie z komputerem, wersja.
+- **Ustawienia:** moje platformy, region i język opisów, język aplikacji, limit „Oglądaj dalej” na serwis,
+  twoje strony, serwer synchronizacji, parowanie z komputerem, aktualizacje, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): wpisz adres i wybierz
   „Połącz kodem”. Telewizor pokaże kod i kod QR. Zatwierdzasz je na telefonie, komputerze albo w panelu www
   (QR otwiera panel z kodem), bez wpisywania hasła pilotem. Od 26.18.0 telewizor dołącza do kodu jednorazowy
@@ -93,8 +95,9 @@ sprawdzono na prawdziwym telewizorze z Androidem TV 14 (`dumpsys package`, `inte
 | YouTube | com.google.android.youtube.tv | youtube.com, youtu.be |
 | Jellyfin | org.jellyfin.androidtv | – |
 
-Pozostałe pakiety (Apple TV+, Twitch, Plex) są wpisane, ale niesprawdzone. Player, Netia Go, TVP VOD,
-Canal+ i CDA nie mają jeszcze wpisanych pakietów, więc aplikację rozpozna nazwa.
+Pozostałe pakiety (Apple TV+, Twitch, Plex, Pilot WP, Rakuten TV, MUBI, Crunchyroll, FILMBOX+) są wpisane,
+ale niesprawdzone. Player, Netia Go, TVP VOD, Canal+, CDA i Cinobo nie mają jeszcze wpisanych pakietów,
+więc aplikację rozpozna nazwa.
 
 ## Budowanie
 

@@ -165,7 +165,7 @@ class ServiceViews {
     wc.on('will-navigate', (e, url) => {
       if (!/^https?:/i.test(url)) {
         e.preventDefault();
-        shell.openExternal(url);
+        if (/^(mailto|tel):/i.test(url)) shell.openExternal(url);
       }
     });
     wc.on('enter-html-full-screen', () => {

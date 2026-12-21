@@ -158,9 +158,13 @@ fun StartScreen(
             }
         }
     }
-    // Na start: pierwsza pozycja „Oglądaj dalej”, a bez niej pierwszy kafelek serwisu.
-    LaunchedEffect(state.services.isNotEmpty() && state.settings != null, state.contVisible.isNotEmpty()) {
-        runCatching { if (state.contVisible.isNotEmpty()) firstCont.requestFocus() else firstTile.requestFocus() }
+    // Na start (tylko przy pierwszym wejściu): pierwsza pozycja „Oglądaj dalej”, a bez niej pierwszy kafelek serwisu.
+    var focusedOnce by remember { mutableStateOf(false) }
+    LaunchedEffect(state.services.isNotEmpty() && state.settings != null) {
+        if (!focusedOnce && state.services.isNotEmpty() && state.settings != null) {
+            focusedOnce = true
+            runCatching { if (state.contVisible.isNotEmpty()) firstCont.requestFocus() else firstTile.requestFocus() }
+        }
     }
 }
 
@@ -209,7 +213,7 @@ fun ServiceTile(service: Service, state: UiState, onClick: () -> Unit, modifier:
                     banner != null -> Image(banner.asImageBitmap(), service.name, Modifier.size(60.dp))
                     logo != null -> AsyncImage(
                         model = logo, contentDescription = service.name,
-                        modifier = Modifier.size(60.dp).background(Color.Transparent, RoundedCornerShape(16.dp)),
+                        modifier = Modifier.size(60.dp).clip(RoundedCornerShape(16.dp)),
                     )
                     else -> Text(service.name, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
                 }

@@ -799,7 +799,9 @@ function renderResults() {
   }
 }
 
+let searchSeq = 0;
 async function search(q) {
+  const seq = ++searchSeq;
   const p = prefs();
   W.query = q.trim();
   const err = $('#f-search .err') || $('#t-search .err');
@@ -809,8 +811,10 @@ async function search(q) {
   const lib = runLibSearch();
   try {
     const d = await api('GET', `/v2/web/search?q=${encodeURIComponent(W.query)}&country=${p.region}&language=${encodeURIComponent(p.language)}`);
+    if (seq !== searchSeq) return;
     W.results = d.results;
   } catch (e) {
+    if (seq !== searchSeq) return;
     W.results = null;
     $('#results').textContent = '';
     err.textContent = errText(e.message);
@@ -1026,7 +1030,9 @@ async function renderTonight() {
   box.append(el('p', 'muted', mine.length
     ? t('Draws only from your platforms: {list}.', { list: mine.join(', ') })
     : t('Tick your platforms in Settings first – the draw only uses those.')));
-  box.append(tnChips(t('Mode'), [['random', t('Random pick')], ['pair', t('For two')]], (k) => TN.mode === k, (k) => (TN.mode = k)));
+  box.append(tnChips(t('Mode'), [['random', t('Random pick')], ['pair', t('For two')]], (k) => TN.mode === k, (k) => {
+    if (TN.mode !== k) { TN.mode = k; TN.deck = []; TN.index = 0; TN.error = ''; }
+  }));
   if (TN.mode === 'pair') {
     const fields = el('div', 'tn-fields');
     fields.append(tnField(0), el('span', 'tn-plus', '+'), tnField(1));

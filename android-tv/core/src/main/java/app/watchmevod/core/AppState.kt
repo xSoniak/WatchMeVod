@@ -1275,7 +1275,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
      */
     fun updateInstall() {
         val info = updateInfo ?: return updateCheck()
-        val latest = info.version ?: return updateCheck()
+        val latest = info.version?.takeIf { Regex("""^\d{1,4}\.\d{1,4}\.\d{1,4}$""").matches(it) } ?: return updateCheck()
         if (_state.value.update.busy) return
         updateJob?.cancel()
         updateJob = viewModelScope.launch {
@@ -1302,7 +1302,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             val p = if (info.size > 0) (got.toFloat() / info.size).coerceIn(0f, 1f) else 0f
             if (p - (_state.value.update.progress ?: 0f) >= 0.02f || p >= 1f) updateSet { it.copy(progress = p) }
         }
-        val ok = withContext(Dispatchers.IO) { info.sha256.isEmpty() || AppVersions.sha256(file).equals(info.sha256, ignoreCase = true) }
+        val ok = withContext(Dispatchers.IO) { info.sha256.isNotEmpty() && AppVersions.sha256(file).equals(info.sha256, ignoreCase = true) }
         if (!ok) {
             file.delete()
             updateSet { it.copy(busy = false, progress = null, message = tr("The downloaded file is damaged (checksum mismatch). Try again.")) }

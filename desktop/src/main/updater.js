@@ -8,6 +8,7 @@ const path = require('node:path');
 const { spawn } = require('node:child_process');
 
 const APP = 'pc';
+const VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/;
 const NAME_RE = /^WatchMeVod-\d{1,4}\.\d{1,4}\.\d{1,4}-x86_64\.AppImage$/;
 
 function compareVersions(a, b) {
@@ -46,6 +47,7 @@ class Updater {
     try {
       const c = await this.check();
       if (c.error || !c.newer) return c;
+      if (!VERSION_RE.test(String(c.latest || '')) || !c.info?.sha256) return { ...c, error: 'bad_checksum' };
       const name = NAME_RE.test(c.info.name || '') ? c.info.name : `WatchMeVod-${c.latest}-x86_64.AppImage`;
       const dir = path.dirname(this.appImage);
       try {

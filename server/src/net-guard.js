@@ -20,9 +20,25 @@ function privateV4(ip) {
 function isPrivate(ip) {
   if (net.isIPv4(ip)) return privateV4(ip);
   const v6 = ip.toLowerCase();
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
-  if (mapped) return privateV4(mapped[1]);
-  return v6 === '::' || v6 === '::1' || /^f[cd]/.test(v6) || /^fe[89ab]/.test(v6) || /^ff/.test(v6) || v6.startsWith('64:ff9b:');
+  const mappedDec = /^(?:0*:){0,5}ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6);
+  if (mappedDec) return privateV4(mappedDec[1]);
+  // Node.js URL.hostname kanonizuje ::ffff:127.0.0.1 do postaci hex ::ffff:7f00:1
+  const mappedHex = /^(?:0*:){0,5}ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v6);
+  if (mappedHex) {
+    const hi = parseInt(mappedHex[1], 16);
+    const lo = parseInt(mappedHex[2], 16);
+    return privateV4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+  }
+  return v6 === '::' || v6 === '::1' ||
+    /^::ffff:/i.test(v6) ||
+    /^::[0-9a-f.:]+$/i.test(v6) || // ::/96 (deprecated IPv4-compatible)
+    /^f[cd]/i.test(v6) || // ULA fc00::/7
+    /^fe[89ab]/i.test(v6) || // link-local fe80::/10
+    /^fe[cdef]/i.test(v6) || // deprecated site-local fec0::/10
+    /^ff/i.test(v6) || // multicast
+    /^2002:/i.test(v6) || // 6to4
+    /^100::/i.test(v6) || // discard-only
+    v6.startsWith('64:ff9b:');
 }
 
 // Rzuca wyjątkiem, gdy adres nie jest publicznym http(s).

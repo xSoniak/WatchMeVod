@@ -83,9 +83,10 @@ class ContinueStore {
     this.listeners.add(fn);
   }
 
-  changed() {
-    this.save();
-    for (const fn of this.listeners) fn();
+  changed(persist = true) {
+    if (persist) this.save();
+    const ev = persist ? undefined : { libraryOnly: true };
+    for (const fn of this.listeners) fn(ev);
   }
 
   // Próbka z odtwarzacza. Zwraca true, gdy lista się zmieniła.
@@ -174,7 +175,7 @@ class ContinueStore {
     }));
     if (JSON.stringify(list) === JSON.stringify(this.library[serviceId] || [])) return;
     this.library[serviceId] = list;
-    this.changed();
+    this.changed(false);
   }
 
   clearAccount(serviceId) {

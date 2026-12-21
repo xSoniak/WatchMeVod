@@ -325,6 +325,7 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
     var user by rememberSaveable { mutableStateOf("") }
     var pass by rememberSaveable { mutableStateOf("") }
     val afterLink = remember { FocusRequester() }
+    val linkedOnEntry = remember { state.cloud != null }
     Card {
         SectionTitle(tr("Sync server"))
         val c = state.cloud
@@ -340,7 +341,7 @@ private fun ServerCard(state: UiState, cloud: CloudActions, onSyncNow: () -> Uni
                 Spacer(Modifier.height(12.dp))
                 Row {
                     Pill(if (state.syncBusy) tr("Syncing…") else tr("Sync now"), onSyncNow, Modifier.focusRequester(afterLink), active = true)
-                    LaunchedEffect(c.userName) { runCatching { afterLink.requestFocus() } }
+                    LaunchedEffect(c.userName) { if (!linkedOnEntry) runCatching { afterLink.requestFocus() } }
                     Spacer(Modifier.width(12.dp))
                     Pill(tr("Sign out"), cloud.logout)
                 }

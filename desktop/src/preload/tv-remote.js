@@ -116,9 +116,9 @@
   // ---------- ramka ----------
 
   function drawRing() {
-    if (!cur || !cur.isConnected || playerMode()) {
+    raf = 0;
+    if (!enabled || !cur || !cur.isConnected || playerMode()) {
       if (ring) ring.style.opacity = '0';
-      raf = requestAnimationFrame(drawRing);
       return;
     }
     if (!ring || !ring.isConnected) {
@@ -133,8 +133,14 @@
     Object.assign(ring.style, {
       opacity: '1', left: `${r.left - 4}px`, top: `${r.top - 4}px`, width: `${r.width + 2}px`, height: `${r.height + 2}px`,
     });
-    raf = requestAnimationFrame(drawRing);
   }
+
+  function scheduleRing() {
+    if (!raf && enabled && cur) raf = requestAnimationFrame(drawRing);
+  }
+  window.addEventListener('scroll', scheduleRing, { capture: true, passive: true });
+  window.addEventListener('resize', scheduleRing, { passive: true });
+  document.addEventListener('fullscreenchange', scheduleRing);
 
   function select(el) {
     cur = el;
@@ -144,7 +150,7 @@
     // Najechanie „myszą” – strony pokazują wtedy strzałki karuzel, opisy itp.
     const n = el.getBoundingClientRect();
     send({ type: 'hover', x: Math.round(n.left + n.width / 2), y: Math.round(n.top + n.height / 2) });
-    if (!raf) raf = requestAnimationFrame(drawRing);
+    scheduleRing();
   }
 
   function clear() {
@@ -265,10 +271,13 @@
     else if (key === 'Enter') activate();
     else if (key === 'Back') history.back();
   }
+  let padRaf = 0;
   function poll() {
+    padRaf = 0;
+    const pads = [...(navigator.getGamepads?.() || [])].filter(Boolean);
+    if (!pads.length) return;
     if (enabled && document.hasFocus()) {
-      for (const gp of navigator.getGamepads?.() || []) {
-        if (!gp) continue;
+      for (const gp of pads) {
         const map = { 12: 'ArrowUp', 13: 'ArrowDown', 14: 'ArrowLeft', 15: 'ArrowRight', 0: 'Enter', 1: 'Back' };
         for (const [i, k] of Object.entries(map)) {
           const down = !!gp.buttons[i]?.pressed;
@@ -284,7 +293,7 @@
         }
       }
     }
-    requestAnimationFrame(poll);
+    padRaf = requestAnimationFrame(poll);
   }
-  window.addEventListener('gamepadconnected', () => requestAnimationFrame(poll), { once: true });
+  window.addEventListener('gamepadconnected', () => { if (!padRaf) padRaf = requestAnimationFrame(poll); });
 })();

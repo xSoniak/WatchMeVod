@@ -68,6 +68,7 @@ import app.watchmevod.core.data.Tonight
 import app.watchmevod.core.data.TonightCard
 import app.watchmevod.core.data.TonightFilter
 import coil3.compose.AsyncImage
+import androidx.compose.ui.draw.clip
 
 /** Akcje zakładki „Na wieczór” (z AppState). */
 class TonightActions(
@@ -212,7 +213,7 @@ private fun PairInput(slot: Int, label: String, t: TonightState, a: TonightActio
         Column(Modifier.weight(1f)) {
             if (picked != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (picked.poster != null) AsyncImage(picked.poster, null, Modifier.width(40.dp).height(60.dp).background(Wmv.navy3, RoundedCornerShape(6.dp)))
+                    if (picked.poster != null) AsyncImage(picked.poster, null, Modifier.width(40.dp).height(60.dp).clip(RoundedCornerShape(6.dp)).background(Wmv.navy3, RoundedCornerShape(6.dp)))
                     Spacer(Modifier.width(12.dp))
                     Text(picked.title + (if (picked.year.isNotEmpty()) " (${picked.year})" else ""), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
                     Spacer(Modifier.width(16.dp))
@@ -275,7 +276,7 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions, topCard: Fo
                         .background(Wmv.navy2, RoundedCornerShape(18.dp)),
                 ) {
                     val p = t.deck[j].title.poster
-                    if (p != null) AsyncImage(p, null, Modifier.fillMaxSize().padding(6.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
+                    if (p != null) AsyncImage(p, null, Modifier.fillMaxSize().padding(6.dp).clip(RoundedCornerShape(14.dp)).background(Wmv.navy3, RoundedCornerShape(14.dp)))
                 }
             }
             val cur = t.deck.getOrNull(i)
@@ -327,7 +328,7 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
     ) {
         LaunchedEffect(idx) { runCatching { focus.requestFocus() } }
         Row(Modifier.padding(14.dp)) {
-            if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(180.dp).height(272.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
+            if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(180.dp).height(272.dp).clip(RoundedCornerShape(14.dp)).background(Wmv.navy3, RoundedCornerShape(14.dp)))
             else Spacer(Modifier.width(180.dp).height(272.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {

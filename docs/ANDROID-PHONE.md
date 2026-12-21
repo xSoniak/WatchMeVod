@@ -16,7 +16,8 @@ interfejs (Material 3 zamiast Compose for TV).
   „Moje platformy” na górze, „Pozostałe” niżej. Kafelek uruchamia aplikację serwisu, a gdy jej nie ma,
   otwiera jej stronę w Sklepie Play (bez Sklepu Play: w przeglądarce).
 - **Wyszukiwarka „Gdzie obejrzę?”:** ta sama co na TV: oferty z JustWatch pogrupowane według rodzaju,
-  filtr „Tylko moje platformy”. Dotknięcie oferty otwiera film w aplikacji serwisu.
+  filtr „Tylko moje platformy” oraz automatyczne tłumaczenie brakujących opisów (`Translator.kt`, od 26.31.0).
+  Dotknięcie oferty otwiera film w aplikacji serwisu.
 - **Też na moim Plex / Jellyfin** (od 26.17.0): jak na TV – film z Twojej biblioteki dostaje przycisk
   „Twój serwer” i otwiera się w okienku WebView już zalogowany. Logowanie do Jellyfin przychodzi z komputera
   (synchronizacja logowań) albo – od 26.19.0, bez komputera – wpisujesz je raz w Ustawieniach → **Twój Jellyfin**
@@ -58,8 +59,9 @@ interfejs (Material 3 zamiast Compose for TV).
   razem trzeba zezwolić na „Instalowanie nieznanych aplikacji” (aplikacja otwiera ten ekran, potem ponownie „Pobierz i zainstaluj”),
   a każdą aktualizację potwierdzasz w oknie systemu; aplikacja zamyka się i otwierasz ją ponownie. Działa tylko
   po połączeniu z serwerem; pliki wgrywa administrator ([server/README.md](../server/README.md#aktualizacje-aplikacji)).
-- **Ustawienia:** moje platformy, region i język ofert, liczba pozycji „Oglądaj dalej” z jednego
-  serwisu (1–5), parowanie z komputerem, wersja.
+- **Ustawienia:** moje platformy, region i język opisów, język aplikacji, liczba pozycji „Oglądaj dalej” z jednego
+  serwisu (1–5), liczba kart „Na wieczór” (3–15), twoje strony, Twój Jellyfin / Twój Plex, konta domowników (admin),
+  serwer synchronizacji, parowanie z komputerem, aktualizacje, wersja.
 - **Serwer synchronizacji** ([server/README.md](../server/README.md)): logowanie nazwą konta i hasłem.
   Android 17+: przy pierwszym połączeniu z adresem w sieci domowej (serwer, komputer) aplikacja prosi o zgodę „Urządzenia w pobliżu” (`ACCESS_LOCAL_NETWORK`); bez niej działa tylko adres z domeną.
   Ustawienia i „Oglądaj dalej” są wspólne z komputerami i telewizorami. Telefon zatwierdza też kod

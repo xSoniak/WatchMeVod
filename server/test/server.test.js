@@ -311,6 +311,8 @@ test('ikona własnej strony: ostry favicon, sieć lokalna zablokowana', async (t
   for (const ip of ['127.0.0.1', '10.1.2.3', '192.168.1.20', '172.20.0.1', '169.254.1.1', '100.64.0.1', '::1', 'fd00::1', 'fe80::1', '::ffff:192.168.1.1', '0.0.0.0']) assert.ok(isPrivate(ip), ip);
   for (const ip of ['1.1.1.1', '151.101.1.1', '2a00:1450:4001::1']) assert.ok(!isPrivate(ip), ip);
   await assert.rejects(publicUrl('http://192.168.1.20/'), /private_address/);
+  await assert.rejects(publicUrl('http://[::ffff:127.0.0.1]/'), /private_address/);
+  await assert.rejects(publicUrl('http://[::ffff:192.168.1.1]:8080/'), /private_address/);
   await assert.rejects(publicUrl('https://x.example:22/'), /bad_port/);
   await assert.rejects(publicUrl('https://kino.example/', { lookup: async () => [{ address: '10.0.0.5' }] }), /private_address/);
 

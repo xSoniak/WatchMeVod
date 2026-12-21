@@ -336,14 +336,14 @@ form('#f-setup', async (v) => {
   if (v.password !== v.password2) throw new Error('password_mismatch');
   const r = await api('POST', '/v2/setup', { username: v.username, password: v.password, deviceName: deviceName(), kind: 'web' });
   setToken(r.token);
-  keepKey(v.password);
+  await keepKey(v.password);
   route();
 });
 
 form('#f-login', async (v, f) => {
   const r = await api('POST', '/v2/login', { username: v.username, password: v.password, deviceName: deviceName(), kind: 'web' });
   setToken(r.token);
-  keepKey(v.password); // w tle – logowanie nie czeka
+  await keepKey(v.password);
   f.reset();
   route();
 });

@@ -71,6 +71,7 @@ import app.watchmevod.core.data.Kind
 import app.watchmevod.core.data.Provider
 import app.watchmevod.core.data.Title
 import coil3.compose.AsyncImage
+import androidx.compose.ui.draw.clip
 
 @Composable
 fun SearchScreen(
@@ -253,7 +254,7 @@ private fun ResultCard(
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp)) {
             if (t.poster != null) {
-                AsyncImage(t.poster, null, Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
+                AsyncImage(t.poster, null, Modifier.width(100.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             } else {
                 Spacer(Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             }
@@ -329,7 +330,7 @@ private fun ProviderChip(p: Provider, state: UiState, enabled: Boolean, modifier
     ) {
         Row(Modifier.padding(start = 5.dp, end = 14.dp, top = 5.dp, bottom = 5.dp), verticalAlignment = Alignment.CenterVertically) {
             val icon = JustWatch.imageUrl(p.iconPath, "s100", "png")
-            if (icon != null) AsyncImage(icon, null, Modifier.size(24.dp).background(Color.Transparent, RoundedCornerShape(8.dp)))
+            if (icon != null) AsyncImage(icon, null, Modifier.size(24.dp).clip(RoundedCornerShape(8.dp)))
             else Spacer(Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))
             Text(service?.name ?: p.name, fontSize = 14.sp, fontWeight = if (mine) FontWeight.Bold else FontWeight.Medium)
@@ -384,7 +385,7 @@ private fun LibCard(x: LibItem, state: UiState, onOpenLib: (LibItem) -> Unit, fi
         opened = false,
     ) {
         Row(Modifier.fillMaxWidth().padding(14.dp)) {
-            if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
+            if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(100.dp).height(150.dp).clip(RoundedCornerShape(12.dp)).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             else Spacer(Modifier.width(100.dp).height(150.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {

@@ -1191,8 +1191,8 @@ async function renderTonight() {
         ? t('Draws only from your platforms: {list}.', { list: mine.map((s) => s.name).join(', ') })
         : t('Tick your platforms in Settings first – the draw only uses those.')),
       h('div', { class: 'tn-modes' },
-        h('button', { 'data-k': 'mode:random', class: 'tn-chip big' + (st.mode === 'random' ? ' on' : ''), onclick: () => { st.mode = 'random'; renderTonight(); } }, '🎲 ', t('Random pick')),
-        h('button', { 'data-k': 'mode:pair', class: 'tn-chip big' + (st.mode === 'pair' ? ' on' : ''), onclick: () => { st.mode = 'pair'; renderTonight(); } }, '💞 ', t('For two')))),
+        h('button', { 'data-k': 'mode:random', class: 'tn-chip big' + (st.mode === 'random' ? ' on' : ''), onclick: () => { if (st.mode !== 'random') { st.mode = 'random'; st.deck = []; st.index = 0; st.error = null; } renderTonight(); } }, '🎲 ', t('Random pick')),
+        h('button', { 'data-k': 'mode:pair', class: 'tn-chip big' + (st.mode === 'pair' ? ' on' : ''), onclick: () => { if (st.mode !== 'pair') { st.mode = 'pair'; st.deck = []; st.index = 0; st.error = null; } renderTonight(); } }, '💞 ', t('For two')))),
     st.mode === 'pair' ? h('div', { class: 'tn-pair' },
       h('p', { class: 'muted' }, t('Enter one title each – I’ll find 5 similar ones that may suit you both.')),
       h('div', { class: 'tn-fields' }, tonightPairField(0), h('span', { class: 'tn-plus' }, '+'), tonightPairField(1))) : null,
@@ -1374,7 +1374,11 @@ async function init() {
     if (s.uiMode !== prevMode) applyMode(s.uiMode);
     updateLibSwitch();
     renderStart();
-    if (state.screen === 'settings') renderSettings();
+    if (state.screen === 'settings') {
+      const a = document.activeElement;
+      const typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && a.type !== 'checkbox' && $('#screen-settings')?.contains(a);
+      if (!typing) renderSettings();
+    }
   });
   wmv.on.continue((list) => {
     renderCont(list);

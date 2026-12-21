@@ -109,11 +109,11 @@ Zasady:
 | `s:continueAccount:<serviceId>` | `false` wyłącza import z konta serwisu | PC |
 | `s:adblock:<serviceId>` | `true` / `false` | PC |
 | `s:serviceUrl:<serviceId>` | adres własnego serwera (Jellyfin/Plex): `{ local?, remote? }` (starsze: tekst) | PC; Jellyfin (od 26.19.0) i Plex (od 26.20.0) także telefon i panel www |
-| `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color, icon? }` (`icon` – adres faviconu ≥ 96 px, znaleziony przez `site-icon.js` na komputerze albo serwerze; bez niego kafelek pokazuje litery); `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | PC, telefon, panel www |
+| `s:site:<siteId>` | własna strona dodana kafelkiem „+”: `{ name, url, color, icon? }` (`icon` – adres faviconu ≥ 96 px, znaleziony przez `site-icon.js` na komputerze albo serwerze; bez niego kafelek pokazuje litery); `siteId` = `site-` + 10 znaków hex. Należy zawsze do „Moich platform”; usunięcie = rekord `del` | wszyscy (PC, telefon, TV, panel www) |
 | `s:pauseOnLeave`, `s:remoteOverlay` | `true` / `false` | PC |
 | `c:<key>` | pozycja historii: `{ serviceId, url, title, subtitle, image, position, duration, updatedAt }` | PC |
 | `i:<serviceId>` | wynik importu z konta: `{ at, items: [ { key, serviceId, url, title, subtitle, image, position, duration, progress, updatedAt } ] }` | PC |
-| `h:<key>` | czas ukrycia pozycji („Usuń z listy”) | wszyscy |
+| `h:<key>` | czas ukrycia pozycji („Usuń z listy”) | PC, panel www (Android tylko odczytuje) |
 | `x:<serviceId>` | zaszyfrowane logowanie do serwisu (także własnej strony `site-…`, tylko ciasteczka https), patrz niżej | PC |
 | `x:lib:<jellyfin\|plex>` | zaszyfrowane logowanie do własnego serwera do wyszukiwania w bibliotece: JSON `{ kind: "jellyfin", token, userId, serverId }` albo `{ kind: "plex", token, machine }`, AAD = `x:lib:<id>`. Komputer wysyła je, gdy jest zalogowany w kafelku serwera i synchronizacja logowań jest włączona; od 26.19.0 Jellyfin można też połączyć nazwą i hasłem na telefonie albo w panelu (`POST /Users/AuthenticateByName`, hasło Jellyfin nie jest zapisywane), a od 26.20.0 Plex – PIN plex.tv (`POST /api/v2/pins?strong=true`, logowanie na `app.plex.tv/auth`, token z `GET /api/v2/pins/<id>`, serwer i adresy z `GET /api/v2/resources`: najpierw własny, w domu `http://<adres lokalny>:<port>`, poza domem adres https bez przekaźnika; `token` = `accessToken` serwera) | PC; także telefon i panel www |
 
@@ -134,12 +134,12 @@ Nieznane klucze klient przechowuje i odsyła bez zmian, żeby starsza wersja nie
 Przeglądarka nie może pytać JustWatch bezpośrednio (CORS), więc serwer pośredniczy:
 
 ```
-GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, poster, link, providers: { flatrate, free, ads, rent, buy, cinema } }] }
+GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, overviewForeign, poster, link, genres, runtime, imdb, providers: { flatrate, free, ads, rent, buy, cinema } }] }
 GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
 GET /v2/web/siteicon?url=<adres strony>                  -> { icon: <adres> | null, size: <px> | null }
 GET /v2/web/tonight/options                              -> { genres, types, years, lengths: [[kod, nazwa po angielsku]] }
 GET /v2/web/tonight?mine=netflix,max&type=MOVIE&genres=drm,cmy&years=2010&length=120&sub=1&country=PL&language=pl-PL[&pl=1][&n=5][&a=tm1&b=tm2&ta=<tytuł>&oa=<oryginalny>&ga=fnt,fml&tb=…&ob=…&gb=…]
-                                                         -> { cards: [{ title: <jak w search + genres, runtime, imdb>, both, offer: { serviceId, name, url, icon, kind } }] }
+                                                         -> { cards: [{ title: <jak w search>, both, offer: { serviceId, name, url, icon, quality, kind } }] }
                                                             (bez a/b: losowanie; z a i b: „dla dwojga”; 400 no_platforms, gdy żadna z mine nie jest w services.json)
                                                             pl=1: tylko polskie produkcje (JustWatch productionCountries PL);
                                                             n: 3 | 5 | 10 | 15 kart (inne – 5); najpierw progi IMDb (6,5/20 tys., 6,0/3 tys., bez progu);
@@ -164,7 +164,7 @@ Administrator wgrywa pliki z wydania do katalogu aktualizacji serwera (`WMV_UPDA
 
 ```
 GET /v2/updates/<tv|phone|pc>            -> { app, version, size, sha256, name } | { app, version: null }   (najnowsza wersja w katalogu)
-GET /v2/updates/<tv|phone|pc>/<wersja>   -> plik (application/octet-stream), 404 not_found
+GET /v2/updates/<tv|phone|pc>/<wersja>   -> plik (APK: application/vnd.android.package-archive, AppImage: application/octet-stream), 404 not_found
 ```
 
 - Klient porównuje `version` ze swoją wersją (RR.G.P, liczbowo) i pokazuje, czy na serwerze jest nowsza. Plik pobiera dopiero po osobnym potwierdzeniu użytkownika („Pobierz i zainstaluj”), nigdy przy samym sprawdzeniu.

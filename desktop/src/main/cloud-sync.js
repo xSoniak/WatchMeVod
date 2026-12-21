@@ -119,7 +119,7 @@ class CloudSync {
     this.lastSync = this.state.lastSync || null;
     this.applying = false;
     settings.onChange(() => this.schedule());
-    cont.onChange(() => this.schedule());
+    cont.onChange((ev) => { if (!ev?.libraryOnly) this.schedule(); });
   }
 
   // ---------- stan ----------
@@ -324,7 +324,7 @@ class CloudSync {
     if (!url) throw new CloudError('no_address');
     let r;
     try {
-      r = await this.fetch(`${url}/v2/updates/${app}/${version}`, { headers: { authorization: `Bearer ${this.secret.token}` } });
+      r = await this.fetch(`${url}/v2/updates/${app}/${encodeURIComponent(version)}`, { headers: { authorization: `Bearer ${this.secret.token}` } });
     } catch {
       throw new CloudError('network');
     }

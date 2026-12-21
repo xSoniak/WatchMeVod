@@ -99,14 +99,21 @@ class AdBlock {
             loadNetworkFilters: true,
           });
           fs.mkdirSync(path.dirname(this.cacheFile), { recursive: true });
-          fs.writeFileSync(this.cacheFile, engine.serialize());
+          const tmp = this.cacheFile + '.tmp';
+          fs.writeFileSync(tmp, engine.serialize());
+          fs.renameSync(tmp, this.cacheFile);
           this.engine = engine;
           this.state = { status: 'ready', updatedAt: Date.now(), error: null };
         }
       } catch (e) {
         if (!this.engine && stat) {
-          this.engine = ElectronBlocker.deserialize(new Uint8Array(fs.readFileSync(this.cacheFile)));
-          this.state = { status: 'ready', updatedAt: stat.mtimeMs, error: `${require('../i18n/i18n').t('couldn’t refresh the lists')}: ${e.message}` };
+          try {
+            this.engine = ElectronBlocker.deserialize(new Uint8Array(fs.readFileSync(this.cacheFile)));
+            this.state = { status: 'ready', updatedAt: stat.mtimeMs, error: `${require('../i18n/i18n').t('couldn’t refresh the lists')}: ${e.message}` };
+          } catch {
+            try { fs.rmSync(this.cacheFile, { force: true }); } catch { /* brak pliku */ }
+            this.state = { ...this.state, status: 'error', error: e.message };
+          }
         } else {
           this.state = { ...this.state, status: this.engine ? 'ready' : 'error', error: e.message };
         }

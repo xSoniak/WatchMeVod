@@ -135,6 +135,8 @@ fun <T> OptionDialog(
     onDismiss: () -> Unit,
 ) {
     val first = remember { FocusRequester() }
+    val selIdx = remember(options, selected) { options.indexOfFirst { it.first == selected }.coerceAtLeast(0) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = selIdx)
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -144,14 +146,15 @@ fun <T> OptionDialog(
         ) {
             Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Wmv.text)
             Spacer(Modifier.size(16.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                items(options, key = { it.first.toString() }) { (value, label) ->
+            LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                items(options.size, key = { options[it].first.toString() }) { idx ->
+                    val (value, label) = options[idx]
                     val isSel = value == selected
                     Pill(
                         text = (if (isSel) "✓  " else "") + label,
                         onClick = { onPick(value); onDismiss() },
                         active = isSel,
-                        modifier = Modifier.fillMaxWidth().then(if (isSel) Modifier.focusRequester(first) else Modifier),
+                        modifier = Modifier.fillMaxWidth().then(if (idx == selIdx) Modifier.focusRequester(first) else Modifier),
                     )
                 }
             }

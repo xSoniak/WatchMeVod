@@ -35,7 +35,7 @@ and any browser through the sync server.
   server gets a "Your server" button that opens that exact item. Sign in once on the server's tile. The
   query runs alongside JustWatch, so a slow or switched-off server never delays the services' results.
   It works on the computer, phone, TV and in the browser panel: the computer sends the server sign-in to
-  the other devices encrypted with your account key (the "sync sign-ins" option), The phone signs in with
+  the other devices encrypted with your account key (the "sync sign-ins" option). The phone signs in with
   the password; a TV connected with the QR code gets the account key in an encrypted envelope from the device
   that approves the code (the panel on your phone then asks for the password once). The panel asks for the
   password once per browser tab. Plex needs your own
@@ -200,9 +200,10 @@ with the debug key.
 ### Data source
 
 Search uses the same public interface as the justwatch.com website. It is not an official API: JustWatch may
-change it, and the search will then report a data-format change. All requests live in one file
-([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js)), so a fix touches one place. A request is
-sent only when you search, and results are kept in memory for 6 hours.
+change it, and the search will then report a data-format change. Queries are kept in one place per platform
+([`desktop/src/main/justwatch.js`](desktop/src/main/justwatch.js), [`server/src/justwatch.js`](server/src/justwatch.js),
+[`shared/tonight.js`](shared/tonight.js), and `android-tv/core/.../data/JustWatch.kt`), so any fix is easy to apply.
+A request is sent only when you search, and results are kept in memory for 6 hours.
 
 When JustWatch has no description in the chosen description language (it then quietly returns the English
 one), the app spots it by also fetching the English text and translates the description with the free public
@@ -258,7 +259,7 @@ android-tv/ Android apps (Kotlin, Compose)
   core/   shared: data (JustWatch, sync, service apps), screen state, translations, JUnit tests
   app/    Android TV / Google TV (Compose for TV)
   phone/  phone (Material 3)
-shared/    shared by all platforms: service list, sync protocol, "Tonight" rules
+shared/    shared by all platforms: service list, sync protocol, "Tonight" rules, description translation
 docs/      plans and documentation
 ```
 
