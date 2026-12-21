@@ -21,8 +21,13 @@ function readJson(file, fallback) {
 function writeJson(file, data) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
-  fs.renameSync(tmp, file);
+  try {
+    fs.writeFileSync(tmp, JSON.stringify(data), { mode: 0o600 });
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    try { fs.rmSync(tmp, { force: true }); } catch { /* brak pliku */ }
+    throw e;
+  }
 }
 
 class Db {
@@ -117,7 +122,15 @@ class Db {
 
   touch(what) {
     this.dirty.add(what);
-    if (!this.timer) this.timer = setTimeout(() => this.flush(), SAVE_DELAY_MS);
+    if (!this.timer) {
+      this.timer = setTimeout(() => {
+        try {
+          this.flush();
+        } catch (e) {
+          console.error('db flush:', e.message);
+        }
+      }, SAVE_DELAY_MS);
+    }
   }
 
   flush() {

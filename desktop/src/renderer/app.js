@@ -685,7 +685,7 @@ async function renderAdblock(st) {
   const when = st.updatedAt ? new Date(st.updatedAt).toLocaleString(I18n.locale()) : '—';
   const label = { idle: t('not used'), loading: t('downloading lists…'), ready: t('lists from {when}', { when }), error: t('error') }[st.status];
   $('#adblock-status').textContent = t('Filters: {label}', { label }) + (st.error ? ` (${st.error})` : '') +
-    (st.active.length ? t(' · active in: {list}', { list: st.active.map((id) => svc(id)?.name || id).join(', ') }) : '');
+    (st.active?.length ? t(' · active in: {list}', { list: st.active.map((id) => svc(id)?.name || id).join(', ') }) : '');
 }
 
 async function renderExtensions(list) {
@@ -1369,7 +1369,9 @@ async function init() {
     if (state.screen === 'settings') renderSettings();
   });
   wmv.on.settings((s) => {
+    const prevMode = state.settings?.uiMode;
     state.settings = s;
+    if (s.uiMode !== prevMode) applyMode(s.uiMode);
     updateLibSwitch();
     renderStart();
     if (state.screen === 'settings') renderSettings();

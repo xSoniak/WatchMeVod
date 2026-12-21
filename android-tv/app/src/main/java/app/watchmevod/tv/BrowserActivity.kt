@@ -117,6 +117,8 @@ class BrowserActivity : ComponentActivity() {
             loadWithOverviewMode = true
             setSupportMultipleWindows(false)
             builtInZoomControls = false
+            allowFileAccess = false
+            allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             // Bez znaczników „wv”/„Version/4.0”: część stron odrzuca wbudowane przeglądarki.
             userAgentString = userAgentString.replace("; wv)", ")").replace(Regex("""\s?Version/\d+(\.\d+)*"""), "")
@@ -183,8 +185,12 @@ class BrowserActivity : ComponentActivity() {
             storage.isEmpty() -> web.loadUrl(url)
             else -> {
                 // Pusta strona w originie serwera wpisuje logowanie i przechodzi do pozycji.
-                val u = java.net.URI(url)
-                web.loadDataWithBaseURL("${u.scheme}://${u.rawAuthority}/", app.watchmevod.core.data.LibraryMatch.bootstrapHtml(url, storage), "text/html", "utf-8", null)
+                val origin = runCatching {
+                    val u = java.net.URI(url)
+                    if (u.scheme != null && u.rawAuthority != null) "${u.scheme}://${u.rawAuthority}/" else null
+                }.getOrNull()
+                if (origin != null) web.loadDataWithBaseURL(origin, app.watchmevod.core.data.LibraryMatch.bootstrapHtml(url, storage), "text/html", "utf-8", null)
+                else web.loadUrl(url)
             }
         }
         web.requestFocus()
@@ -272,13 +278,16 @@ class BrowserActivity : ComponentActivity() {
         }
         val w = root.width.toFloat()
         val h = root.height.toFloat()
+        if (w <= 1f || h <= 1f) return
         val nx = (cursor.x0 + dx).coerceIn(0f, w - 1)
         val ny = (cursor.y0 + dy).coerceIn(0f, h - 1)
         // Na krawędzi ekranu: przewijanie elementu pod kursorem, jak kółkiem myszy.
         if (dy != 0f && ((dy < 0 && ny <= 0f) || (dy > 0 && ny >= h - 1))) scroll(0f, if (dy < 0) 1f else -1f)
         if (dx != 0f && ((dx < 0 && nx <= 0f) || (dx > 0 && nx >= w - 1))) scroll(if (dx < 0) -1f else 1f, 0f)
         cursor.moveTo(nx, ny)
-        target().dispatchGenericMotionEvent(pointerEvent(MotionEvent.ACTION_HOVER_MOVE, nx, ny))
+        val ev = pointerEvent(MotionEvent.ACTION_HOVER_MOVE, nx, ny)
+        target().dispatchGenericMotionEvent(ev)
+        ev.recycle()
     }
 
     private fun target(): View = fullscreen ?: web
@@ -296,7 +305,9 @@ class BrowserActivity : ComponentActivity() {
      */
     private fun scroll(h: Float, v: Float) {
         val y = if (v != 0f) root.height / 2f else cursor.y0
-        target().dispatchGenericMotionEvent(pointerEvent(MotionEvent.ACTION_SCROLL, cursor.x0, y, h, v))
+        val ev = pointerEvent(MotionEvent.ACTION_SCROLL, cursor.x0, y, h, v)
+        target().dispatchGenericMotionEvent(ev)
+        ev.recycle()
     }
 
     private fun click() {

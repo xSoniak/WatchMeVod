@@ -79,6 +79,8 @@ class WebActivity : ComponentActivity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
             mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
         web.webViewClient = object : WebViewClient() {
@@ -125,9 +127,12 @@ class WebActivity : ComponentActivity() {
             web.loadUrl(url)
         } else {
             // Pusta strona w originie serwera wpisuje logowanie i przechodzi do pozycji.
-            val u = URI(url)
-            val origin = "${u.scheme}://${u.rawAuthority}/"
-            web.loadDataWithBaseURL(origin, LibraryMatch.bootstrapHtml(url, storage), "text/html", "utf-8", null)
+            val origin = runCatching {
+                val u = URI(url)
+                if (u.scheme != null && u.rawAuthority != null) "${u.scheme}://${u.rawAuthority}/" else null
+            }.getOrNull()
+            if (origin != null) web.loadDataWithBaseURL(origin, LibraryMatch.bootstrapHtml(url, storage), "text/html", "utf-8", null)
+            else web.loadUrl(url)
         }
     }
 
@@ -145,8 +150,24 @@ class WebActivity : ComponentActivity() {
         if (::web.isInitialized) web.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::web.isInitialized) web.onResume()
+    }
+
+    override fun onPause() {
+        if (::web.isInitialized) {
+            web.onPause()
+            CookieManager.getInstance().flush()
+        }
+        super.onPause()
+    }
+
     override fun onDestroy() {
-        if (::web.isInitialized) web.destroy()
+        if (::root.isInitialized && ::web.isInitialized) {
+            root.removeView(web)
+            web.destroy()
+        }
         super.onDestroy()
     }
 }

@@ -84,8 +84,8 @@ class MainActivity : ComponentActivity() {
                             onUnpair = { app.unpair() },
                             cloud = lan.wrap(app.cloudActions()),
                             onNav = app::show,
-                            onUpdateCheck = { app.updateCheck() },
-                            onUpdateInstall = { app.updateInstall() },
+                            onUpdateCheck = { lan.runLocal { app.updateCheck() } },
+                            onUpdateInstall = { lan.runLocal { app.updateInstall() } },
                             onSaveSite = app::saveSite,
                             onRemoveSite = app::removeSite,
                         )

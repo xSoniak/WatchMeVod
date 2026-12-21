@@ -408,7 +408,8 @@ class CloudSync {
     const local = R.localRecords(s, this.cont.data, this.serviceIds);
     const now = this.now() + (st.offset || 0);
     const changes = R.diff(local, st.shadow, { now, first: st.first });
-    changes.push(...(await this.sessionChanges(now)));
+    const sentForget = new Set(st.forget || []);
+    changes.push(...(await this.sessionChanges(now, sentForget)));
 
     const res = await this.call('POST', '/v2/sync', { cursor: st.first ? 0 : st.cursor, changes });
     st.offset = res.time - this.now();
@@ -424,7 +425,7 @@ class CloudSync {
     for (const r of winners) st.shadow[r.k] = shadowOf(r);
     st.cursor = res.cursor;
     st.first = false;
-    st.forget = [];
+    st.forget = (st.forget || []).filter((id) => !sentForget.has(id));
     Object.assign(st.sessions, this.pendingMarks);
     this.lastSync = st.lastSync = this.now();
     this.saveState();
@@ -453,11 +454,16 @@ class CloudSync {
     return this.secret.dek ? unb64u(this.secret.dek) : null;
   }
 
-  async sessionChanges(now) {
-    const out = (this.state.forget || []).map((id) => ({ k: `x:${id}`, del: true, t: now }));
+  async sessionChanges(now, sentForget = new Set(this.state.forget || [])) {
+    const out = [];
+    for (const id of sentForget) {
+      out.push({ k: `x:${id}`, del: true, t: now });
+      if (id === 'plex' || id === 'jellyfin') out.push({ k: `x:lib:${id}`, del: true, t: now });
+    }
     this.pendingMarks = {};
     if (!this.cookies || !this.dek || this.cfg.sessions === false) return out;
     for (const id of this.serviceIds) {
+      if (sentForget.has(id)) continue;
       let list;
       try {
         list = await this.cookies.export(id);
@@ -479,6 +485,7 @@ class CloudSync {
         known = (await this.libraryAuth()) || {};
       } catch { /* serwer niedostępny – następnym razem */ }
       for (const [id, auth] of Object.entries(known)) {
+        if (sentForget.has(id)) continue;
         const name = `lib:${id}`;
         const h = R.hash(auth);
         if (h === (this.state.sessions[name] || {}).h) continue;
@@ -507,6 +514,7 @@ class CloudSync {
   forgetSession(id) {
     if (!this.loggedIn) return;
     delete this.state.sessions[id];
+    delete this.state.sessions[`lib:${id}`];
     this.state.forget = [...new Set([...(this.state.forget || []), id])];
     this.saveState();
     this.schedule(0);

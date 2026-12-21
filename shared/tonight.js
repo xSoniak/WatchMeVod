@@ -114,7 +114,7 @@ function keep(t, f, mine) {
   if (f.type === 'MOVIE' && t.type !== 'movie') return false;
   if (f.type === 'SHOW' && t.type !== 'tv') return false;
   const r = RUNTIME_RANGE[f.length];
-  if (t.type === 'movie' && r && t.runtime && (t.runtime < r[0] || t.runtime > r[1])) return false;
+  if (f.type === 'MOVIE' && t.type === 'movie' && r && t.runtime && (t.runtime < r[0] || t.runtime > r[1])) return false;
   const y = YEAR_RANGE[f.years];
   const year = Number(t.year);
   if (y && year && (year < y[0] || year > y[1])) return false;

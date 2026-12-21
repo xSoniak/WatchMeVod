@@ -4,6 +4,8 @@ package app.watchmevod.core.data
 import app.watchmevod.core.tr
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -24,6 +26,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.File
 import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /*
@@ -190,7 +193,10 @@ object CloudRecords {
     /** Scala odpowiedź serwera. Zwraca nowy zbiór i rekordy, które wygrały (do zastosowania lokalnie). */
     fun merge(records: Map<String, Rec>, sent: List<Rec>, me: String, incoming: List<Rec>, full: Boolean): Pair<Map<String, Rec>, List<Rec>> {
         val out = records.toMutableMap()
-        for (c in sent) out[c.k] = c.copy(d = me)
+        for (c in sent) {
+            val mine = c.copy(d = me)
+            if (wins(mine, out[c.k])) out[c.k] = mine
+        }
         if (full) {
             val keep = incoming.map { it.k }.toSet() + sent.map { it.k }
             out.keys.retainAll(keep)
@@ -381,7 +387,9 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     private val jsonType = "application/json; charset=utf-8".toMediaType()
     private val local = http.newBuilder().connectTimeout(2, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build()
     private val remote = http.newBuilder().connectTimeout(8, TimeUnit.SECONDS).readTimeout(20, TimeUnit.SECONDS).build()
-    private val failed = HashMap<String, Long>()
+    private val failed = ConcurrentHashMap<String, Long>()
+    private val syncMutex = Mutex()
+    private val saveLock = Any()
 
     @Volatile
     var data: CloudData = load()
@@ -394,11 +402,22 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
 
     private fun load(): CloudData = runCatching { json.decodeFromString(CloudData.serializer(), file.readText()) }.getOrDefault(CloudData())
 
-    private fun save(d: CloudData) {
+    private fun save(d: CloudData) = synchronized(saveLock) {
         data = d
         val tmp = File(file.path + ".tmp")
         tmp.writeText(json.encodeToString(CloudData.serializer(), d))
-        tmp.renameTo(file)
+        if (!tmp.renameTo(file)) {
+            file.delete()
+            tmp.renameTo(file)
+        }
+    }
+
+    private inline fun <T> decode(code: String = "bad_response", block: () -> T): T = try {
+        block()
+    } catch (e: CloudException) {
+        throw e
+    } catch (e: Exception) {
+        throw CloudException(code)
     }
 
     private suspend fun request(url: String, method: String, path: String, body: String?, token: String?): String = withContext(Dispatchers.IO) {
@@ -425,7 +444,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         for (url in CloudRecords.order(d.urls, skip)) {
             try {
                 if (url != usingUrl && d.serverId != null) {
-                    val info = json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null))
+                    val info = decode("not_wmv") { json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null)) }
                     if (info.serverId != d.serverId) throw CloudException("other_server")
                 }
                 val out = request(url, method, path, body, if (auth) d.token else null)
@@ -449,7 +468,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         var last = CloudException("network")
         for (url in CloudRecords.order(urls)) {
             try {
-                val info = json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null))
+                val info = decode("not_wmv") { json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null)) }
                 if (info.app != "WatchMeVod-Sync") throw CloudException("not_wmv")
                 return info to url
             } catch (e: CloudException) {
@@ -473,7 +492,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         val (info, url) = probe(address)
         if (info.setup) throw CloudException("needs_setup")
         val body = """{"username":${JsonPrimitive(username.trim())},"password":${JsonPrimitive(password)},"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)}}"""
-        val r = json.decodeFromString(LoginResult.serializer(), request(url, "POST", "/v2/login", body, null))
+        val r = decode { json.decodeFromString(LoginResult.serializer(), request(url, "POST", "/v2/login", body, null)) }
         usingUrl = url
         adopt(info, address, r)
     }
@@ -483,14 +502,14 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         val (info, url) = probe(address)
         if (info.setup) throw CloudException("needs_setup")
         val body = """{"deviceName":${JsonPrimitive(deviceName)},"kind":${JsonPrimitive(kind)},"pub":${JsonPrimitive(pub)}}"""
-        val l = json.decodeFromString(LinkStart.serializer(), request(url, "POST", "/v2/link/start", body, null))
+        val l = decode { json.decodeFromString(LinkStart.serializer(), request(url, "POST", "/v2/link/start", body, null)) }
         return Triple(l, info, url)
     }
 
     /** null = jeszcze nikt nie zatwierdził. Po zatwierdzeniu urządzenie jest zalogowane (wynik ma kopertę `key`, jeśli była). */
     suspend fun linkPoll(info: ServerInfo, url: String, address: String, pollId: String): LoginResult? {
         val text = request(url, "POST", "/v2/link/poll", """{"pollId":${JsonPrimitive(pollId)}}""", null)
-        val r = json.decodeFromString(LoginResult.serializer(), text)
+        val r = decode { json.decodeFromString(LoginResult.serializer(), text) }
         if (r.pending || r.token.isEmpty()) return null
         usingUrl = url
         adopt(info, address, r)
@@ -498,7 +517,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     suspend fun linkCheck(code: String): LinkCheck =
-        json.decodeFromString(LinkCheck.serializer(), call("POST", "/v2/link/check", """{"userCode":${JsonPrimitive(code)}}"""))
+        decode { json.decodeFromString(LinkCheck.serializer(), call("POST", "/v2/link/check", """{"userCode":${JsonPrimitive(code)}}""")) }
 
     suspend fun linkApprove(code: String, key: JsonObject? = null) {
         call("POST", "/v2/link/approve", """{"userCode":${JsonPrimitive(code)}${if (key != null) ",\"key\":$key" else ""}}""")
@@ -519,9 +538,9 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     /** Jeden cykl: wysyła zmiany ustawień urządzenia, pobiera cudze. Zwraca ustawienia do zapisania lokalnie. */
-    suspend fun sync(local: LocalSettings): RemoteSettings {
+    suspend fun sync(local: LocalSettings): RemoteSettings = syncMutex.withLock {
         val d = data
-        if (!d.loggedIn) return RemoteSettings()
+        if (!d.loggedIn) return@withLock RemoteSettings()
         val sent = CloudRecords.changes(local, d.records, now() + d.offset, d.first)
         val changes = sent.filter { c -> d.pending.none { it.k == c.k } } + d.pending
         val body = buildString {
@@ -530,22 +549,23 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
             append('}')
         }
         val res = try {
-            json.decodeFromString(SyncResponse.serializer(), call("POST", "/v2/sync", body))
+            decode { json.decodeFromString(SyncResponse.serializer(), call("POST", "/v2/sync", body)) }
         } catch (e: CloudException) {
             if (e.unauthorized) logout(remote = false)
             throw e
         }
-        // Bieżące dane: w trakcie wysyłania mogła dojść kolejna zmiana strony – zostaje w kolejce.
+        // Bieżące dane: w trakcie wysyłania mogła dojść kolejna zmiana strony albo wylogowanie.
         val cur = data
+        if (!cur.loggedIn) return@withLock RemoteSettings()
         val (records, winners) = CloudRecords.merge(cur.records, changes, d.deviceId ?: res.deviceId, res.changes, res.full)
         val left = cur.pending.filter { p -> changes.none { it.k == p.k && it.t == p.t } }
         save(cur.copy(records = records + left.associateBy { it.k }, pending = left, cursor = res.cursor, offset = res.time - now(), first = false, lastSync = now()))
-        return CloudRecords.remoteSettings(winners)
+        return@withLock CloudRecords.remoteSettings(winners)
     }
 
     /** Najnowsza wersja aplikacji [app] (tv | phone | pc) wgrana na serwer. */
     suspend fun updateInfo(app: String): UpdateInfo =
-        json.decodeFromString(UpdateInfo.serializer(), call("GET", "/v2/updates/$app", null))
+        decode { json.decodeFromString(UpdateInfo.serializer(), call("GET", "/v2/updates/$app", null)) }
 
     /** Pobiera plik wersji [version] do [dest] (adres, który ostatnio odpowiedział); [onProgress] = pobrane bajty. */
     suspend fun downloadUpdate(app: String, version: String, dest: File, onProgress: (Long) -> Unit) = withContext(Dispatchers.IO) {
@@ -579,13 +599,13 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
 
     /** Kim jest to urządzenie (`GET /v2/me`): zapamiętuje id konta i czy to administrator. */
     suspend fun refreshMe() {
-        val me = json.decodeFromString(MeResult.serializer(), call("GET", "/v2/me", null)).user
+        val me = decode { json.decodeFromString(MeResult.serializer(), call("GET", "/v2/me", null)) }.user
         if (data.token != null) save(data.copy(userId = me.id.ifEmpty { null }, admin = me.admin, userName = me.name.ifEmpty { data.userName }))
     }
 
     // --- konta domowników (tylko administrator) ---
     suspend fun users(): List<AdminUser> =
-        json.decodeFromString(AdminUsers.serializer(), call("GET", "/v2/admin/users", null)).users
+        decode { json.decodeFromString(AdminUsers.serializer(), call("GET", "/v2/admin/users", null)) }.users
 
     suspend fun addUser(name: String, password: String, admin: Boolean) {
         call("POST", "/v2/admin/users", """{"username":${JsonPrimitive(name.trim())},"password":${JsonPrimitive(password)},"admin":$admin}""")
@@ -605,7 +625,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
 
     /** Zapakowany hasłem klucz danych konta (`GET /v2/keyring`); null, gdy komputer jeszcze go nie założył. */
     suspend fun keyring(): JsonObject? {
-        val o = json.parseToJsonElement(call("GET", "/v2/keyring", null)).jsonObject
+        val o = decode { json.parseToJsonElement(call("GET", "/v2/keyring", null)).jsonObject }
         return o["keyring"] as? JsonObject
     }
 

@@ -182,7 +182,8 @@ fun Modifier.tvTextField(): Modifier {
 
 private data class NavTab(val screen: app.watchmevod.core.Screen, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
-private val NAV_TABS = listOf(
+@Composable
+private fun navTabs() = listOf(
     NavTab(app.watchmevod.core.Screen.START, tr("Start"), androidx.compose.material.icons.Icons.Filled.Home),
     NavTab(app.watchmevod.core.Screen.TONIGHT, tr("Tonight"), androidx.compose.material.icons.Icons.Filled.Casino),
     NavTab(app.watchmevod.core.Screen.SEARCH, tr("Search"), androidx.compose.material.icons.Icons.Filled.Search),
@@ -212,7 +213,7 @@ fun TopBar(current: app.watchmevod.core.Screen, onNav: (app.watchmevod.core.Scre
                 .focusGroup(),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            for (t in NAV_TABS) {
+            for (t in navTabs()) {
                 val on = t.screen == current
                 Surface(
                     onClick = { if (!on) onNav(t.screen) },

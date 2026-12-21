@@ -125,7 +125,13 @@ class SyncClient(private val http: OkHttpClient) {
             http.newCall(b.build()).execute().use { res ->
                 val text = res.body.string()
                 when {
-                    res.isSuccessful -> parse(text)
+                    res.isSuccessful -> try {
+                        parse(text)
+                    } catch (e: SyncException) {
+                        throw e
+                    } catch (_: Exception) {
+                        throw SyncException(tr("The computer answered with error {code}.", "code" to "JSON"))
+                    }
                     res.code == 401 -> throw SyncException(tr("The computer no longer recognises this device – pair it again."), unauthorized = true)
                     res.code == 403 -> throw SyncException(errorText(text))
                     res.code == 404 -> throw SyncException(tr("The computer has an older version of WatchMeVod."), notFound = true)

@@ -121,8 +121,8 @@ class MainActivity : ComponentActivity() {
                                 onSaveSite = app::saveSite,
                                 onRemoveSite = app::removeSite,
                                 onTonightCount = { app.setTonightCount(it) },
-                                onUpdateCheck = { app.updateCheck() },
-                                onUpdateInstall = { app.updateInstall() },
+                                onUpdateCheck = { lan.runLocal { app.updateCheck() } },
+                                onUpdateInstall = { lan.runLocal { app.updateInstall() } },
                             )
                         }
                     }

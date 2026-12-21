@@ -48,6 +48,7 @@ import app.watchmevod.core.data.TvSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -457,7 +458,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** Klucz konta z Keystore albo z hasła konta (zakłada go, gdy konto nie ma); null – trzeba podać hasło. */
     private suspend fun keyFor(accountPassword: String): ByteArray? =
         withContext(Dispatchers.IO) { vault.load() } ?: if (accountPassword.isEmpty()) null
-        else withContext(Dispatchers.Default) { accountKey(accountPassword) }.also { vault.save(it) }
+        else withContext(Dispatchers.Default) { accountKey(accountPassword) }.also { runCatching { vault.save(it) } }
 
     /**
      * Plex bez komputera: PIN na plex.tv, strona Plex w przeglądarce (tam użytkownik się loguje i zatwierdza),
@@ -682,10 +683,13 @@ class AppState(app: Application) : AndroidViewModel(app) {
                 var lb = emptyList<Title>()
                 var deck = emptyList<TonightCard>()
                 for (q in Tonight.QUALITY) {
-                    val xa = async { justWatch.similar(a.id, f, packages, country, language, q) }
-                    val xb = async { justWatch.similar(b.id, f, packages, country, language, q) }
-                    la = (la + xa.await()).distinctBy { it.id }
-                    lb = (lb + xb.await()).distinctBy { it.id }
+                    val (xa, xb) = coroutineScope {
+                        val da = async { justWatch.similar(a.id, f, packages, country, language, q) }
+                        val db = async { justWatch.similar(b.id, f, packages, country, language, q) }
+                        da.await() to db.await()
+                    }
+                    la = (la + xa).distinctBy { it.id }
+                    lb = (lb + xb).distinctBy { it.id }
                     deck = Tonight.pair(la, lb, f, s.mine, setOf(a.id, b.id), n, listOf(a, b), seen)
                     if (deck.count { it.title.id !in seen } >= n) break
                 }
@@ -1126,7 +1130,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
                     val r = cloud.linkPoll(info, url, address, l.pollId)
                     if (r != null) {
                         val dek = withContext(Dispatchers.Default) { app.watchmevod.core.data.LinkKey.open(pair.priv, r.key, l.userCode) }
-                        if (dek != null) vault.save(dek) else vault.clear() // bez koperty: logowania tylko po haśle
+                        if (dek != null) runCatching { vault.save(dek) }.onFailure { vault.clear() } else vault.clear() // bez koperty: logowania tylko po haśle
                         afterLogin()
                         return@launch
                     }
@@ -1177,14 +1181,41 @@ class AppState(app: Application) : AndroidViewModel(app) {
     }
 
     fun cloudLogout() = viewModelScope.launch {
+        libJob?.cancel()
+        plexJob?.cancel()
+        linkJob?.cancel()
+        updateJob?.cancel()
         cloud.logout()
         vault.clear()
-        _state.update { it.copy(cloud = null, users = UsersView(), services = allServices(), cloudMessage = tr("Signed out of the server. The settings stay on this device.")) }
+        libCont = emptyList()
+        libServers = emptyList()
+        libContAt = 0L
+        updateInfo = null
+        runCatching {
+            android.webkit.WebStorage.getInstance().deleteAllData()
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            android.webkit.CookieManager.getInstance().flush()
+        }
+        _state.update {
+            it.copy(
+                cloud = null,
+                cont = emptyList(),
+                users = UsersView(),
+                search = it.search.copy(library = emptyList(), libraryErrors = emptyList(), libraryAvailable = false, libraryLoading = false),
+                services = allServices(),
+                cloudMessage = tr("Signed out of the server. The settings stay on this device."),
+            )
+        }
     }
 
-    /** Adresy, z którymi łączy się synchronizacja (serwer i komputer) – do zgody na sieć lokalną. */
+    /** Adresy, z którymi łączy się synchronizacja (serwer, komputer, Plex/Jellyfin) – do zgody na sieć lokalną. */
     fun localNetworkUrls(): List<String> =
-        cloud.data.urls + listOfNotNull(_state.value.settings?.sync?.let { "http://${it.host}:${it.port}" })
+        cloud.data.urls +
+            listOfNotNull(_state.value.settings?.sync?.let { "http://${it.host}:${it.port}" }) +
+            listOf("jellyfin", "plex").flatMap { id ->
+                val (l, r) = cloud.libraryUrls(id)
+                listOf(l, r).filter { it.isNotEmpty() }
+            }
 
     fun localNetworkDenied() {
         val text = tr("Without the “Nearby devices” permission (local network) this device can’t connect to an address on your home network – only the domain address is left. You can turn the permission on in system settings: Apps → WatchMeVod → Permissions.")
@@ -1282,7 +1313,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
         return true
     }
 
-    private fun install(file: java.io.File) {
+    private suspend fun install(file: java.io.File) {
         val ctx = getApplication<Application>()
         if (!ApkInstaller.canInstall(ctx)) {
             val opened = ApkInstaller.openPermission(ctx)
@@ -1293,7 +1324,7 @@ class AppState(app: Application) : AndroidViewModel(app) {
             return
         }
         try {
-            ApkInstaller.install(ctx, file)
+            withContext(Dispatchers.IO) { ApkInstaller.install(ctx, file) }
             updateSet { it.copy(message = tr("Confirm the update in the system window. WatchMeVod then closes – open it again and you have the new version.")) }
         } catch (e: Exception) {
             updateSet { it.copy(message = tr("The installation failed: {error}", "error" to (e.message ?: e.javaClass.simpleName))) }

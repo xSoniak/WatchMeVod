@@ -279,9 +279,9 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
     }],
 
     // --- aktualizacje aplikacji (tv | phone | pc) ---
-    ['GET', /^\/v2\/updates\/(tv|phone|pc)$/, (req, _b, [app]) => {
+    ['GET', /^\/v2\/updates\/(tv|phone|pc)$/, async (req, _b, [app]) => {
       auth(req);
-      const u = updates.latest(app);
+      const u = await updates.latest(app);
       return u ? { app, version: u.version, size: u.size, sha256: u.sha256, name: u.name } : { app, version: null };
     }],
     ['GET', /^\/v2\/updates\/(tv|phone|pc)\/(\d{1,4}\.\d{1,4}\.\d{1,4})$/, (req, _b, [app, ver]) => {
@@ -430,7 +430,7 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
     let buf = fs.readFileSync(file);
     // Wersja w adresach skryptów i stylów: proxy (np. Cloudflare z własnym czasem pamięci przeglądarki) nie poda
     // po aktualizacji starego pliku, bo nowy index.html wskazuje nowy adres.
-    if (p === '/') buf = Buffer.from(buf.toString('utf8').replace(/(src|href)="\/([\w-]+\.(?:js|css))"/g, `$1="/$2?v=${encodeURIComponent(version)}"`));
+    if (p === '/' || p === '/index.html') buf = Buffer.from(buf.toString('utf8').replace(/(src|href)="\/([\w-]+\.(?:js|css))"/g, `$1="/$2?v=${encodeURIComponent(version)}"`));
     res.writeHead(200, {
       'content-type': type,
       'content-length': buf.length,

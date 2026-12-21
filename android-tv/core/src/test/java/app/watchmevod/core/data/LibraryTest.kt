@@ -52,9 +52,10 @@ class LibraryTest {
         assertNull(WebCrypto.libraryLogin(dek, "plex", sealed)) // inny klucz rekordu = inne AAD
     }
 
-    @Test fun bootstrapSetsStorageOnlyWhenMissing() {
-        val html = LibraryMatch.bootstrapHtml("http://h/web/#/details?id=1", mapOf("myPlexAccessToken" to "a\"b"))
-        assertTrue(html.contains("""if(!localStorage.getItem("myPlexAccessToken"))localStorage.setItem("myPlexAccessToken","a\"b");"""))
+    @Test fun bootstrapSetsCurrentStorageAndEscapesScript() {
+        val html = LibraryMatch.bootstrapHtml("http://h/web/#/details?id=1", mapOf("myPlexAccessToken" to "a\"b</script>"))
+        assertTrue(html.contains("""localStorage.setItem("myPlexAccessToken","a\"b<\/script>");"""))
+        assertFalse(html.contains("</script>\");"))
         assertTrue(html.contains("""location.replace("http://h/web/#/details?id=1")"""))
     }
 

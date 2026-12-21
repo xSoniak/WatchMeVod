@@ -202,9 +202,9 @@ private fun Criteria(t: TonightState, a: TonightActions) {
                     Chip(tr(label), on) { a.filter(f.copy(genres = if (on) f.genres - code else f.genres + code)) }
                 }
             }
-            Group(tr("Released")) {
-                for ((code, label) in Tonight.YEARS) Chip(tr(label), f.years == code) { a.filter(f.copy(years = code)) }
-            }
+        }
+        Group(tr("Released")) {
+            for ((code, label) in Tonight.YEARS) Chip(tr(label), f.years == code) { a.filter(f.copy(years = code)) }
         }
         if (f.type == "MOVIE") {
             Group(tr("Length")) {

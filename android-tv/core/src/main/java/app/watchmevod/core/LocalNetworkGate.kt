@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import app.watchmevod.core.data.CloudRecords
+import app.watchmevod.core.data.LibraryMatch
 
 /**
  * Android 17+ (targetSdk 37): połączenie z adresem w sieci domowej (serwer na NAS-ie, komputer)
@@ -45,7 +46,17 @@ class LocalNetworkGate(private val activity: ComponentActivity, private val app:
         linkStart = { a -> run(CloudRecords.parseUrls(a)) { c.linkStart(a) } },
         approve = { code -> run(app().localNetworkUrls()) { c.approve(code) } },
         setUrls = { t -> run(CloudRecords.parseUrls(t)) { c.setUrls(t) } },
+        libraryConnect = { l, r, u, p, ap ->
+            val urls = listOf(l, r).mapNotNull { LibraryMatch.normalizeServer(it) } + app().localNetworkUrls()
+            run(urls) { c.libraryConnect(l, r, u, p, ap) }
+        },
+        usersLoad = { run(app().localNetworkUrls()) { c.usersLoad() } },
+        userAdd = { n, p, a -> run(app().localNetworkUrls()) { c.userAdd(n, p, a) } },
+        userPassword = { id, p -> run(app().localNetworkUrls()) { c.userPassword(id, p) } },
+        userDelete = { id -> run(app().localNetworkUrls()) { c.userDelete(id) } },
     )
+
+    fun runLocal(action: () -> Unit) = run(app().localNetworkUrls(), action)
 
     fun pair(address: String, code: String) = run(listOf("http://" + address.trim())) { app().pair(address, code) }
 

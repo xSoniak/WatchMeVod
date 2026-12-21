@@ -268,18 +268,22 @@ function registerIpc() {
     return out;
   });
 
-  ipcMain.handle('adblock:status', () => adblock.status());
+  const adblockStatus = () => ({
+    ...adblock.status(),
+    active: Object.entries(settings.get().adblock || {}).filter(([, on]) => on).map(([id]) => id),
+  });
+  ipcMain.handle('adblock:status', adblockStatus);
   ipcMain.handle('adblock:set', async (_e, { id, on }) => {
     serviceById(id);
     settings.update({ adblock: { ...settings.get().adblock, [id]: !!on } });
     if (on) await adblock.load().catch(() => {});
     adblock.setNetwork(Object.values(settings.get().adblock).some(Boolean));
     if (views.views.has(id)) views.reload(id);
-    return adblock.status();
+    return adblockStatus();
   });
   ipcMain.handle('adblock:refresh', async () => {
     await adblock.load({ force: true }).catch(() => {});
-    return adblock.status();
+    return adblockStatus();
   });
   ipcMain.handle('logos:get', () => logos.all());
   ipcMain.handle('logos:refresh', () => {
@@ -351,9 +355,11 @@ function registerIpc() {
   ipcMain.handle('svc:nav', (_e, action) => views.nav(action));
   ipcMain.handle('svc:clear', async (_e, id) => {
     const s = serviceById(id);
-    // Serwer domowy: dane z obu adresów (w domu i poza domem).
+    // Serwer domowy: dane z obu adresów (w domu i poza domem); YouTube: też google.com; Plex: też app.plex.tv.
     const { local, remote } = s.server ? serverUrls(s, settings.get().serviceUrls) : {};
-    const homes = [s.home, local, remote].filter(Boolean);
+    const extra = (EXTRA_COOKIE_DOMAINS[id] || []).map((d) => `https://${d}`);
+    if (id === 'plex') extra.push('https://app.plex.tv');
+    const homes = [...new Set([s.home, local, remote, ...extra].filter(Boolean))];
     if (homes.length) await views.clearData(s, homes);
     cloud?.forgetSession(id);
   });

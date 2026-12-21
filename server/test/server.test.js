@@ -101,8 +101,8 @@ test('synchronizacja: ostatni zapis wygrywa, kursor, usuwanie', async (t) => {
   assert.ok(r5.body.changes.find((r) => r.k === 'c:x').t < far - 1e9);
 
   // Dane innego konta są osobno.
-  await s.call('POST', '/v2/admin/users', { username: 'kuba', password: 'innehaslo1' }, a);
-  const k = (await s.call('POST', '/v2/login', { username: 'kuba', password: 'innehaslo1' })).body.token;
+  await s.call('POST', '/v2/admin/users', { username: 'jan', password: 'innehaslo1' }, a);
+  const k = (await s.call('POST', '/v2/login', { username: 'jan', password: 'innehaslo1' })).body.token;
   assert.deepEqual((await s.call('POST', '/v2/sync', { cursor: 0, changes: [] }, k)).body.changes, []);
 
   // Dane przetrwają restart (zapis na dysk).
@@ -153,8 +153,8 @@ test('łączenie kodem z kopertą klucza konta (serwer tylko przekazuje)', async
 test('klucz i zaszyfrowane logowania; reset hasła przez administratora', async (t) => {
   const s = await start(t);
   const admin = (await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1' })).body.token;
-  const kuba = await s.call('POST', '/v2/admin/users', { username: 'kuba', password: 'innehaslo1' }, admin);
-  const k = (await s.call('POST', '/v2/login', { username: 'kuba', password: 'innehaslo1' })).body.token;
+  const jan = await s.call('POST', '/v2/admin/users', { username: 'jan', password: 'innehaslo1' }, admin);
+  const k = (await s.call('POST', '/v2/login', { username: 'jan', password: 'innehaslo1' })).body.token;
   assert.equal((await s.call('GET', '/v2/admin/users', undefined, k)).status, 403);
 
   const ring = { v: 1, salt: 'c2FsdA', iter: 600000, iv: 'aXY', ct: 'Y3Q' };
@@ -171,12 +171,12 @@ test('klucz i zaszyfrowane logowania; reset hasła przez administratora', async 
   assert.equal((await s.call('GET', '/v2/keyring', undefined, k)).body.keyring.ct, 'bm93eQ');
 
   // Reset przez administratora: klucz i zaszyfrowane dane przepadają.
-  assert.equal((await s.call('POST', `/v2/admin/users/${kuba.body.id}/password`, { password: 'resethaslo1' }, admin)).status, 200);
+  assert.equal((await s.call('POST', `/v2/admin/users/${jan.body.id}/password`, { password: 'resethaslo1' }, admin)).status, 200);
   assert.equal((await s.call('GET', '/v2/keyring', undefined, k)).body.keyring, null);
   const x = (await s.call('POST', '/v2/sync', { cursor: 0, changes: [] }, k)).body.changes.find((r) => r.k === 'x:netflix');
   assert.equal(x.del, true);
 
-  assert.equal((await s.call('DELETE', `/v2/admin/users/${kuba.body.id}`, undefined, admin)).status, 200);
+  assert.equal((await s.call('DELETE', `/v2/admin/users/${jan.body.id}`, undefined, admin)).status, 200);
   assert.equal((await s.call('GET', '/v2/me', undefined, k)).status, 401);
 });
 

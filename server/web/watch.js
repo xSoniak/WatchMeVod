@@ -43,16 +43,24 @@ async function syncRecs(changes = []) {
   W.loaded = true;
 }
 
-// Ostatni zapis wygrywa: czas z poprawką na zegar serwera.
-async function putRecs(list) {
+// Ostatni zapis wygrywa: czas z poprawką na zegar serwera. Zwraca false przy błędzie (lub rzuca, gdy throwOnError).
+async function putRecs(list, { throwOnError = false } = {}) {
   const t = Date.now() + W.offset;
   const changes = list.map((x) => (x.del ? { k: x.k, del: true, t } : { k: x.k, v: x.v, t }));
+  const prev = new Map(changes.map((c) => [c.k, W.recs[c.k]]));
   for (const c of changes) W.recs[c.k] = { ...c, d: 'local' };
   try {
     await syncRecs(changes);
+    return true;
   } catch (e) {
-    toast(errText(e.message));
+    for (const [k, old] of prev) {
+      if (old === undefined) delete W.recs[k];
+      else W.recs[k] = old;
+    }
     W.loaded = false;
+    if (throwOnError) throw e;
+    toast(errText(e.message));
+    return false;
   }
 }
 
@@ -153,7 +161,7 @@ async function saveSiteDialog() {
   const keepIcon = old && old.home === url ? old.icon : null;
   const v = { name, url, color, ...(keepIcon ? { icon: keepIcon } : {}) };
   $('#site-dlg').close();
-  await putRecs([{ k: `s:site:${id}`, v }]);
+  if (!(await putRecs([{ k: `s:site:${id}`, v }]))) return;
   toast(siteEditing ? t('Saved.') : t('Added: {name}.', { name }));
   refreshSites();
   if (!keepIcon) findSiteIcon(id, v);
@@ -174,7 +182,7 @@ async function removeSite(id) {
   const site = customSites().find((x) => x.id === id);
   if (!site) return;
   $('#site-dlg').close();
-  await putRecs([{ k: `s:site:${id}`, del: true }]);
+  if (!(await putRecs([{ k: `s:site:${id}`, del: true }]))) return;
   toast(t('Removed: {name}.', { name: site.name }));
   refreshSites();
 }
@@ -504,6 +512,7 @@ async function plexResume(base, a) {
 const GROUPS = [
   ['Subscription and free', ['flatrate', 'free', 'ads']],
   ['Rent and buy', ['rent', 'buy']],
+  ['In cinemas', ['cinema']],
 ];
 
 function onMine(r, mine) {
@@ -1125,7 +1134,7 @@ async function saveLib(id, local, remote, auth) {
   await putRecs([
     { k: 's:serviceUrl:' + id, v: { ...(local ? { local } : {}), ...(remote ? { remote } : {}) } },
     { k, v: { v: 1, at: Date.now(), iv: WmvCrypto.b64u.enc(iv), ct: WmvCrypto.b64u.enc(ct) } },
-  ]);
+  ], { throwOnError: true });
 }
 
 async function saveLibDialog() {
@@ -1220,10 +1229,15 @@ async function connectPlex() {
     if (!(await keepKey(pw))) return toast(t('Wrong WatchMeVod account password.'));
   }
   const win = window.open('', '_blank'); // jeszcze w geście kliknięcia – inaczej przeglądarka zablokuje kartę
+  let navigated = false;
   try {
     const pin = await plexApi('POST', '/api/v2/pins?strong=true');
     const url = `https://app.plex.tv/auth#?clientID=${encodeURIComponent(plexClientId())}&code=${encodeURIComponent(pin.code)}&context%5Bdevice%5D%5Bproduct%5D=WatchMeVod`;
-    if (win) win.location.href = url;
+    if (win) {
+      win.opener = null;
+      win.location.href = url;
+      navigated = true;
+    }
     plexWaiting(url);
     const until = Date.now() + 10 * 60e3;
     let token = null;
@@ -1238,7 +1252,7 @@ async function connectPlex() {
     await saveLib('plex', s.local, s.remote, { kind: 'plex', token: s.token, machine: s.machine });
     toast(t('Plex connected: {name}. The search on all your devices now also looks in your library.', { name: s.name }));
   } catch (e) {
-    if (win && !win.closed && win.location.href === 'about:blank') win.close();
+    if (win && !win.closed && !navigated) try { win.close(); } catch { /* okno już nawigowało */ }
     if (run === plexRun) toast(errText(e.message === 'Failed to fetch' ? 'plex_network' : e.message));
   } finally {
     if (run === plexRun) {
@@ -1312,12 +1326,12 @@ function renderSettings() {
 }
 
 $('#region').onchange = async (e) => {
-  await putRecs([{ k: 's:region', v: e.target.value }]);
+  if (!(await putRecs([{ k: 's:region', v: e.target.value }]))) return renderSettings();
   W.results = null;
   toast(t('Region saved'));
 };
 $('#language').onchange = async (e) => {
-  await putRecs([{ k: 's:language', v: e.target.value }]);
+  if (!(await putRecs([{ k: 's:language', v: e.target.value }]))) return renderSettings();
   W.results = null;
   toast(t('Language saved'));
 };

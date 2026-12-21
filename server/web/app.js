@@ -74,12 +74,14 @@ function ask(text, { input = false, ok = 'OK' } = {}) {
   const inp = $('#dlg-input');
   inp.hidden = !input;
   inp.value = '';
+  dlg.returnValue = '';
   dlg.showModal();
   if (input) inp.focus();
   return new Promise((resolve) => {
     dlg.addEventListener('close', () => resolve(dlg.returnValue === 'yes' ? (input ? inp.value : true) : null), { once: true });
   });
 }
+$('#dlg-cancel').onclick = () => $('#dlg').close('no');
 
 function show(view) {
   for (const id of ['v-setup', 'v-login', 'v-main']) $('#' + id).hidden = id !== view;

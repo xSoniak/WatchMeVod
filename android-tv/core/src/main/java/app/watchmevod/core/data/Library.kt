@@ -24,6 +24,7 @@ import okhttp3.Request
 import java.io.IOException
 import java.net.URI
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
@@ -125,12 +126,13 @@ object LibraryMatch {
         else -> emptyMap()
     }
 
-    /** Strona startowa w originie serwera: zapisuje logowanie (tylko gdy go brak) i przechodzi do pozycji. */
+    /** Strona startowa w originie serwera: zapisuje bieżące logowanie i przechodzi do pozycji. */
     fun bootstrapHtml(target: String, storage: Map<String, String>): String {
+        fun jsStr(s: String) = JsonPrimitive(s).toString().replace("</", "<\\/")
         val sets = storage.entries.joinToString("") { (k, v) ->
-            "if(!localStorage.getItem(${JsonPrimitive(k)}))localStorage.setItem(${JsonPrimitive(k)},${JsonPrimitive(v)});"
+            "localStorage.setItem(${jsStr(k)},${jsStr(v)});"
         }
-        return "<!doctype html><script>try{$sets}catch(e){}location.replace(${JsonPrimitive(target)});</script>"
+        return "<!doctype html><script>try{$sets}catch(e){}location.replace(${jsStr(target)});</script>"
     }
 }
 
@@ -138,7 +140,7 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
     private val client = http.newBuilder()
         .connectTimeout(1500, TimeUnit.MILLISECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(3, TimeUnit.SECONDS).build()
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = HashMap<String, Pair<Long, List<LibItem>>>()
+    private val cache = ConcurrentHashMap<String, Pair<Long, List<LibItem>>>()
 
     private class SignedOut : IOException("signed_out")
 
@@ -189,7 +191,6 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
             .filter { it.s("type") == "movie" || it.s("type") == "show" }
             .flatMap { (it["Metadata"] as? JsonArray).orEmpty().mapNotNull { m -> m as? JsonObject } }
             .filter { it.s("type") == "movie" || it.s("type") == "show" }
-            .take(8)
             .mapNotNull { x ->
                 val key = x.s("ratingKey") ?: return@mapNotNull null
                 LibItem(
@@ -199,6 +200,8 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
                     poster = x.s("thumb")?.let { "$base/photo/:/transcode?width=200&height=300&minSize=1&upscale=1&url=${enc(it)}&X-Plex-Token=${enc(a.token)}" },
                 )
             }
+            .distinctBy { it.key }
+            .take(8)
     }
 
     private fun one(server: LibServer, q: String): List<LibItem> {
@@ -209,6 +212,7 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
             if (base.toHttpUrlOrNull() == null) continue
             try {
                 val items = if (server.id == "jellyfin") jellyfin(base, server.auth, q) else plex(base, server.auth, q)
+                if (cache.size > 100) cache.clear()
                 cache[key] = now() to items
                 return items
             } catch (e: SignedOut) {
@@ -333,6 +337,8 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
                         if (base.toHttpUrlOrNull() == null) continue
                         try {
                             return@async s.id to (if (s.id == "jellyfin") jellyfinResume(base, s.auth) else plexResume(base, s.auth))
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (e: SignedOut) {
                             return@async null
                         } catch (e: Exception) {
@@ -354,6 +360,8 @@ class MediaLibrary(http: OkHttpClient, private val now: () -> Long = System::cur
                 async {
                     try {
                         one(s, q) to null
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: SignedOut) {
                         emptyList<LibItem>() to LibError(s.id, "signed_out")
                     } catch (e: Exception) {

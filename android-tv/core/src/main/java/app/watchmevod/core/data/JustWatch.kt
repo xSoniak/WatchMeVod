@@ -171,11 +171,16 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
         } catch (e: IOException) {
             throw JustWatchException(tr("No connection to JustWatch – check your internet."))
         }
-        val root = json.parseToJsonElement(text).jsonObject
-        (root["errors"] as? JsonArray)?.firstOrNull()?.let {
-            throw JustWatchException(tr("JustWatch changed its data format: {msg}", "msg" to it.jsonObject.str("message")))
+        val root = try {
+            json.parseToJsonElement(text).jsonObject
+        } catch (e: Exception) {
+            throw JustWatchException(tr("JustWatch changed its data format: {msg}", "msg" to (e.message ?: "JSON")))
         }
-        root["data"]?.jsonObject ?: JsonObject(emptyMap())
+        (root["errors"] as? JsonArray)?.firstOrNull()?.let {
+            val msg = (it as? JsonObject)?.str("message") ?: it.toString()
+            throw JustWatchException(tr("JustWatch changed its data format: {msg}", "msg" to msg))
+        }
+        (root["data"] as? JsonObject) ?: JsonObject(emptyMap())
     }
 
     companion object {
@@ -189,7 +194,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                 edges { node {
                   id objectType
                   content(country: ${'$'}country, language: ${'$'}language) {
-                    title originalTitle originalReleaseYear fullPath posterUrl shortDescription
+                    title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
                   }
                   en: content(country: ${'$'}country, language: "en") { shortDescription }
                   offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
@@ -242,15 +247,15 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
 
         /** Odpowiedź wyszukiwania -> tytuły (osobno, żeby dało się ją sprawdzić testem). */
         fun parseSearch(data: JsonObject, services: List<Service>, field: String = "popularTitles", lang: String = "en"): List<Title> {
-            val edges = (data[field] as? JsonObject)?.get("edges")?.jsonArray.orEmpty()
+            val edges = ((data[field] as? JsonObject)?.get("edges") as? JsonArray).orEmpty()
             return edges.mapNotNull { e ->
-                val n = e.jsonObject["node"]?.jsonObject ?: return@mapNotNull null
+                val n = ((e as? JsonObject)?.get("node") as? JsonObject) ?: return@mapNotNull null
                 val type = n.str("objectType")
                 if (type != "MOVIE" && type != "SHOW") return@mapNotNull null
-                val c = n["content"]?.jsonObject ?: return@mapNotNull null
-                val offers = n["offers"]?.jsonArray.orEmpty().map { o ->
-                    val ob = o.jsonObject
-                    val pkg = ob["package"]?.jsonObject
+                val c = n["content"] as? JsonObject ?: return@mapNotNull null
+                val offers = (n["offers"] as? JsonArray).orEmpty().mapNotNull { o ->
+                    val ob = o as? JsonObject ?: return@mapNotNull null
+                    val pkg = ob["package"] as? JsonObject
                     RawOffer(ob.str("monetizationType"), ob.str("presentationType"), ob.str("standardWebURL"),
                         pkg?.str("technicalName"), pkg?.str("clearName"), pkg?.str("icon"))
                 }

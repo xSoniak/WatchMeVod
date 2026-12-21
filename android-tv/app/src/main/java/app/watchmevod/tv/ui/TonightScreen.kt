@@ -172,9 +172,9 @@ private fun Criteria(t: TonightState, a: TonightActions) {
                     Pill((if (on) "✓ " else "") + tr(label), { a.filter(f.copy(genres = if (on) f.genres - code else f.genres + code)) }, active = on)
                 }
             }
-            Row2(tr("Released")) {
-                for ((code, label) in Tonight.YEARS) Pill(tr(label), { a.filter(f.copy(years = code)) }, active = f.years == code)
-            }
+        }
+        Row2(tr("Released")) {
+            for ((code, label) in Tonight.YEARS) Pill(tr(label), { a.filter(f.copy(years = code)) }, active = f.years == code)
         }
         if (f.type == "MOVIE") {
             Row2(tr("Length")) {
@@ -278,16 +278,17 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions, topCard: Fo
                     if (p != null) AsyncImage(p, null, Modifier.fillMaxSize().padding(6.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
                 }
             }
+            val cur = t.deck.getOrNull(i)
             AnimatedContent(
-                targetState = i,
+                targetState = cur to i,
                 transitionSpec = {
-                    val forward = targetState > initialState
+                    val forward = targetState.second > initialState.second
                     (slideInHorizontally { w -> if (forward) w / 3 else -w / 3 } + fadeIn()) togetherWith
                         (slideOutHorizontally { w -> if (forward) -w / 3 else w / 3 } + fadeOut())
                 },
                 label = "deck",
-            ) { idx ->
-                TopCard(state, t.deck[idx], idx, t.deck.size, a, topCard)
+            ) { (card, idx) ->
+                if (card != null) TopCard(state, card, idx, t.deck.size, a, if (idx == i) topCard else remember { FocusRequester() })
             }
         }
         Text(

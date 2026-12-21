@@ -175,17 +175,31 @@ class KeyVault(private val file: File) {
         val c = Cipher.getInstance("AES/GCM/NoPadding")
         c.init(Cipher.ENCRYPT_MODE, systemKey())
         val tmp = File(file.path + ".tmp")
-        tmp.writeBytes(byteArrayOf(c.iv.size.toByte()) + c.iv + c.doFinal(dek))
-        tmp.renameTo(file)
+        try {
+            tmp.writeBytes(byteArrayOf(c.iv.size.toByte()) + c.iv + c.doFinal(dek))
+            if (!tmp.renameTo(file)) {
+                file.delete()
+                tmp.renameTo(file)
+            }
+        } catch (e: Exception) {
+            tmp.delete()
+            throw e
+        }
     }
 
-    fun load(): ByteArray? = runCatching {
-        val b = file.readBytes()
-        val n = b[0].toInt()
-        val c = Cipher.getInstance("AES/GCM/NoPadding")
-        c.init(Cipher.DECRYPT_MODE, systemKey(), GCMParameterSpec(128, b.copyOfRange(1, 1 + n)))
-        c.doFinal(b.copyOfRange(1 + n, b.size))
-    }.getOrNull()
+    fun load(): ByteArray? {
+        if (!file.exists()) return null
+        return runCatching {
+            val b = file.readBytes()
+            val n = b[0].toInt() and 0xFF
+            val c = Cipher.getInstance("AES/GCM/NoPadding")
+            c.init(Cipher.DECRYPT_MODE, systemKey(), GCMParameterSpec(128, b.copyOfRange(1, 1 + n)))
+            c.doFinal(b.copyOfRange(1 + n, b.size))
+        }.onFailure {
+            // Nieodczytywalny plik (np. po przywróceniu kopii bez klucza z Keystore) – usuń, żeby UI znów pytało o hasło.
+            file.delete()
+        }.getOrNull()
+    }
 
     fun clear() {
         file.delete()

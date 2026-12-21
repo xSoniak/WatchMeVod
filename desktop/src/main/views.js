@@ -6,6 +6,7 @@
 
 const path = require('node:path');
 const { app, WebContentsView, session, shell, ipcMain } = require('electron');
+const { parse: parseTld } = require('tldts-experimental');
 
 const TV_REMOTE = path.join(__dirname, '..', 'preload', 'tv-remote.js');
 
@@ -35,12 +36,12 @@ function honestUserAgent() {
   return app.userAgentFallback;
 }
 
-// „Domena główna” do czyszczenia danych jednego serwisu: play.hbomax.com -> hbomax.com, vod.tvp.pl -> tvp.pl
+// „Domena główna” do czyszczenia danych jednego serwisu: play.hbomax.com -> hbomax.com, vod.com.pl -> vod.com.pl
 function baseDomain(url) {
   const host = new URL(url).hostname;
   // Adres IP albo nazwa bez kropek (serwer w sieci domowej) – bierzemy w całości.
   if (/^[\d.]+$/.test(host) || host.includes(':') || !host.includes('.')) return host;
-  return host.split('.').slice(-2).join('.');
+  return parseTld(host).domain || host;
 }
 
 class ServiceViews {

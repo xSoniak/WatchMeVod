@@ -124,7 +124,7 @@ object Tonight {
             "MOVIE" -> if (t.isShow) return false
             "SHOW" -> if (!t.isShow) return false
         }
-        if (!t.isShow) runtimeRange(f.length)?.let { r -> val m = t.runtime; if (m != null && m !in r) return false }
+        if (f.type == "MOVIE" && !t.isShow) runtimeRange(f.length)?.let { r -> val m = t.runtime; if (m != null && m !in r) return false }
         yearRange(f.years)?.let { r -> val y = t.year.toIntOrNull(); if (y != null && y !in r) return false }
         return true
     }

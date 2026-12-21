@@ -169,7 +169,7 @@
         <p class="muted" data-t>Enter the code from the TV screen (on the TV: Settings → Sync server → Connect with a code). The QR code on the TV opens this panel with the code already filled in.</p>
         <form id="f-link" class="row">
           <input name="code" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" maxlength="9" required>
-          <button class="primary" data-t>Next</button>
+          <button class="primary" data-t>Continue</button>
         </form>
         <p class="err" id="link-err" role="alert"></p>
         <h2 data-t>Signed-in devices</h2>
@@ -207,8 +207,8 @@
       <p id="dlg-text"></p>
       <input id="dlg-input" type="password" autocomplete="new-password" hidden>
       <div class="row end">
-        <button value="no" class="ghost" data-t>Cancel</button>
-        <button value="yes" class="primary" id="dlg-ok">OK</button>
+        <button type="button" id="dlg-cancel" class="ghost" data-t>Cancel</button>
+        <button type="submit" value="yes" class="primary" id="dlg-ok">OK</button>
       </div>
     </form>
   </dialog>

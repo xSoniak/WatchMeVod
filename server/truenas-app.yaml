@@ -5,7 +5,7 @@
 # Przed instalacją (Shell w TrueNAS, jako root) – ścieżki przykładowe, zamień „tank” na swoją pulę:
 #   mkdir -p /mnt/tank/apps/watchmevod-sync/data
 #   skopiuj z repozytorium katalog server/ do /mnt/tank/apps/watchmevod-sync/server
-#   i plik shared/services.json do /mnt/tank/apps/watchmevod-sync/shared/services.json
+#   i katalog shared/ (services.json, tonight.js, translate.js) do /mnt/tank/apps/watchmevod-sync/shared
 #   chown -R 568:568 /mnt/tank/apps/watchmevod-sync/data
 # Aktualizacja: podmień pliki w server/ i shared/, potem w Apps → watchmevod-sync → Restart.
 services:

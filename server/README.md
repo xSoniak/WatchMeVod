@@ -40,7 +40,7 @@ Każde urządzenie ma u siebie pełną kopię danych. Gdy serwer jest wyłączon
 | `WMV_TRUST_PROXY` | `0` | `1`, gdy ruch z zewnątrz idzie przez Cloudflare Tunnel albo reverse proxy (limit logowań liczy się wtedy po prawdziwym adresie klienta) |
 | `WMV_NAME` | `WatchMeVod` | nazwa serwera pokazywana w aplikacjach |
 | `WMV_UPDATES` | `<WMV_DATA>/updates` | katalog z plikami aktualizacji aplikacji (sekcja „Aktualizacje aplikacji” niżej) |
-| `WMV_SHARED` | – | katalog z `services.json`, gdy kod uruchamiasz bez obrazu (wariant TrueNAS niżej) |
+| `WMV_SHARED` | – | katalog z `services.json`, `tonight.js` i `translate.js`, gdy kod uruchamiasz bez obrazu (wariant TrueNAS niżej) |
 
 ## TrueNAS SCALE 24.10 / 25.04
 
@@ -53,7 +53,7 @@ Najprostszy wariant nie wymaga budowania obrazu: oficjalny `node:22-alpine` uruc
    ```
 2. Skopiuj z repozytorium (np. przez SMB albo `scp`):
    - katalog `server/` do `/mnt/tank/apps/watchmevod-sync/server`;
-   - plik `shared/services.json` do `/mnt/tank/apps/watchmevod-sync/shared/services.json`.
+   - pliki z `shared/` (`services.json`, `tonight.js`, `translate.js`) do `/mnt/tank/apps/watchmevod-sync/shared/`.
 3. Otwórz **Apps → Discover Apps → ⋮ → Install via YAML**. Wklej [`truenas-app.yaml`](truenas-app.yaml) i popraw w nim:
    - ścieżki (`tank`);
    - `WMV_PUBLIC_URLS`: adres NAS-a w sieci domowej i, jeśli chcesz, domenę z zewnątrz.

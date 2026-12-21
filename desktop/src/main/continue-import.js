@@ -85,10 +85,22 @@ class AccountImport {
         }
         const last = this.state[id]?.at ?? this.store.importedAt(id) ?? 0;
         if (!force && Date.now() - last < EVERY_MS - 60e3) continue;
-        await Promise.race([
-          this.runOne(id),
-          delay(RUN_TIMEOUT).then(() => { this.state[id] = { at: Date.now(), count: 0, error: 'timed out', profiles: this.state[id]?.profiles }; }),
-        ]);
+        const ac = new AbortController();
+        let timer;
+        try {
+          await Promise.race([
+            this.runOne(id, ac.signal),
+            new Promise((resolve) => {
+              timer = setTimeout(() => {
+                ac.abort();
+                this.state[id] = { at: Date.now(), count: 0, error: 'timed out', profiles: this.state[id]?.profiles };
+                resolve();
+              }, RUN_TIMEOUT);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
       }
     } finally {
       this.running = false;
@@ -97,10 +109,11 @@ class AccountImport {
     return this.status();
   }
 
-  async runOne(id) {
+  async runOne(id, signal) {
     const imp = IMPORTERS[id];
     const opts = { profile: continueSettings(this.getSettings()).profiles[id] || null };
     const ses = await this.getSession();
+    if (signal?.aborted) return;
     // Niewidoczne okno renderowane poza ekranem: strona musi mieć rozmiar, inaczej nie doczytuje rzędów
     // (wczytują się dopiero, gdy są „widoczne”).
     const win = new BrowserWindow({
@@ -111,17 +124,26 @@ class AccountImport {
     const wc = win.webContents;
     wc.setAudioMuted(true);
     wc.setWindowOpenHandler(() => ({ action: 'deny' }));
+    const closeWin = () => {
+      try { if (!wc.isDestroyed() && wc.debugger.isAttached()) wc.debugger.detach(); } catch { /* zamknięte */ }
+      try { if (!win.isDestroyed()) win.destroy(); } catch { /* zamknięte */ }
+    };
+    signal?.addEventListener('abort', closeWin, { once: true });
     const captured = [];
     try {
       await this.load(wc, 'about:blank');
+      if (signal?.aborted) return;
       if (imp.capture) await this.startCapture(wc, new RegExp(imp.capture), captured);
       let url = imp.url;
       let result = null;
       // Strona może poprosić o przejście dalej (np. wybór profilu), najwyżej dwa razy.
       for (let step = 0; step < 3; step++) {
+        if (signal?.aborted) return;
         await this.load(wc, url);
+        if (signal?.aborted) return;
         if (imp.wait) await delay(imp.wait);
         if (imp.capture) await this.waitCapture(captured, imp);
+        if (signal?.aborted) return;
         result = imp.parse
           ? imp.parse(captured, opts)
           : await Promise.race([
@@ -135,6 +157,7 @@ class AccountImport {
         }
         break;
       }
+      if (signal?.aborted) return;
       const profiles = Array.isArray(result?.profiles) ? result.profiles.map(String).slice(0, 12) : this.state[id]?.profiles;
       if (result?.needProfile) {
         this.state[id] = { at: Date.now(), count: 0, error: 'choose a profile', profiles: result.needProfile.map(String).slice(0, 12) };
@@ -146,10 +169,10 @@ class AccountImport {
         this.state[id] = { at: Date.now(), count: items.length, error: null, profiles };
       }
     } catch (e) {
-      this.state[id] = { at: Date.now(), count: 0, error: String(e.message || e).slice(0, 120) };
+      if (!signal?.aborted) this.state[id] = { at: Date.now(), count: 0, error: String(e.message || e).slice(0, 120) };
     } finally {
-      try { if (wc.debugger.isAttached()) wc.debugger.detach(); } catch { /* zamknięte */ }
-      win.destroy();
+      signal?.removeEventListener('abort', closeWin);
+      closeWin();
     }
   }
 

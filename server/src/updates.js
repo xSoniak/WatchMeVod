@@ -52,22 +52,31 @@ class Updates {
   sha256(name, st) {
     const key = `${st.size}:${st.mtimeMs}`;
     const hit = this.sums.get(name);
-    if (hit && hit.key === key) return hit.sha256;
-    const h = crypto.createHash('sha256').update(fs.readFileSync(path.join(this.dir, name))).digest('hex');
-    this.sums.set(name, { key, sha256: h });
-    return h;
+    if (hit && hit.key === key) return Promise.resolve(hit.sha256);
+    return new Promise((resolve, reject) => {
+      const h = crypto.createHash('sha256');
+      const s = fs.createReadStream(path.join(this.dir, name));
+      s.on('data', (chunk) => h.update(chunk));
+      s.on('error', reject);
+      s.on('end', () => {
+        const digest = h.digest('hex');
+        this.sums.set(name, { key, sha256: digest });
+        resolve(digest);
+      });
+    });
   }
 
   // Najnowsza wersja aplikacji: { app, version, name, size, sha256 } albo null, gdy nic nie wgrano.
   // Starsze pliki tej aplikacji serwer usuwa (urządzenia i tak dostają tylko najnowszy), jeśli może pisać w katalogu.
-  latest(app) {
+  async latest(app) {
     const files = this.list(app);
     for (let i = 0; i < files.length; i++) {
       const f = files[i];
       try {
         const st = fs.statSync(path.join(this.dir, f.name));
         if (!st.isFile() || !st.size) continue;
-        const out = { app, version: f.version, name: f.name, size: st.size, sha256: this.sha256(f.name, st) };
+        const sha256 = await this.sha256(f.name, st);
+        const out = { app, version: f.version, name: f.name, size: st.size, sha256 };
         this.prune(files.slice(i + 1).filter((x) => compareVersions(x.version, f.version) < 0));
         return out;
       } catch {
