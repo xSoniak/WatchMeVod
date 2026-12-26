@@ -462,13 +462,13 @@ body.tv .card { max-width: 1200px; padding: 22px 28px; }
 .tn-card.top { border-color: color-mix(in srgb, var(--c) 70%, transparent); animation: tn-in .3s ease-out; }
 .tn-card .poster { height: 100%; width: auto; aspect-ratio: 2 / 3; }
 .tn-body { flex: 1; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.tn-ep-tv { display: none; align-items: center; gap: 4px; border-color: rgba(245, 197, 24, .45); }
-body.tv .tn-ep-tv { display: inline-flex; }
+body.tv .tn-card.top .imdb-badge.clickable:focus { outline: none; border-color: #fff; box-shadow: 0 0 0 2px #fff; transform: scale(1.06); }
 .tn-body h3 { margin: 0; font-size: 22px; }
 .tn-body .overview { margin: 4px 0; display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); }
 .tn-both { align-self: flex-start; background: var(--grad-soft) border-box; color: #fff; border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
 .tn-offer { margin-top: auto; display: flex; align-items: center; gap: 8px; }
-.tn-hint { margin-left: auto; font-size: 12px; }
+.tn-offer b, .tn-offer small { white-space: nowrap; }
+.tn-hint { margin-left: auto; font-size: 12px; white-space: nowrap; }
 .tn-nav { display: flex; gap: 14px; align-items: center; justify-content: center; }
 @keyframes tn-in { from { transform: translateX(40px); opacity: .4; } }
 body.tv .tn-chip { font-size: 18px; padding: 7px 18px; }

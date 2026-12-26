@@ -1264,14 +1264,35 @@ function tonightCard(c, i) {
       return name ? t(name) : null;
     })].filter(Boolean).join(' · ');
   const open = () => s && openService(s.id, it.title, c.offer.url);
-  return h('article', {
-    class: 'tn-card' + (i === tonightState.index ? ' top' : ''),
+  const isTop = i === tonightState.index;
+  const hasEpisodes = it.type === 'tv' && !!it.imdbId;
+  const badge = imdbBadge(it);
+  let cardEl;
+  if (badge && hasEpisodes && isTop) {
+    badge.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        e.stopPropagation();
+        cardEl?.focus();
+      } else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        const to = tonightState.index + (e.key === 'ArrowRight' ? 1 : -1);
+        if (to >= 0 && to < tonightState.deck.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          tonightGo(to);
+        }
+      }
+    });
+  }
+  const tvHint = hasEpisodes ? t('OK – watch · ↑ episodes · ← →') : t('OK – watch · ← → other cards');
+  cardEl = h('article', {
+    class: 'tn-card' + (isTop ? ' top' : ''),
     style: { '--k': String(i - tonightState.index), '--c': s?.color || 'var(--accent)' },
-    tabindex: i === tonightState.index ? '0' : '-1',
-    'data-focus': i === tonightState.index ? true : null,
+    tabindex: isTop ? '0' : '-1',
+    'data-focus': isTop ? true : null,
     onclick: (e) => {
       if (e.target.closest?.('.imdb-badge.clickable')) return;
-      if (i === tonightState.index) open();
+      if (isTop) open();
       else tonightGo(i);
     },
     onkeydown: (e) => {
@@ -1279,19 +1300,24 @@ function tonightCard(c, i) {
       if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
         const to = tonightState.index + (e.key === 'ArrowRight' ? 1 : -1);
         if (to >= 0 && to < tonightState.deck.length) { e.preventDefault(); e.stopPropagation(); tonightGo(to); }
+      } else if (e.key === 'ArrowUp' && hasEpisodes && badge) {
+        e.preventDefault();
+        e.stopPropagation();
+        badge.focus();
       } else if (e.key === 'Enter') { e.preventDefault(); open(); }
     },
   },
   it.poster ? h('img', { class: 'poster', src: it.poster, alt: '' }) : h('div', { class: 'poster none' }, '🎬'),
   h('div', { class: 'tn-body' },
     c.both ? h('span', { class: 'tn-both' }, t('Suits you both')) : null,
-    h('div', { class: 'rhead' }, h('h3', {}, it.title), imdbBadge(it)),
+    h('div', { class: 'rhead' }, h('h3', {}, it.title), badge),
     h('div', { class: 'meta' }, meta),
     h('p', { class: 'overview' }, it.overview || (it.overviewForeign ? t('No description in the chosen language.') : '')),
     c.offer ? h('div', { class: 'tn-offer' },
       c.offer.icon && state.settings.logoSource !== 'off' ? h('img', { class: 'chip-icon', src: c.offer.icon, alt: '' }) : null,
       h('b', {}, s ? s.name : c.offer.name), h('small', { class: 'muted' }, ' · ', t(KIND_LABEL[c.offer.kind] || 'Subscription')),
-      h('span', { class: 'tn-hint muted' }, document.body.classList.contains('tv') ? t('OK – watch · ← → other cards') : t('Click to open'))) : null));
+      h('span', { class: 'tn-hint muted' }, document.body.classList.contains('tv') ? tvHint : t('Click to open'))) : null));
+  return cardEl;
 }
 
 function tonightGo(i) {
@@ -1311,18 +1337,12 @@ function renderTonightDeck() {
   if (!st.deck.length) return wrap.replaceChildren();
   // Wierzchnia karta i najwyżej 3 następne wystające w prawo; wcześniejsze ukryte.
   const cards = st.deck.map((c, i) => (i >= st.index && i <= st.index + 3 ? tonightCard(c, i) : null));
-  const cur = st.deck[st.index]?.title;
-  const tvEpBtn = cur?.type === 'tv' && cur.imdbId
-    ? h('button', { class: 'ghost tn-ep-tv', onclick: () => openEpisodesDialog(cur) },
-      h('span', { class: 'imdb-star' }, '★'), ' ', cur.imdb ? `${fmtScore(cur.imdb)} · ` : '', t('Episodes'))
-    : null;
   wrap.replaceChildren(
     h('div', { class: 'tn-stack' }, ...cards.reverse()),
     h('div', { class: 'tn-nav' },
       h('button', { class: 'ghost', disabled: st.index === 0, onclick: () => tonightGo(st.index - 1) }, '← ', t('Previous')),
       h('span', { class: 'muted' }, `${st.index + 1} / ${st.deck.length}`),
-      h('button', { class: 'ghost', disabled: st.index >= st.deck.length - 1, onclick: () => tonightGo(st.index + 1) }, t('Next'), ' →'),
-      tvEpBtn),
+      h('button', { class: 'ghost', disabled: st.index >= st.deck.length - 1, onclick: () => tonightGo(st.index + 1) }, t('Next'), ' →')),
   );
 }
 

@@ -349,6 +349,7 @@ internal val PL: Map<String, String> = mapOf(
     "A film this person likes" to "Film, który ta osoba lubi",
     "Find" to "Znajdź",
     "OK – watch · → next · ← previous" to "OK – oglądaj · → następna · ← poprzednia",
+    "OK – watch · ↑ episodes · ← → other cards" to "OK – oglądaj · ↑ oceny odcinków · ← → inne karty",
     "Suits you both" to "Pasuje obojgu",
     "No description in the chosen language." to "Brak opisu w wybranym języku.",
     "Tick your platforms in Settings first – the draw only uses those." to "Najpierw zaznacz swoje platformy w Ustawieniach – losuję tylko z nich.",

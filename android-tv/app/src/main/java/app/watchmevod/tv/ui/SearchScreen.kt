@@ -242,6 +242,7 @@ private fun ResultCard(
     val own = remember { FocusRequester() }
     val card = first ?: own
     val firstChip = remember { FocusRequester() }
+    val badgeFocus = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val groups = Kind.entries.filter { t.providers[it].orEmpty().isNotEmpty() }
     val hasOffers = lib.isNotEmpty() || groups.isNotEmpty()
@@ -287,12 +288,16 @@ private fun ResultCard(
                     }
                     if ((t.imdb ?: 0.0) > 0.0 || hasEpisodes) {
                         Spacer(Modifier.width(12.dp))
-                        val badgeMod = if (!hasOffers && hasEpisodes) Modifier.focusRequester(firstChip) else Modifier
+                        val badgeMod = when {
+                            !hasOffers && hasEpisodes -> Modifier.focusRequester(firstChip)
+                            hasEpisodes -> Modifier.focusRequester(badgeFocus).focusProperties { down = firstChip }
+                            else -> Modifier
+                        }
                         TvImdbBadge(t, opened, badgeMod, onEpisodes)
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                if (lib.isNotEmpty()) LibRow(lib, state, onOpenLib, opened, firstChip)
+                if (lib.isNotEmpty()) LibRow(lib, state, onOpenLib, opened, firstChip, if (hasEpisodes) badgeFocus else null)
                 if (!hasOffers) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
                 for (k in groups) {
                     Row(Modifier.padding(vertical = 3.dp)) {
@@ -300,8 +305,11 @@ private fun ResultCard(
                         Text(k.label, Modifier.width(120.dp).padding(top = 8.dp), fontSize = 13.sp, color = Wmv.muted)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             for (p in t.providers[k].orEmpty()) {
-                                val isFirst = lib.isEmpty() && k == groups.first() && p == t.providers[k]?.first()
-                                ProviderChip(p, state, opened, if (isFirst) Modifier.focusRequester(firstChip) else Modifier) { onOpen(t, p) }
+                                val isFirstRow = lib.isEmpty() && k == groups.first()
+                                val isFirst = isFirstRow && p == t.providers[k]?.first()
+                                val mod = (if (isFirst) Modifier.focusRequester(firstChip) else Modifier)
+                                    .then(if (isFirstRow && hasEpisodes) Modifier.focusProperties { up = badgeFocus } else Modifier)
+                                ProviderChip(p, state, opened, mod) { onOpen(t, p) }
                             }
                         }
                     }
@@ -360,7 +368,14 @@ private fun ProviderChip(p: Provider, state: UiState, enabled: Boolean, modifier
 
 /** Plex/Jellyfin: „Twój serwer” – pastylka otwiera pozycję we wbudowanej przeglądarce, zalogowaną. */
 @Composable
-private fun LibRow(lib: List<LibItem>, state: UiState, onOpenLib: (LibItem) -> Unit, enabled: Boolean, first: FocusRequester? = null) {
+private fun LibRow(
+    lib: List<LibItem>,
+    state: UiState,
+    onOpenLib: (LibItem) -> Unit,
+    enabled: Boolean,
+    first: FocusRequester? = null,
+    upTo: FocusRequester? = null,
+) {
     Row(Modifier.padding(vertical = 3.dp)) {
         Text(tr("Your server"), Modifier.width(120.dp).padding(top = 8.dp), fontSize = 13.sp, color = Wmv.text, fontWeight = FontWeight.Bold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -370,7 +385,10 @@ private fun LibRow(lib: List<LibItem>, state: UiState, onOpenLib: (LibItem) -> U
                 Surface(
                     onClick = { onOpenLib(x) },
                     modifier = (if (first != null && x === lib.first()) Modifier.focusRequester(first) else Modifier)
-                        .focusProperties { canFocus = enabled },
+                        .focusProperties {
+                            canFocus = enabled
+                            if (upTo != null) up = upTo
+                        },
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
                     colors = ClickableSurfaceDefaults.colors(containerColor = brand, contentColor = Color.White, focusedContainerColor = brand, focusedContentColor = Color.White),
                     border = ClickableSurfaceDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White))),

@@ -95,6 +95,7 @@
     'Details on JustWatch': 'Szczegóły na JustWatch',
     'OK – choose a service': 'OK – wybierz serwis',
     'OK – watch · ← → other cards': 'OK – oglądaj · ← → inne karty',
+    'OK – watch · ↑ episodes · ← →': 'OK – oglądaj · ↑ odcinki · ← →',
     'Back – return to the list': 'Wstecz – powrót do listy',
     '{n} result': ['{n} wynik', '{n} wyniki', '{n} wyników'],
     ' (hidden: {n} – not in a subscription on your platforms)': ' (ukryte: {n} – nie ma ich w abonamencie na Twoich platformach)',

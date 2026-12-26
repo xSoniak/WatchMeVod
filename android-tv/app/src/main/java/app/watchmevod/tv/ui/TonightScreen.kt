@@ -41,7 +41,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -293,56 +295,57 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions, topCard: Fo
                 if (card != null) TopCard(state, card, idx, t.deck.size, a, if (idx == i) topCard else remember { FocusRequester() })
             }
         }
-        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                "${i + 1} / ${t.deck.size}  ·  " + tr("OK – watch · → next · ← previous"),
-                fontSize = 14.sp, color = Wmv.muted,
-            )
-            val topTitle = t.deck.getOrNull(i)?.title
-            if (topTitle != null && topTitle.isShow && topTitle.imdbId != null) {
-                Spacer(Modifier.width(16.dp))
-                val sc = topTitle.imdb?.let { "★ ${fmtImdb(it)} · " }.orEmpty()
-                Pill(sc + tr("Episodes"), { a.episodes(topTitle) })
-            }
-        }
+        val topTitle = t.deck.getOrNull(i)?.title
+        val hasEp = topTitle != null && topTitle.isShow && topTitle.imdbId != null
+        Text(
+            "${i + 1} / ${t.deck.size}  ·  " + if (hasEp) tr("OK – watch · ↑ episodes · ← → other cards") else tr("OK – watch · → next · ← previous"),
+            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Wmv.muted,
+        )
     }
 }
 
 @Composable
 private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: TonightActions, focus: FocusRequester) {
     val x = card.title
-    Surface(
-        onClick = { a.open(card) },
-        modifier = Modifier
-            .width(620.dp).height(300.dp)
-            .focusRequester(focus)
-            .onPreviewKeyEvent { e ->
-                if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (e.key) {
-                    Key.DirectionRight -> { if (idx + 1 < size) a.index(idx + 1); true }
-                    Key.DirectionLeft -> { if (idx > 0) a.index(idx - 1); true }
-                    else -> false
-                }
-            },
-        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
-        colors = ClickableSurfaceDefaults.colors(
-            containerColor = Wmv.navy2, contentColor = Wmv.text,
-            focusedContainerColor = Wmv.navy2, focusedContentColor = Color.White,
-        ),
-        border = ClickableSurfaceDefaults.border(
-            border = Border(BorderStroke(1.dp, Wmv.navy3)),
-            focusedBorder = Border(BorderStroke(3.dp, Wmv.cyan)),
-        ),
-        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
-    ) {
-        LaunchedEffect(idx) { runCatching { focus.requestFocus() } }
-        Row(Modifier.padding(14.dp)) {
-            if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(180.dp).height(272.dp).clip(RoundedCornerShape(14.dp)).background(Wmv.navy3, RoundedCornerShape(14.dp)))
-            else Spacer(Modifier.width(180.dp).height(272.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
-            Spacer(Modifier.width(18.dp))
-            Column(Modifier.weight(1f)) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
+    val hasEpisodes = x.isShow && x.imdbId != null
+    val hasBadge = (x.imdb ?: 0.0) > 0.0 || hasEpisodes
+    val badgeFocus = remember(x.id, idx) { FocusRequester() }
+    val switchCard: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { e ->
+        if (e.type != KeyEventType.KeyDown) false
+        else when (e.key) {
+            Key.DirectionRight -> { if (idx + 1 < size) a.index(idx + 1); true }
+            Key.DirectionLeft -> { if (idx > 0) a.index(idx - 1); true }
+            else -> false
+        }
+    }
+    LaunchedEffect(idx) { runCatching { focus.requestFocus() } }
+    // Zewnętrzny Box nie jest fokusowalny – karta i przycisk ocen odcinków są niezależnymi rodzeństwami,
+    // więc strzałka ↑ przenosi fokus na złoty kafelek bez uruchamiania platformy.
+    Box(Modifier.width(620.dp).height(300.dp)) {
+        Surface(
+            onClick = { a.open(card) },
+            modifier = Modifier
+                .fillMaxSize()
+                .focusRequester(focus)
+                .focusProperties { if (hasEpisodes) up = badgeFocus }
+                .onPreviewKeyEvent(switchCard),
+            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
+            colors = ClickableSurfaceDefaults.colors(
+                containerColor = Wmv.navy2, contentColor = Wmv.text,
+                focusedContainerColor = Wmv.navy2, focusedContentColor = Color.White,
+            ),
+            border = ClickableSurfaceDefaults.border(
+                border = Border(BorderStroke(1.dp, Wmv.navy3)),
+                focusedBorder = Border(BorderStroke(3.dp, Wmv.cyan)),
+            ),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+        ) {
+            Row(Modifier.padding(14.dp)) {
+                if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(180.dp).height(272.dp).clip(RoundedCornerShape(14.dp)).background(Wmv.navy3, RoundedCornerShape(14.dp)))
+                else Spacer(Modifier.width(180.dp).height(272.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
+                Spacer(Modifier.width(18.dp))
+                Column(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxWidth().padding(end = if (hasBadge) 96.dp else 0.dp)) {
                         if (card.both) {
                             Text(
                                 tr("Suits you both"),
@@ -353,27 +356,40 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
                         }
                         Text(x.title, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if ((x.imdb ?: 0.0) > 0.0 || (x.isShow && x.imdbId != null)) {
-                        Spacer(Modifier.width(10.dp))
-                        TvImdbBadge(x, opened = false, onEpisodes = {})
-                    }
-                }
-                Text(meta(x), fontSize = 14.sp, color = Wmv.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(8.dp))
-                Text(x.overviewText, fontSize = 15.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 5, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.weight(1f))
-                card.offer?.let { p ->
-                    val service = p.serviceId?.let { id -> state.services.firstOrNull { it.id == id } }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        val icon = JustWatch.imageUrl(p.iconPath, "s100", "png")
-                        if (icon != null) AsyncImage(icon, null, Modifier.size(28.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(service?.name ?: p.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                        p.quality?.let { Text("  $it", fontSize = 13.sp, color = Wmv.muted) }
-                        if (service != null && service.id !in state.installed) Text("  " + tr("· no app"), fontSize = 13.sp, color = Wmv.muted)
+                    Text(meta(x), fontSize = 14.sp, color = Wmv.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(8.dp))
+                    Text(x.overviewText, fontSize = 15.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.weight(1f))
+                    card.offer?.let { p ->
+                        val service = p.serviceId?.let { id -> state.services.firstOrNull { it.id == id } }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val icon = JustWatch.imageUrl(p.iconPath, "s100", "png")
+                            if (icon != null) AsyncImage(icon, null, Modifier.size(28.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(service?.name ?: p.name, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            p.quality?.let { Text("  $it", fontSize = 13.sp, color = Wmv.muted) }
+                            if (service != null && service.id !in state.installed) Text("  " + tr("· no app"), fontSize = 13.sp, color = Wmv.muted)
+                        }
                     }
                 }
             }
+        }
+        if (hasBadge) {
+            TvImdbBadge(
+                t = x,
+                opened = hasEpisodes,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(14.dp)
+                    .then(
+                        if (hasEpisodes) Modifier
+                            .focusRequester(badgeFocus)
+                            .focusProperties { down = focus }
+                            .onPreviewKeyEvent(switchCard)
+                        else Modifier,
+                    ),
+                onEpisodes = a.episodes,
+            )
         }
     }
 }
