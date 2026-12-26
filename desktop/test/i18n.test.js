@@ -32,7 +32,7 @@ function usedKeys() {
   for (const b of [block('KIND_LABEL'), block('CLOUD_ERRORS'), block('SITE_ERRORS'), block('UPDATE_ERRORS')]) for (const m of b.matchAll(/:\s*'((?:[^'\\]|\\.)*)'/g)) keys.add(unq(m[1]));
   keys.add(/const BAD_ADDR = '([^']+)'/.exec(app)[1]);
   // Błędy z procesu głównego i z importerów „Oglądaj dalej” (tłumaczone przy wyświetlaniu).
-  for (const f of ['main/continue-import.js', 'main/extensions.js', ...fs.readdirSync(path.join(SRC, 'main/importers')).map((x) => `main/importers/${x}`)]) {
+  for (const f of ['main/continue-import.js', 'main/episodes.js', 'main/extensions.js', ...fs.readdirSync(path.join(SRC, 'main/importers')).map((x) => `main/importers/${x}`)]) {
     const js = read(f);
     for (const m of js.matchAll(/error: '((?:[^'\\]|\\.)*)'/g)) keys.add(unq(m[1]));
     for (const m of js.matchAll(/new Error\('((?:[^'\\]|\\.)*)'\)/g)) keys.add(unq(m[1]));

@@ -69,9 +69,9 @@ class DataTest {
         val data = Json.parseToJsonElement("""
             {"popularTitles":{"edges":[
               {"node":{"id":"tm1","objectType":"MOVIE",
-                "content":{"title":"Film","originalTitle":"Movie","originalReleaseYear":2001,"posterUrl":"/poster/9/{profile}/film.{format}","shortDescription":"Opis"},
+                "content":{"title":"Film","originalTitle":"Movie","originalReleaseYear":2001,"posterUrl":"/poster/9/{profile}/film.{format}","shortDescription":"Opis","scoring":{"imdbScore":7.8,"imdbVotes":12345},"externalIds":{"imdbId":"tt0123456"}},
                 "offers":[{"monetizationType":"FLATRATE","presentationType":"HD","standardWebURL":"https://www.netflix.com/title/9","package":{"technicalName":"$nfx","clearName":"Netflix","icon":null}}]}},
-              {"node":{"id":"ts2","objectType":"SHOW","content":{"title":"Serial","originalReleaseYear":null},"offers":[]}},
+              {"node":{"id":"ts2","objectType":"SHOW","totalSeasonCount":5,"content":{"title":"Serial","originalReleaseYear":null,"scoring":{"imdbScore":9.5,"imdbVotes":2700000},"externalIds":{"imdbId":"tt0903747"}},"offers":[]}},
               {"node":{"id":"x","objectType":"PERSON","content":{"title":"Ktoś"}}}
             ]}}
         """).jsonObject
@@ -80,9 +80,17 @@ class DataTest {
         assertEquals("2001", r[0].year)
         assertEquals("https://images.justwatch.com/poster/9/s332/film.webp", r[0].poster)
         assertEquals("netflix", r[0].providers.getValue(Kind.FLATRATE).single().serviceId)
+        assertEquals(7.8, r[0].imdb!!, 1e-9)
+        assertEquals(12345, r[0].imdbVotes)
+        assertEquals("tt0123456", r[0].imdbId)
+        assertNull(r[0].seasons)
         assertTrue(r[1].isShow)
         assertEquals("", r[1].year)
         assertNull(r[1].poster)
+        assertEquals(9.5, r[1].imdb!!, 1e-9)
+        assertEquals(2700000, r[1].imdbVotes)
+        assertEquals("tt0903747", r[1].imdbId)
+        assertEquals(5, r[1].seasons)
     }
 
     @Test fun parsesPcAddress() {

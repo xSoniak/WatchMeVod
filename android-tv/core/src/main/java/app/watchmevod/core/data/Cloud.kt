@@ -420,11 +420,12 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         throw CloudException(code)
     }
 
-    private suspend fun request(url: String, method: String, path: String, body: String?, token: String?): String = withContext(Dispatchers.IO) {
+    private suspend fun request(url: String, method: String, path: String, body: String?, token: String?, readTimeoutSec: Long? = null): String = withContext(Dispatchers.IO) {
         val b = Request.Builder().url(url + path)
         if (token != null) b.header("Authorization", "Bearer $token")
         if (method != "GET") b.method(method, (body ?: "{}").toRequestBody(jsonType))
-        val client = if (CloudRecords.isLocal(url)) local else remote
+        val baseClient = if (CloudRecords.isLocal(url)) local else remote
+        val client = if (readTimeoutSec != null) baseClient.newBuilder().readTimeout(readTimeoutSec, TimeUnit.SECONDS).build() else baseClient
         try {
             client.newCall(b.build()).execute().use { res ->
                 val text = res.body.string()
@@ -437,7 +438,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
     }
 
     /** Pierwszy działający adres tego samego serwera: w domu lokalny, poza domem domena. */
-    private suspend fun call(method: String, path: String, body: String?, auth: Boolean = true): String {
+    private suspend fun call(method: String, path: String, body: String?, auth: Boolean = true, readTimeoutSec: Long? = null): String {
         val d = data
         val skip = failed.filterValues { now() - it < 5 * 60_000 }.keys
         var last = CloudException("bad_address")
@@ -447,7 +448,7 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
                     val info = decode("not_wmv") { json.decodeFromString(ServerInfo.serializer(), request(url, "GET", "/v2/info", null, null)) }
                     if (info.serverId != d.serverId) throw CloudException("other_server")
                 }
-                val out = request(url, method, path, body, if (auth) d.token else null)
+                val out = request(url, method, path, body, if (auth) d.token else null, readTimeoutSec)
                 failed.remove(url)
                 usingUrl = url
                 return out
@@ -459,6 +460,18 @@ class CloudSync(http: OkHttpClient, private val file: File, private val now: () 
         }
         usingUrl = null
         throw last
+    }
+
+    /** Oceny odcinków serialu z serwera synchronizacji (oficjalne zbiory IMDb + tytuły JustWatch). */
+    suspend fun episodes(imdbId: String, jwId: String?, country: String, language: String): EpisodesData {
+        if (!data.loggedIn) throw CloudException("unauthorized")
+        val q = buildString {
+            append("/v2/episodes?imdb=").append(java.net.URLEncoder.encode(imdbId, "UTF-8"))
+            append("&country=").append(java.net.URLEncoder.encode(country, "UTF-8"))
+            append("&language=").append(java.net.URLEncoder.encode(language, "UTF-8"))
+            if (!jwId.isNullOrBlank()) append("&jw=").append(java.net.URLEncoder.encode(jwId, "UTF-8"))
+        }
+        return decode("bad_response") { json.decodeFromString(EpisodesData.serializer(), call("GET", q, null, readTimeoutSec = 25L)) }
     }
 
     /** Sprawdza adres(y) wpisane przez użytkownika. Zwraca informację o serwerze i adres, który odpowiedział. */

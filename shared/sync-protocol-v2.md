@@ -134,7 +134,10 @@ Nieznane klucze klient przechowuje i odsyła bez zmian, żeby starsza wersja nie
 Przeglądarka nie może pytać JustWatch bezpośrednio (CORS), więc serwer pośredniczy:
 
 ```
-GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, overviewForeign, poster, link, genres, runtime, imdb, providers: { flatrate, free, ads, rent, buy, cinema } }] }
+GET /v2/web/search?q=<tytuł>&country=PL&language=pl-PL  -> { results: [{ id, type, title, originalTitle, year, overview, overviewForeign, poster, link, genres, runtime, imdb, imdbVotes, imdbId, seasons, providers: { flatrate, free, ads, rent, buy, cinema } }] }
+GET /v2/episodes?imdb=tt0903747[&jw=ts4][&country=PL][&language=pl]
+                                                         -> { source: "imdb", imdbId, updatedAt, seasons: [{ season, episodes: [{ episode, rating, votes, title }] }] }
+                                                            (oficjalne zbiory IMDb z datasets.imdbws.com, indeksowane lokalnie w <WMV_DATA>/imdb-episodes.bin i odświeżane co 24 h; tytuły odcinków z JustWatch)
 GET /v2/web/icons?country=PL                             -> { icons: { <serviceId>: <adres ikony> } }
 GET /v2/web/siteicon?url=<adres strony>                  -> { icon: <adres> | null, size: <px> | null }
 GET /v2/web/tonight/options                              -> { genres, types, years, lengths: [[kod, nazwa po angielsku]] }

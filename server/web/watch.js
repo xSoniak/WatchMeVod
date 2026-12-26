@@ -23,6 +23,8 @@ Object.assign(ERRORS, {
   plex_denied: 'Plex didn’t accept the sign-in. Try again.',
   plex_expired: 'The Plex sign-in has expired. Try again.',
   plex_no_server: 'There is no Plex Media Server on this Plex account.',
+  episodes_unavailable: 'Couldn’t load episode ratings – try again shortly.',
+  bad_imdb: 'No IMDb identifier for this series.',
 });
 
 const W = { recs: {}, cursor: 0, offset: 0, loaded: false, icons: null, iconsRegion: null, results: null, query: '', lib: null, libSeq: 0, libCont: [], libContAt: 0 };
@@ -773,8 +775,11 @@ function renderResults() {
       poster.append(img);
     }
     const body = el('div', 'body');
-    const h = el('h3', null, r.title);
-    body.append(h, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
+    const head = el('div', 'rhead');
+    head.append(el('h3', null, r.title));
+    const badge = imdbBadge(r);
+    if (badge) head.append(badge);
+    body.append(head, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.originalTitle && r.originalTitle !== r.title ? r.originalTitle : ''].filter(Boolean).join(' · ')));
     const ov = r.overview || (r.overviewForeign ? t('No description in the chosen language.') : '');
     if (ov) body.append(el('p', 'overview', ov));
     if (mineLib.length) body.append(libChips(mineLib, r.title));
@@ -823,6 +828,185 @@ async function search(q) {
   }
   renderResults();
 }
+
+// --- oceny IMDb i siatka odcinków serialu ---
+const EP_TIERS = [
+  { id: 'awesome', min: 9.0, label: () => t('Awesome') },
+  { id: 'great', min: 8.0, label: () => t('Great') },
+  { id: 'good', min: 7.0, label: () => t('Good') },
+  { id: 'regular', min: 6.0, label: () => t('Regular') },
+  { id: 'bad', min: 5.0, label: () => t('Bad') },
+  { id: 'garbage', min: 0, label: () => t('Garbage') },
+];
+
+function epTier(r) {
+  if (r == null || Number.isNaN(Number(r))) return 'none';
+  const v = Number(r);
+  for (const tier of EP_TIERS) if (v >= tier.min) return tier.id;
+  return 'garbage';
+}
+
+function fmtScore(r) {
+  if (r == null || Number.isNaN(Number(r))) return '—';
+  const v = Number(r);
+  return Math.abs(v - 10) < 0.05 ? '10' : v.toFixed(1);
+}
+
+function fmtVotes(n) {
+  if (!n || n <= 0) return '';
+  return Number(n).toLocaleString(prefs().language || undefined);
+}
+
+function imdbBadge(r) {
+  const hasScore = Number(r.imdb) > 0;
+  const clickable = r.type === 'tv' && !!r.imdbId;
+  if (!hasScore && !clickable) return null;
+  const node = clickable ? el('button', 'imdb-badge clickable') : el('span', 'imdb-badge');
+  if (clickable) {
+    node.type = 'button';
+    node.title = t('Episode ratings');
+    node.onclick = () => openEpisodesDialog(r);
+  }
+  const top = el('span', 'imdb-top');
+  top.append(el('span', 'imdb-star', '★'), el('span', 'imdb-val', hasScore ? fmtScore(r.imdb) : '—'));
+  node.append(top);
+  const sub = el('span', 'imdb-sub', clickable ? t('Episodes') + ' ▸' : 'IMDb');
+  node.append(sub);
+  return node;
+}
+
+let epSeq = 0;
+async function openEpisodesDialog(item) {
+  const seq = ++epSeq;
+  const dlg = $('#ep-dlg');
+  const box = $('#ep-body');
+  box.textContent = '';
+  box.append(el('div', 'ep-state', t('Loading episode ratings…')));
+  if (!dlg.open) dlg.showModal();
+  const p = prefs();
+  let data;
+  try {
+    const qs = new URLSearchParams({ imdb: item.imdbId, country: p.region, language: p.language });
+    if (item.id) qs.set('jw', item.id);
+    data = await api('GET', `/v2/episodes?${qs}`);
+  } catch (e) {
+    if (seq !== epSeq) return;
+    box.textContent = '';
+    box.append(el('div', 'ep-state err', errText(e.message)));
+    return;
+  }
+  if (seq !== epSeq) return;
+  renderEpisodesDialog(item, data);
+}
+
+function renderEpisodesDialog(item, data) {
+  const box = $('#ep-body');
+  box.textContent = '';
+  const seasons = (data?.seasons || []).filter((s) => s.episodes?.length);
+  const side = el('aside', 'ep-side');
+  const head = el('div', 'ep-side-head');
+  head.append(posterBox(item.poster));
+  const titleWrap = el('div', 'ep-side-title');
+  titleWrap.append(el('h2', null, item.title));
+  if (item.year) titleWrap.append(el('div', 'muted small', item.year));
+  if (Number(item.imdb) > 0) {
+    const sc = el('div', 'ep-overall');
+    sc.append(el('span', 'imdb-star', '★'), el('strong', null, fmtScore(item.imdb)), el('span', 'muted small', item.imdbVotes ? ` (${fmtVotes(item.imdbVotes)})` : ' IMDb'));
+    titleWrap.append(sc);
+  }
+  head.append(titleWrap);
+  side.append(head);
+
+  const rated = [];
+  for (const s of seasons) {
+    for (const e of s.episodes) if (e.rating != null) rated.push({ season: s.season, ...e });
+  }
+  if (rated.length >= 2) {
+    const byHigh = [...rated].sort((a, b) => b.rating - a.rating || b.votes - a.votes).slice(0, 3);
+    const byLow = [...rated].sort((a, b) => a.rating - b.rating || b.votes - a.votes).slice(0, 3);
+    const addRank = (heading, list) => {
+      const sec = el('div', 'ep-rank');
+      sec.append(el('div', 'ep-rank-h', heading));
+      for (const e of list) {
+        const row = el('div', 'ep-rank-row');
+        row.append(
+          el('span', `ep-rank-score ep-c-${epTier(e.rating)}`, fmtScore(e.rating)),
+          el('span', 'ep-rank-name', `S${e.season}E${e.episode}${e.title ? ` ${e.title}` : ''}`),
+        );
+        sec.append(row);
+      }
+      side.append(sec);
+    };
+    addRank(t('Highest rated'), byHigh);
+    addRank(t('Lowest rated'), byLow);
+  }
+
+  const main = el('div', 'ep-main');
+  const legend = el('div', 'ep-legend');
+  for (const tier of EP_TIERS) {
+    const it = el('span', 'ep-leg-item');
+    it.append(el('i', `ep-dot ep-c-${tier.id}`), el('span', null, tier.label()));
+    legend.append(it);
+  }
+  main.append(legend);
+
+  if (!seasons.length) {
+    main.append(el('div', 'ep-state muted', t('No episode ratings available for this series.')));
+    box.append(side, main);
+    return;
+  }
+
+  const detail = el('div', 'ep-detail muted', t('Select an episode to see details.'));
+  main.append(detail);
+
+  const maxEp = Math.max(...seasons.map((s) => Math.max(...s.episodes.map((e) => e.episode))));
+  const gridWrap = el('div', 'ep-grid-wrap');
+  const table = el('table', 'ep-table');
+  const thead = el('thead');
+  const hrow = el('tr');
+  hrow.append(el('th', 'ep-corner', ''));
+  for (const s of seasons) hrow.append(el('th', 'ep-sh', `S${s.season}`));
+  thead.append(hrow);
+  table.append(thead);
+
+  const byMap = seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  let activeCell = null;
+  const showDetail = (sNum, ep, cell) => {
+    if (activeCell) activeCell.classList.remove('active');
+    activeCell = cell;
+    if (cell) cell.classList.add('active');
+    detail.classList.remove('muted');
+    detail.textContent = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` · ★ ${fmtScore(ep.rating)}` : ''}${ep.votes ? ` (${t('{n} votes', { n: fmtVotes(ep.votes) })})` : ''}`;
+  };
+
+  const tbody = el('tbody');
+  for (let en = 1; en <= maxEp; en++) {
+    const tr = el('tr');
+    tr.append(el('th', 'ep-eh', `E${en}`));
+    for (let si = 0; si < seasons.length; si++) {
+      const td = el('td');
+      const ep = byMap[si].get(en);
+      if (ep) {
+        const sNum = seasons[si].season;
+        const btn = el('button', `ep-cell ep-c-${epTier(ep.rating)}`, fmtScore(ep.rating));
+        btn.type = 'button';
+        btn.title = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`;
+        btn.onclick = () => showDetail(sNum, ep, btn);
+        btn.onmouseenter = () => showDetail(sNum, ep, btn);
+        td.append(btn);
+      }
+      tr.append(td);
+    }
+    tbody.append(tr);
+  }
+  table.append(tbody);
+  gridWrap.append(table);
+  main.append(gridWrap);
+  box.append(side, main);
+}
+
+$('#ep-close').onclick = () => $('#ep-dlg').close();
+$('#ep-dlg').addEventListener('click', (ev) => { if (ev.target === $('#ep-dlg')) $('#ep-dlg').close(); });
 
 // --- Na wieczór: losowanie i „dla dwojga” tylko z moich platform (zasady: shared/tonight.js na serwerze) ---
 const TN = {

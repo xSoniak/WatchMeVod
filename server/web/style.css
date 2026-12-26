@@ -176,3 +176,64 @@ button.danger { color: var(--err); margin-right: auto; }
   .tn-card .overview { -webkit-line-clamp: 4; font-size: 13px; }
   .tn-offer .muted:last-child:not(:nth-child(2)) { display: none; }
 }
+
+/* Ocena IMDb w prawym górnym rogu karty i siatka ocen odcinków */
+.rhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.rhead h3 { flex: 1; min-width: 0; }
+.imdb-badge { flex: none; display: inline-flex; flex-direction: column; align-items: flex-end; gap: 1px;
+  padding: 4px 9px; border-radius: 10px; background: rgba(245, 197, 24, .12); border: 1px solid rgba(245, 197, 24, .35);
+  color: var(--text); line-height: 1.1; font: inherit; }
+.imdb-badge.clickable { cursor: pointer; transition: background .15s, border-color .15s, transform .12s; }
+.imdb-badge.clickable:hover, .imdb-badge.clickable:focus-visible { background: rgba(245, 197, 24, .22); border-color: #f5c518; transform: translateY(-1px); }
+.imdb-top { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; font-size: 14px; }
+.imdb-star { color: #f5c518; }
+.imdb-sub { font-size: 10px; color: #f5c518; font-weight: 600; letter-spacing: .02em; }
+
+#ep-dlg { width: min(980px, 96vw); max-width: 96vw; max-height: 90vh; padding: 0; overflow: hidden; background: var(--navy-2); border: 1px solid var(--line); color: var(--text); }
+.ep-wrap { position: relative; max-height: 90vh; display: flex; flex-direction: column; }
+.ep-close { position: absolute; top: 10px; right: 10px; z-index: 5; width: 34px; height: 34px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 16px; }
+.ep-body { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 18px; padding: 18px; overflow: hidden; max-height: 90vh; }
+.ep-side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; padding-right: 4px; }
+.ep-side-head { display: flex; flex-direction: column; gap: 10px; }
+.ep-side-head .poster { width: 140px; aspect-ratio: 2 / 3; border-radius: 10px; overflow: hidden; background: var(--navy-3); }
+.ep-side-head .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ep-side-title h2 { margin: 0; font-size: 18px; line-height: 1.2; }
+.ep-overall { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; font-size: 16px; }
+.ep-rank { display: flex; flex-direction: column; gap: 4px; }
+.ep-rank-h { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.ep-rank-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.ep-rank-score { flex: none; min-width: 30px; text-align: center; padding: 1px 5px; border-radius: 5px; font-weight: 700; font-size: 11px; }
+.ep-rank-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+
+.ep-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; overflow: hidden; padding-right: 30px; }
+.ep-legend { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 12px; color: var(--muted); }
+.ep-leg-item { display: inline-flex; align-items: center; gap: 5px; }
+.ep-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.ep-detail { font-size: 13px; min-height: 20px; color: var(--text); font-weight: 500; }
+.ep-detail.muted { color: var(--muted); font-weight: 400; }
+.ep-state { padding: 32px 16px; text-align: center; font-size: 15px; }
+.ep-grid-wrap { overflow: auto; flex: 1; min-height: 0; padding-bottom: 6px; }
+.ep-table { border-collapse: separate; border-spacing: 4px; }
+.ep-sh, .ep-eh, .ep-corner { font-size: 12px; font-weight: 700; color: var(--muted); text-align: center; padding: 2px 4px; }
+.ep-sh { position: sticky; top: 0; background: var(--navy-2); z-index: 2; }
+.ep-eh { position: sticky; left: 0; background: var(--navy-2); z-index: 2; text-align: right; padding-right: 8px; }
+.ep-corner { position: sticky; top: 0; left: 0; background: var(--navy-2); z-index: 3; }
+.ep-cell { width: 46px; height: 32px; padding: 0; border-radius: 6px; border: 2px solid transparent; font-weight: 700; font-size: 13px; cursor: pointer; display: grid; place-items: center; transition: transform .1s, border-color .1s; }
+.ep-cell:hover, .ep-cell:focus-visible, .ep-cell.active { border-color: #fff; transform: scale(1.06); z-index: 1; }
+
+.ep-c-awesome { background: #0d8a4e; color: #fff; }
+.ep-c-great { background: #29b866; color: #072112; }
+.ep-c-good { background: #f4c831; color: #191500; }
+.ep-c-regular { background: #f08a24; color: #1d0e00; }
+.ep-c-bad { background: #e04343; color: #fff; }
+.ep-c-garbage { background: #7b3fa0; color: #fff; }
+.ep-c-none { background: var(--navy-3); color: var(--muted); }
+
+@media (max-width: 720px) {
+  .ep-body { grid-template-columns: 1fr; overflow-y: auto; padding: 14px; }
+  .ep-side { overflow: visible; padding-right: 28px; }
+  .ep-side-head { flex-direction: row; align-items: center; }
+  .ep-side-head .poster { width: 64px; flex: none; }
+  .ep-main { padding-right: 0; overflow: visible; }
+  .ep-grid-wrap { max-height: 55vh; }
+}

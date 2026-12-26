@@ -373,3 +373,63 @@ test('aktualizacje: najnowsza wersja z katalogu updates/, plik tylko dla zalogow
   assert.deepEqual(fs.readdirSync(up).sort(), ['WatchMeVod-26.21.0-x86_64.AppImage', 'WatchMeVod-TV-26.25.0.apk', 'WatchMeVod-TV-evil.apk'],
     'starsza wersja TV usunięta, obce pliki zostają');
 });
+
+test('oceny odcinków IMDb: indeks binarny i łączenie z tytułami JustWatch', async (t) => {
+  const zlib = require('node:zlib');
+  const ratingsGz = zlib.gzipSync([
+    'tconst\taverageRating\tnumVotes',
+    'tt0959621\t9.1\t89000',
+    'tt1054724\t8.6\t66000',
+    'tt2301451\t10.0\t513000',
+  ].join('\n'));
+  const episodesGz = zlib.gzipSync([
+    'tconst\tparentTconst\tseasonNumber\tepisodeNumber',
+    'tt0959621\ttt0903747\t1\t1',
+    'tt1054724\ttt0903747\t1\t2',
+    'tt2301451\ttt0903747\t5\t14',
+    'tt9999999\ttt0903747\t\\N\t\\N',
+  ].join('\n'));
+  const fetchImpl = async (url) => {
+    if (url.includes('title.ratings.tsv.gz')) return new Response(ratingsGz);
+    if (url.includes('title.episode.tsv.gz')) return new Response(episodesGz);
+    if (url.includes('justwatch.com/graphql')) {
+      return new Response(JSON.stringify({
+        data: {
+          node: {
+            seasons: [
+              { content: { seasonNumber: 1 }, episodes: [{ content: { seasonNumber: 1, episodeNumber: 1, title: 'Pilot' } }] },
+              { content: { seasonNumber: 5 }, episodes: [{ content: { seasonNumber: 5, episodeNumber: 14, title: 'Ozymandias' } }] },
+            ],
+          },
+        },
+      }), { headers: { 'content-type': 'application/json' } });
+    }
+    return new Response('', { status: 404 });
+  };
+  const s = await start(t, { fetchImpl });
+  const { body: { token } } = await s.call('POST', '/v2/setup', { username: 'ola', password: 'tajnehaslo1', kind: 'web' });
+  assert.equal((await s.call('GET', '/v2/episodes?imdb=tt0903747')).status, 401);
+  assert.equal((await s.call('GET', '/v2/episodes?imdb=bad', undefined, token)).status, 400);
+  const res = await s.call('GET', '/v2/episodes?imdb=tt0903747&jw=ts4&country=PL&language=pl', undefined, token);
+  assert.equal(res.status, 200);
+  assert.equal(res.body.source, 'imdb');
+  assert.equal(res.body.seasons.length, 2);
+  assert.deepEqual(res.body.seasons[0], {
+    season: 1,
+    episodes: [
+      { episode: 1, rating: 9.1, votes: 89000, title: 'Pilot' },
+      { episode: 2, rating: 8.6, votes: 66000, title: '' },
+    ],
+  });
+  assert.deepEqual(res.body.seasons[1], {
+    season: 5,
+    episodes: [{ episode: 14, rating: 10, votes: 513000, title: 'Ozymandias' }],
+  });
+  // Plik binarny jest zapisany i działa po ponownym załadowaniu indeksu bez ponownego pobierania.
+  assert.ok(fs.existsSync(path.join(s.dir, 'imdb-episodes.bin')));
+  const { ImdbEpisodes } = require('../src/imdb-episodes');
+  const reloaded = new ImdbEpisodes({ dataDir: s.dir, fetchImpl: async () => { throw new Error('should not fetch'); } });
+  const hit = await reloaded.get('tt0903747');
+  assert.equal(hit.episodes.length, 3);
+  assert.equal(hit.episodes[2].rating, 10);
+});

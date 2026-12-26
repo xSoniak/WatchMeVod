@@ -409,9 +409,12 @@ function resultCard(item, lib = []) {
     h(
       'div',
       { class: 'rbody' },
-      h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null,
-        h('span', { class: 'card-hint pick' }, t('OK – choose a service')),
-        h('span', { class: 'card-hint back' }, t('Back – return to the list'))),
+      h('div', { class: 'rhead' },
+        h('h3', {}, item.title, item.year ? h('span', { class: 'year' }, ` (${item.year})`) : null,
+          h('span', { class: 'card-hint pick' }, t('OK – choose a service')),
+          h('span', { class: 'card-hint back' }, t('Back – return to the list'))),
+        imdbBadge(item),
+      ),
       h('div', { class: 'meta' }, item.type === 'tv' ? t('Series') : t('Movie'), item.originalTitle && item.originalTitle !== item.title ? ` · ${item.originalTitle}` : ''),
       lib.length ? libGroup(lib, item.title) : null,
       groups.length ? groups : lib.length ? null : h('div', { class: 'muted' }, t('Not on VOD services in the chosen region.')),
@@ -500,6 +503,171 @@ async function toggleLibrary() {
   if (seq !== state.searchSeq) return;
   state.lib = lib;
   renderResults();
+}
+
+// ---------- oceny IMDb i siatka odcinków serialu ----------
+
+const EP_TIERS = [
+  { id: 'awesome', min: 9.0, label: () => t('Awesome') },
+  { id: 'great', min: 8.0, label: () => t('Great') },
+  { id: 'good', min: 7.0, label: () => t('Good') },
+  { id: 'regular', min: 6.0, label: () => t('Regular') },
+  { id: 'bad', min: 5.0, label: () => t('Bad') },
+  { id: 'garbage', min: 0, label: () => t('Garbage') },
+];
+
+function epTier(r) {
+  if (r == null || Number.isNaN(Number(r))) return 'none';
+  const v = Number(r);
+  for (const tier of EP_TIERS) if (v >= tier.min) return tier.id;
+  return 'garbage';
+}
+
+function fmtScore(r) {
+  if (r == null || Number.isNaN(Number(r))) return '—';
+  const v = Number(r);
+  return Math.abs(v - 10) < 0.05 ? '10' : v.toFixed(1);
+}
+
+function fmtVotes(n) {
+  if (!n || n <= 0) return '';
+  return Number(n).toLocaleString(state.settings?.language || undefined);
+}
+
+function imdbBadge(item) {
+  const hasScore = Number(item.imdb) > 0;
+  const clickable = item.type === 'tv' && !!item.imdbId;
+  if (!hasScore && !clickable) return null;
+  const attrs = clickable
+    ? { type: 'button', class: 'imdb-badge clickable', title: t('Episode ratings'), onclick: () => openEpisodesDialog(item) }
+    : { class: 'imdb-badge' };
+  return h(
+    clickable ? 'button' : 'span',
+    attrs,
+    h('span', { class: 'imdb-top' }, h('span', { class: 'imdb-star' }, '★'), h('span', { class: 'imdb-val' }, hasScore ? fmtScore(item.imdb) : '—')),
+    h('span', { class: 'imdb-sub' }, clickable ? `${t('Episodes')} ▸` : 'IMDb'),
+  );
+}
+
+let epSeq = 0;
+async function openEpisodesDialog(item) {
+  const seq = ++epSeq;
+  state.epReturn = document.activeElement;
+  const box = $('#ep-body');
+  box.replaceChildren(h('div', { class: 'ep-state' }, t('Loading episode ratings…')));
+  $('#ep-dlg').hidden = false;
+  $('#ep-close').focus();
+  const res = await wmv.episodes(item.imdbId, item.id);
+  if (seq !== epSeq || $('#ep-dlg').hidden) return;
+  if (res.error) {
+    box.replaceChildren(h('div', { class: 'ep-state err' }, res.error));
+    return;
+  }
+  renderEpisodesDialog(item, res.data);
+}
+
+function closeEpisodesDialog() {
+  epSeq++;
+  $('#ep-dlg').hidden = true;
+  const ret = state.epReturn;
+  state.epReturn = null;
+  if (ret && ret.isConnected) ret.focus();
+}
+
+function renderEpisodesDialog(item, data) {
+  const box = $('#ep-body');
+  const seasons = (data?.seasons || []).filter((s) => s.episodes?.length);
+  const srcName = data?.source === 'tvmaze' ? 'TVMaze' : 'IMDb';
+  const sideChildren = [
+    h('div', { class: 'ep-side-head' },
+      item.poster ? h('img', { class: 'ep-poster', src: item.poster, alt: '' }) : h('div', { class: 'ep-poster none' }, '🎬'),
+      h('div', { class: 'ep-side-title' },
+        h('h2', {}, item.title),
+        item.year ? h('div', { class: 'muted small-note' }, item.year) : null,
+        Number(item.imdb) > 0
+          ? h('div', { class: 'ep-overall' },
+            h('span', { class: 'imdb-star' }, '★'),
+            h('strong', {}, fmtScore(item.imdb)),
+            h('span', { class: 'muted' }, item.imdbVotes ? ` (${fmtVotes(item.imdbVotes)})` : ' IMDb'))
+          : null,
+        h('div', { class: 'muted ep-src' }, t('Ratings: {source}', { source: srcName })),
+      ),
+    ),
+  ];
+
+  const rated = [];
+  for (const s of seasons) {
+    for (const e of s.episodes) if (e.rating != null) rated.push({ season: s.season, ...e });
+  }
+  if (rated.length >= 2) {
+    const byHigh = [...rated].sort((a, b) => b.rating - a.rating || b.votes - a.votes).slice(0, 3);
+    const byLow = [...rated].sort((a, b) => a.rating - b.rating || b.votes - a.votes).slice(0, 3);
+    const makeRank = (heading, list) => h('div', { class: 'ep-rank' },
+      h('div', { class: 'ep-rank-h' }, heading),
+      ...list.map((e) => h('div', { class: 'ep-rank-row' },
+        h('span', { class: `ep-rank-score ep-c-${epTier(e.rating)}` }, fmtScore(e.rating)),
+        h('span', { class: 'ep-rank-name' }, `S${e.season}E${e.episode}${e.title ? ` ${e.title}` : ''}`),
+      )));
+    sideChildren.push(makeRank(t('Highest rated'), byHigh), makeRank(t('Lowest rated'), byLow));
+  }
+
+  const legend = h('div', { class: 'ep-legend' }, ...EP_TIERS.map((tier) =>
+    h('span', { class: 'ep-leg-item' }, h('i', { class: `ep-dot ep-c-${tier.id}` }), h('span', {}, tier.label())),
+  ));
+
+  if (!seasons.length) {
+    box.replaceChildren(
+      h('aside', { class: 'ep-side' }, ...sideChildren),
+      h('div', { class: 'ep-main' }, legend, h('div', { class: 'ep-state muted' }, t('No episode ratings available for this series.'))),
+    );
+    return;
+  }
+
+  const detail = h('div', { class: 'ep-detail muted' }, t('Select an episode to see details.'));
+  const maxEp = Math.max(...seasons.map((s) => Math.max(...s.episodes.map((e) => e.episode))));
+  const byMap = seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  let activeCell = null;
+  const showDetail = (sNum, ep, cell) => {
+    if (activeCell) activeCell.classList.remove('active');
+    activeCell = cell;
+    if (cell) cell.classList.add('active');
+    detail.classList.remove('muted');
+    detail.textContent = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` · ★ ${fmtScore(ep.rating)}` : ''}${ep.votes ? ` (${t('{n} votes', { n: fmtVotes(ep.votes) })})` : ''}`;
+  };
+
+  const rows = [];
+  for (let en = 1; en <= maxEp; en++) {
+    const cells = [h('th', { class: 'ep-eh' }, `E${en}`)];
+    for (let si = 0; si < seasons.length; si++) {
+      const ep = byMap[si].get(en);
+      if (ep) {
+        const sNum = seasons[si].season;
+        const btn = h('button', {
+          type: 'button',
+          class: `ep-cell ep-c-${epTier(ep.rating)}`,
+          title: `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`,
+        }, fmtScore(ep.rating));
+        btn.addEventListener('click', () => showDetail(sNum, ep, btn));
+        btn.addEventListener('mouseenter', () => showDetail(sNum, ep, btn));
+        btn.addEventListener('focus', () => showDetail(sNum, ep, btn));
+        cells.push(h('td', {}, btn));
+      } else {
+        cells.push(h('td', {}));
+      }
+    }
+    rows.push(h('tr', {}, ...cells));
+  }
+
+  const table = h('table', { class: 'ep-table' },
+    h('thead', {}, h('tr', {}, h('th', { class: 'ep-corner' }), ...seasons.map((s) => h('th', { class: 'ep-sh' }, `S${s.season}`)))),
+    h('tbody', {}, ...rows),
+  );
+
+  box.replaceChildren(
+    h('aside', { class: 'ep-side' }, ...sideChildren),
+    h('div', { class: 'ep-main' }, legend, detail, h('div', { class: 'ep-grid-wrap' }, table)),
+  );
+  if (document.body.classList.contains('tv')) box.querySelector('.ep-cell')?.focus();
 }
 
 // ---------- wybór z listy (zamiast <select>) ----------
@@ -1255,6 +1423,8 @@ async function init() {
   $('#site-dlg').addEventListener('click', (e) => e.target.id === 'site-dlg' && closeSiteDialog());
   $('#site-add2').addEventListener('click', () => openSiteDialog());
   $('#picker').addEventListener('click', (e) => e.target.id === 'picker' && closePicker());
+  $('#ep-close').addEventListener('click', () => closeEpisodesDialog());
+  $('#ep-dlg').addEventListener('click', (e) => e.target.id === 'ep-dlg' && closeEpisodesDialog());
   $('#only-mine').addEventListener('change', renderResults);
   $('#search-lib').addEventListener('change', toggleLibrary);
   $('#mode-toggle').addEventListener('click', () => saveSettings({ uiMode: state.settings.uiMode === 'tv' ? 'desktop' : 'tv' }).then(() => applyMode(state.settings.uiMode)));
@@ -1337,6 +1507,13 @@ async function init() {
     }
   });
   document.addEventListener('keydown', (e) => {
+    if (!$('#ep-dlg').hidden) {
+      if (e.key === 'Escape' || e.key === 'Backspace' || e.key === 'BrowserBack') {
+        e.preventDefault();
+        closeEpisodesDialog();
+      }
+      return;
+    }
     if (!$('#site-dlg').hidden) {
       if (e.key === 'Escape' || e.key === 'BrowserBack') {
         e.preventDefault();

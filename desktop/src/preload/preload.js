@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('wmv', {
   },
   search: (q) => invoke('search', q),
   searchLibrary: (q) => invoke('search:library', q),
+  episodes: (imdbId, jwId) => invoke('episodes:get', { imdbId, jwId }),
   tonightOptions: () => invoke('tonight:options'),
   tonightDraw: (filter) => invoke('tonight:draw', { filter }),
   tonightPair: (a, b, filter, seeds) => invoke('tonight:pair', { a, b, filter, seeds }),

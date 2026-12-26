@@ -20,6 +20,9 @@ import app.watchmevod.core.data.CloudSync
 import app.watchmevod.core.data.LocalSettings
 import app.watchmevod.core.data.ServerInfo
 import app.watchmevod.core.data.ContinueItem
+import app.watchmevod.core.data.EpisodesData
+import app.watchmevod.core.data.EpisodesException
+import app.watchmevod.core.data.EpisodesLoader
 import app.watchmevod.core.data.InstalledApp
 import app.watchmevod.core.data.JustWatch
 import app.watchmevod.core.data.JustWatchException
@@ -105,6 +108,13 @@ data class SearchView(
     val count get() = rows.size + libOnly.size
 }
 
+data class EpisodesDialogState(
+    val title: Title,
+    val loading: Boolean = true,
+    val data: EpisodesData? = null,
+    val error: String? = null,
+)
+
 data class UiState(
     val screen: Screen = Screen.START,
     val services: List<Service> = emptyList(),
@@ -112,6 +122,7 @@ data class UiState(
     val logos: Map<String, String> = emptyMap(),
     val settings: TvSettings? = null,
     val search: SearchState = SearchState(),
+    val episodes: EpisodesDialogState? = null,
     val tonight: TonightState = TonightState(),
     val syncBusy: Boolean = false,
     val syncMessage: String? = null,
@@ -257,6 +268,8 @@ class AppState(app: Application) : AndroidViewModel(app) {
     /** Ostatnia próba synchronizacji (udana lub nie) – żeby nie łączyć się częściej niż trzeba. */
     @Volatile private var lastSyncAt = 0L
     private val justWatch = JustWatch(http) { _state.value.services }
+    private val episodesLoader = EpisodesLoader(http, cloud, justWatch)
+    private var episodesJob: Job? = null
     private val translator = Translator(http)
 
     /** Opisy kart, których JustWatch nie ma w wybranym języku, tłumaczone przed pokazaniem talii. */
@@ -724,6 +737,37 @@ class AppState(app: Application) : AndroidViewModel(app) {
     fun setQuery(q: String) = _state.update { it.copy(search = it.search.copy(query = q)) }
 
     fun setOnlyMine(on: Boolean) = _state.update { it.copy(search = it.search.copy(onlyMine = on)) }
+
+    fun openEpisodes(t: Title) {
+        val imdbId = t.imdbId ?: return
+        episodesJob?.cancel()
+        _state.update { it.copy(episodes = EpisodesDialogState(title = t, loading = true)) }
+        episodesJob = viewModelScope.launch {
+            val s = _state.value.settings
+            try {
+                val data = episodesLoader.load(imdbId, t.id, s?.region ?: "PL", s?.language ?: "pl-PL")
+                _state.update { st ->
+                    if (st.episodes?.title?.id == t.id) st.copy(episodes = st.episodes.copy(loading = false, data = data, error = null))
+                    else st
+                }
+            } catch (e: EpisodesException) {
+                _state.update { st ->
+                    if (st.episodes?.title?.id == t.id) st.copy(episodes = st.episodes.copy(loading = false, error = e.message))
+                    else st
+                }
+            } catch (_: Exception) {
+                _state.update { st ->
+                    if (st.episodes?.title?.id == t.id) st.copy(episodes = st.episodes.copy(loading = false, error = tr("Couldn’t load episode ratings – try again shortly.")))
+                    else st
+                }
+            }
+        }
+    }
+
+    fun closeEpisodes() {
+        episodesJob?.cancel()
+        _state.update { it.copy(episodes = null) }
+    }
 
     fun search(q: String = _state.value.search.query) {
         val query = q.trim()

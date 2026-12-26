@@ -9,6 +9,7 @@ const { app, BrowserWindow, ipcMain, clipboard, components, shell, Menu, safeSto
 const { loadServices, publicService, buildSearchUrl, resolveService, pickServer, serverUrls, normalizeServerUrl } = require('./services');
 const { Settings } = require('./settings');
 const { JustWatch, tonight } = require('./justwatch');
+const { Episodes } = require('./episodes');
 const { Logos } = require('./logos');
 const { Library } = require('./library');
 const { AdBlock } = require('./adblock');
@@ -40,6 +41,7 @@ let cloud;
 let updater;
 let services;
 let justwatch;
+let episodes;
 let logos;
 let library;
 let adblock;
@@ -293,6 +295,10 @@ function registerIpc() {
   ipcMain.handle('search', (_e, q) => justwatch.search(q).then(
     (items) => ({ items }),
     (err) => ({ error: err.key ? t(err.key, err.vars) : err.message, code: err.code || 'ERR' }),
+  ));
+  ipcMain.handle('episodes:get', (_e, arg) => episodes.get(arg).then(
+    (data) => ({ data }),
+    (err) => ({ error: t(err.message) }),
   ));
 
   // „Na wieczór”: losowanie i „dla dwojga” – tylko z moich platform (Ustawienia → Moje platformy).
@@ -556,6 +562,7 @@ app.whenReady().then(async () => {
     libraryAuth: () => library.knownAuth(),
     onStatus: (st) => send('cloud', st),
   });
+  episodes = new Episodes({ cloud, justwatch, getSettings: () => settings.get() });
   updater = new Updater({
     cloud,
     current: app.getVersion(),

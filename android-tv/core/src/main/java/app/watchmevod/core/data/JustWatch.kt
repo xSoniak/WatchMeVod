@@ -38,6 +38,9 @@ data class Title(
     val runtime: Int? = null,
     /** Ocena IMDb (np. 7.5), gdy JustWatch ją zna. */
     val imdb: Double? = null,
+    val imdbVotes: Int? = null,
+    val imdbId: String? = null,
+    val seasons: Int? = null,
     /**
      * Opis nie jest w wybranym języku: JustWatch nie ma go np. po polsku i podał angielski.
      * [Translator.localize] go tłumaczy; gdy się nie uda, [overview] jest pusty, a flaga zostaje.
@@ -48,6 +51,9 @@ data class Title(
     val overviewText: String
         get() = overview.ifBlank { if (overviewForeign) tr("No description in the chosen language.") else "" }
 }
+
+/** Odcinek serialu z tytułem z JustWatch (do połączenia z ocenami). */
+data class JwEpisode(val season: Int, val episode: Int, val title: String)
 
 class JustWatchException(message: String) : Exception(message)
 
@@ -133,6 +139,33 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
         out
     }
 
+    /** Tytuły odcinków serialu z JustWatch (w języku użytkownika), z 6h cache. */
+    suspend fun episodes(id: String, country: String, language: String): List<JwEpisode> {
+        val jwId = id.trim()
+        if (!JW_ID_RE.matches(jwId)) return emptyList()
+        val lang = language.substringBefore('-')
+        return cached("ep:$country:$lang:$jwId") {
+            val vars = buildJsonObject {
+                put("id", jwId)
+                put("country", country)
+                put("language", lang)
+            }
+            val seasons = ((gql(EPISODES, vars)["node"] as? JsonObject)?.get("seasons") as? JsonArray).orEmpty()
+            val out = ArrayList<JwEpisode>()
+            for (s in seasons) {
+                val so = s as? JsonObject ?: continue
+                val sNum = (so["content"] as? JsonObject)?.str("seasonNumber")?.toIntOrNull()
+                for (ep in (so["episodes"] as? JsonArray).orEmpty()) {
+                    val c = (ep as? JsonObject)?.get("content") as? JsonObject ?: continue
+                    val sn = c.str("seasonNumber")?.toIntOrNull() ?: sNum ?: continue
+                    val en = c.str("episodeNumber")?.toIntOrNull() ?: continue
+                    if (sn > 0 && en > 0) out.add(JwEpisode(sn, en, c.str("title").orEmpty()))
+                }
+            }
+            out
+        }
+    }
+
     /** technicalName -> ścieżka ikony (katalog regionu, zapasowo US: YouTube, Twitch). */
     suspend fun packageIcons(country: String): Map<String, String> = cached("p:$country") {
         val icons = LinkedHashMap<String, String>()
@@ -195,7 +228,10 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                   id objectType
                   content(country: ${'$'}country, language: ${'$'}language) {
                     title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
+                    scoring { imdbScore imdbVotes }
+                    externalIds { imdbId }
                   }
+                  ... on Show { totalSeasonCount }
                   en: content(country: ${'$'}country, language: "en") { shortDescription }
                   offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
                     monetizationType presentationType standardWebURL
@@ -205,6 +241,26 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
               }
             }
         """.trimIndent()
+
+        private val EPISODES = """
+            query WmvEpisodes(${'$'}id: ID!, ${'$'}country: Country!, ${'$'}language: Language!) {
+              node(id: ${'$'}id) {
+                ... on Show {
+                  seasons {
+                    content(country: ${'$'}country, language: ${'$'}language) { seasonNumber }
+                    episodes {
+                      content(country: ${'$'}country, language: ${'$'}language) {
+                        seasonNumber episodeNumber title
+                      }
+                    }
+                  }
+                }
+              }
+            }
+        """.trimIndent()
+
+        private val IMDB_RE = Regex("^tt\\d{5,10}$", RegexOption.IGNORE_CASE)
+        private val JW_ID_RE = Regex("^[a-z]{1,4}\\d{1,12}$", RegexOption.IGNORE_CASE)
 
         private val NODE = """
             id objectType
@@ -273,6 +329,9 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
                     genres = (c["genres"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.str("shortName") },
                     runtime = c.str("runtime")?.toIntOrNull()?.takeIf { it > 0 },
                     imdb = (c["scoring"] as? JsonObject)?.str("imdbScore")?.toDoubleOrNull()?.takeIf { it > 0 },
+                    imdbVotes = (c["scoring"] as? JsonObject)?.str("imdbVotes")?.toIntOrNull()?.takeIf { it > 0 },
+                    imdbId = (c["externalIds"] as? JsonObject)?.str("imdbId")?.takeIf { IMDB_RE.matches(it) },
+                    seasons = if (type == "SHOW") n.str("totalSeasonCount")?.toIntOrNull()?.takeIf { it > 0 } else null,
                     overviewForeign = !lang.startsWith("en") && overview.isNotBlank() && overview == en,
                 )
             }

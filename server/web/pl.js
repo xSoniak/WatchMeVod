@@ -269,6 +269,24 @@
     'Origin': 'Pochodzenie',
     'Any country': 'Dowolne',
     'Polish only': 'Tylko polskie',
+    // Oceny odcinków serialu
+    'Close': 'Zamknij',
+    'Episodes': 'Odcinki',
+    'Episode ratings': 'Oceny odcinków',
+    'Loading episode ratings…': 'Ładuję oceny odcinków…',
+    'No episode ratings available for this series.': 'Brak ocen odcinków dla tego serialu.',
+    'Couldn’t load episode ratings – try again shortly.': 'Nie udało się pobrać ocen odcinków – spróbuj za chwilę.',
+    'No IMDb identifier for this series.': 'Brak identyfikatora IMDb dla tego serialu.',
+    'Awesome': 'Wybitny',
+    'Great': 'Świetny',
+    'Good': 'Dobry',
+    'Regular': 'Przeciętny',
+    'Bad': 'Słaby',
+    'Garbage': 'Fatalny',
+    'Highest rated': 'Najwyżej ocenione',
+    'Lowest rated': 'Najniżej ocenione',
+    'Select an episode to see details.': 'Wybierz odcinek, aby zobaczyć szczegóły.',
+    '{n} votes': '{n} głosów',
   };
   if (typeof module === 'object' && module.exports) module.exports = PL;
   else root.WMV_PL = PL;

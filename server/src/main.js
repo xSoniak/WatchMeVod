@@ -14,7 +14,7 @@ const publicUrls = String(env.WMV_PUBLIC_URLS || '')
   .map((s) => s.trim().replace(/\/+$/, ''))
   .filter((s) => /^https?:\/\/[^\s/]+$/i.test(s));
 
-const { server, db } = createApp({
+const { server, db, imdbEpisodes } = createApp({
   dataDir: env.WMV_DATA || '/data',
   version,
   name: env.WMV_NAME || 'WatchMeVod',
@@ -28,6 +28,7 @@ server.listen(port, host, () => {
   console.log(`WatchMeVod Sync ${version} listening on ${host}:${port}`);
   if (publicUrls.length) console.log(`Addresses for devices: ${publicUrls.join(", ")}`);
   if (!db.users().length) console.log("No accounts yet: open the panel in a browser and create the admin account.");
+  imdbEpisodes.refreshInBackground();
 });
 
 function shutdown() {

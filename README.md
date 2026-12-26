@@ -24,7 +24,9 @@ and any browser through the sync server.
   `~/.local/share`, which is where Wayland panels take the window icon from.
 - **Where to watch:** a search box that uses public [JustWatch](https://www.justwatch.com/) data, with no
   key and no account. It shows subscription, rent, buy and cinema offers in your region, with quality
-  (SD/HD/4K). Clicking a service opens **that film's page** in the service right away.
+  (SD/HD/4K) and the IMDb rating in the top-right corner of each card. For TV series, clicking the rating opens
+  a colour-coded episode ratings grid (official IMDb datasets via the sync server, or TVMaze fallback without a server).
+  Clicking a service opens **that film's page** in the service right away.
 - **Service logos** are downloaded to your computer (from JustWatch, or from your own folder or URL).
   The code does not include them.
 - **YouTube ad blocking** is built in and on by default: uBlock Origin / EasyList filters (Ghostery engine)

@@ -74,6 +74,8 @@ fun SearchScreen(
     onWithLibrary: (Boolean) -> Unit,
     onOpen: (Title, Provider) -> Unit,
     onOpenLib: (LibItem) -> Unit,
+    onEpisodes: (Title) -> Unit,
+    onCloseEpisodes: () -> Unit,
 ) {
     val s = state.search
     val field = remember { FocusRequester() }
@@ -135,7 +137,7 @@ fun SearchScreen(
             if (status != null) Text(status, fontSize = 13.sp, color = Wmv.muted)
         }
         items(view.libOnly, key = { "lib:" + it.serviceId + it.key }) { LibCard(it, state, onOpenLib) }
-        items(view.rows, key = { it.first.id }) { (t, lib) -> ResultCard(t, lib, state, onOpen, onOpenLib) }
+        items(view.rows, key = { it.first.id }) { (t, lib) -> ResultCard(t, lib, state, onOpen, onOpenLib, onEpisodes) }
         if (s.searched && view.rows.isNotEmpty()) item {
             Text(
                 tr("Movie and availability data: JustWatch. WatchMeVod is not affiliated with JustWatch or with the VOD services."),
@@ -145,11 +147,19 @@ fun SearchScreen(
     }
     // Pierwsze wejście w wyszukiwarkę: od razu klawiatura.
     LaunchedEffect(Unit) { if (!s.searched) runCatching { field.requestFocus(); keyboard?.show() } }
+    state.episodes?.let { EpisodesDialog(it, onDismiss = onCloseEpisodes) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ResultCard(t: Title, lib: List<LibItem>, state: UiState, onOpen: (Title, Provider) -> Unit, onOpenLib: (LibItem) -> Unit) {
+private fun ResultCard(
+    t: Title,
+    lib: List<LibItem>,
+    state: UiState,
+    onOpen: (Title, Provider) -> Unit,
+    onOpenLib: (LibItem) -> Unit,
+    onEpisodes: (Title) -> Unit,
+) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -162,12 +172,20 @@ private fun ResultCard(t: Title, lib: List<LibItem>, state: UiState, onOpen: (Ti
             if (t.poster != null) AsyncImage(t.poster, null, poster, contentScale = ContentScale.Crop) else Spacer(poster)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(
-                    t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
-                    fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
-                )
-                val meta = (if (t.isShow) tr("Series") else tr("Movie")) + (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
-                Text(meta, fontSize = 12.sp, color = Wmv.muted)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
+                            fontSize = 17.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
+                        )
+                        val meta = (if (t.isShow) tr("Series") else tr("Movie")) + (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
+                        Text(meta, fontSize = 12.sp, color = Wmv.muted)
+                    }
+                    if ((t.imdb ?: 0.0) > 0.0 || (t.isShow && t.imdbId != null)) {
+                        Spacer(Modifier.width(8.dp))
+                        ImdbBadge(t, onEpisodes)
+                    }
+                }
                 if (t.overviewText.isNotEmpty()) {
                     Gap(6)
                     Text(t.overviewText, fontSize = 12.sp, color = Wmv.muted, maxLines = 4, overflow = TextOverflow.Ellipsis)

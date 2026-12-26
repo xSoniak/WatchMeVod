@@ -84,6 +84,8 @@ fun SearchScreen(
     onWithLibrary: (Boolean) -> Unit,
     onOpen: (Title, Provider) -> Unit,
     onOpenLib: (LibItem) -> Unit,
+    onEpisodes: (Title) -> Unit,
+    onCloseEpisodes: () -> Unit,
     onNav: (Screen) -> Unit,
 ) {
     val results = view.rows
@@ -184,7 +186,7 @@ fun SearchScreen(
         }
         itemsIndexed(results, key = { _, r -> r.first.id }) { i, (t, lib) ->
             ResultCard(
-                t, lib, state, onOpen, onOpenLib,
+                t, lib, state, onOpen, onOpenLib, onEpisodes,
                 first = if (i == 0 && view.libOnly.isEmpty()) firstCard else null,
                 opened = open == t.id,
                 onOpenCard = { open = t.id },
@@ -203,6 +205,7 @@ fun SearchScreen(
     LaunchedEffect(s.loading, results.firstOrNull()?.first?.id, view.libOnly.size) {
         if (!s.loading && (results.isNotEmpty() || view.libOnly.isNotEmpty())) { open = null; runCatching { firstCard.requestFocus() } }
     }
+    state.episodes?.let { TvEpisodesDialog(it, onDismiss = onCloseEpisodes) }
 }
 
 /** Karta wyniku jako jeden element dla pilota: ramka przy fokusie, OK odsłania pastylki serwisów. */
@@ -233,7 +236,7 @@ private fun CardSurface(
 @Composable
 private fun ResultCard(
     t: Title, lib: List<LibItem>, state: UiState,
-    onOpen: (Title, Provider) -> Unit, onOpenLib: (LibItem) -> Unit,
+    onOpen: (Title, Provider) -> Unit, onOpenLib: (LibItem) -> Unit, onEpisodes: (Title) -> Unit,
     first: FocusRequester?, opened: Boolean,
     onOpenCard: () -> Unit, onCardFocus: () -> Unit,
     refocus: Boolean, onRefocused: () -> Unit,
@@ -243,7 +246,9 @@ private fun ResultCard(
     val firstChip = remember { FocusRequester() }
     var focused by remember { mutableStateOf(false) }
     val groups = Kind.entries.filter { t.providers[it].orEmpty().isNotEmpty() }
-    val hasChoice = lib.isNotEmpty() || groups.isNotEmpty()
+    val hasOffers = lib.isNotEmpty() || groups.isNotEmpty()
+    val hasEpisodes = t.isShow && t.imdbId != null
+    val hasChoice = hasOffers || hasEpisodes
     CardSurface(
         onClick = { if (hasChoice) onOpenCard() },
         modifier = Modifier
@@ -260,28 +265,37 @@ private fun ResultCard(
             }
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
-                        Modifier.weight(1f, fill = false),
-                        fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
-                    )
-                    val hint = when {
-                        opened -> tr("Back – return to the list")
-                        focused && hasChoice -> tr("OK – choose a service")
-                        else -> null
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                t.title + if (t.year.isNotEmpty()) " (${t.year})" else "",
+                                Modifier.weight(1f, fill = false),
+                                fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Wmv.text,
+                            )
+                            val hint = when {
+                                opened -> tr("Back – return to the list")
+                                focused && hasChoice -> tr("OK – choose a service")
+                                else -> null
+                            }
+                            if (hint != null) {
+                                Spacer(Modifier.width(14.dp))
+                                Text(hint, fontSize = 13.sp, color = if (opened) Wmv.cyan else Wmv.text)
+                            }
+                        }
+                        val meta = (if (t.isShow) tr("Series") else tr("Movie")) +
+                            (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
+                        Text(meta, fontSize = 13.sp, color = Wmv.muted)
                     }
-                    if (hint != null) {
-                        Spacer(Modifier.width(14.dp))
-                        Text(hint, fontSize = 13.sp, color = if (opened) Wmv.cyan else Wmv.text)
+                    if ((t.imdb ?: 0.0) > 0.0 || hasEpisodes) {
+                        Spacer(Modifier.width(12.dp))
+                        val badgeMod = if (!hasOffers && hasEpisodes) Modifier.focusRequester(firstChip) else Modifier
+                        TvImdbBadge(t, opened, badgeMod, onEpisodes)
                     }
                 }
-                val meta = (if (t.isShow) tr("Series") else tr("Movie")) +
-                    (t.originalTitle?.takeIf { it != t.title }?.let { " · $it" } ?: "")
-                Text(meta, fontSize = 13.sp, color = Wmv.muted)
                 Spacer(Modifier.height(8.dp))
                 if (lib.isNotEmpty()) LibRow(lib, state, onOpenLib, opened, firstChip)
-                if (!hasChoice) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
+                if (!hasOffers) Text(tr("Not on VOD services in the chosen region."), fontSize = 14.sp, color = Wmv.muted)
                 for (k in groups) {
                     Row(Modifier.padding(vertical = 3.dp)) {
                         // Napisy w stałej kolumnie, pastylki zawijają się tylko po prawej.

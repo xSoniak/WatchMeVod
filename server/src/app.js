@@ -14,6 +14,7 @@ const { JustWatch, JustWatchError } = require('./justwatch');
 const { findSiteIcon } = require('./site-icon');
 const { publicUrl } = require('./net-guard');
 const { Updates } = require('./updates');
+const { ImdbEpisodes, parseImdbId } = require('./imdb-episodes');
 
 const STREAM = Symbol('stream');
 
@@ -63,6 +64,7 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
   const webCalls = new Map(); // userId -> czasy zapytań do JustWatch (ostatnia minuta)
   // Pliki aplikacji do aktualizacji (wgrywane przy wydaniu): <dane>/updates.
   const updates = new Updates(updatesDir || path.join(dataDir, 'updates'));
+  const imdbEpisodes = new ImdbEpisodes({ dataDir, fetchImpl, now });
 
   // Wersja w przeglądarce: zapytania do JustWatch tylko dla zalogowanych, najwyżej 30 na minutę.
   async function viaJustWatch(req, fn) {
@@ -316,6 +318,51 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
       results: await jw.search(q.get('q'), q.get('country'), q.get('language')),
     }))],
 
+    // Oceny wszystkich odcinków serialu z oficjalnych zbiorów IMDb + opcjonalne tytuły odcinków z JustWatch.
+    ['GET', /^\/v2\/episodes$/, (req) => viaJustWatch(req, async (q) => {
+      const imdbId = String(q.get('imdb') || '').trim();
+      if (!parseImdbId(imdbId)) throw new HttpError(400, 'bad_imdb');
+      const jwId = String(q.get('jw') || '').trim();
+      const country = q.get('country');
+      const language = q.get('language');
+      const [imdbRes, jwEps] = await Promise.all([
+        imdbEpisodes.get(imdbId).catch(() => { throw new HttpError(502, 'episodes_unavailable'); }),
+        /^[a-z]{1,4}\d{1,12}$/i.test(jwId) ? jw.episodes(jwId, country, language).catch(() => []) : Promise.resolve([]),
+      ]);
+      const titles = new Map();
+      for (const e of jwEps) {
+        if (e.title) titles.set(`${e.season}:${e.episode}`, e.title);
+      }
+      const bySeason = new Map();
+      const put = (s, epObj) => {
+        let list = bySeason.get(s);
+        if (!list) { list = new Map(); bySeason.set(s, list); }
+        list.set(epObj.episode, epObj);
+      };
+      for (const e of imdbRes.episodes) {
+        put(e.season, {
+          episode: e.episode,
+          rating: e.rating,
+          votes: e.votes,
+          title: titles.get(`${e.season}:${e.episode}`) || '',
+        });
+      }
+      // Dołóż nieocenione odcinki z JustWatch tylko w sezonach (lub gdy serial ma jakiekolwiek odcinki).
+      for (const e of jwEps) {
+        const list = bySeason.get(e.season);
+        if (!list || !list.has(e.episode)) {
+          put(e.season, { episode: e.episode, rating: null, votes: 0, title: e.title || '' });
+        }
+      }
+      const seasons = [...bySeason.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([season, map]) => ({
+          season,
+          episodes: [...map.values()].sort((a, b) => a.episode - b.episode),
+        }));
+      return { source: 'imdb', imdbId, updatedAt: imdbRes.updatedAt, seasons };
+    })],
+
     // „Na wieczór”: mine = moje platformy (panel zna je z ustawień), a+b = „dla dwojga”, reszta to kryteria.
     ['GET', /^\/v2\/web\/tonight\/options$/, (req) => {
       auth(req);
@@ -457,7 +504,7 @@ function createApp({ dataDir, updatesDir, version = '0.0.0', name = 'WatchMeVod'
   server.requestTimeout = 30e3;
   server.headersTimeout = 15e3;
 
-  return { server, db, links, limiter };
+  return { server, db, links, limiter, imdbEpisodes };
 }
 
 function validKeyring(k) {

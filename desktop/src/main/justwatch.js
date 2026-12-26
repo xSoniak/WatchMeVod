@@ -26,13 +26,31 @@ const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $lang
       id objectType
       content(country: $country, language: $language) {
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
+        scoring { imdbScore imdbVotes }
+        externalIds { imdbId }
       }
+      ... on Show { totalSeasonCount }
       ${translate.EN_DESC}
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL
         package { technicalName clearName icon }
       }
     } }
+  }
+}`;
+
+const EPISODES = `query WmvEpisodes($id: ID!, $country: Country!, $language: Language!) {
+  node(id: $id) {
+    ... on Show {
+      seasons {
+        content(country: $country, language: $language) { seasonNumber }
+        episodes {
+          content(country: $country, language: $language) {
+            seasonNumber episodeNumber title
+          }
+        }
+      }
+    }
   }
 }`;
 
@@ -139,7 +157,31 @@ class JustWatch {
         link: n.content.fullPath ? `https://www.justwatch.com${n.content.fullPath}` : null,
         providers: withIcons(groupOffers(this.services, n.offers)),
         ...tonight.extras(n),
+        imdb: Number(n.content.scoring?.imdbScore) > 0 ? Number(n.content.scoring.imdbScore) : null,
+        imdbVotes: Number(n.content.scoring?.imdbVotes) > 0 ? Number(n.content.scoring.imdbVotes) : null,
+        imdbId: typeof n.content.externalIds?.imdbId === 'string' && /^tt\d{5,10}$/i.test(n.content.externalIds.imdbId) ? n.content.externalIds.imdbId : null,
+        seasons: n.objectType === 'SHOW' && Number(n.totalSeasonCount) > 0 ? Number(n.totalSeasonCount) : null,
       }));
+  }
+
+  async episodes(id) {
+    const jwId = String(id || '').trim();
+    if (!/^[a-z]{1,4}\d{1,12}$/i.test(jwId)) return [];
+    const { country, language } = this.locale();
+    return this.cached(`ep:${country}:${language}:${jwId}`, async () => {
+      const data = await this.gql(EPISODES, { id: jwId, country, language });
+      const out = [];
+      for (const s of data?.node?.seasons || []) {
+        const sNum = Number(s?.content?.seasonNumber);
+        for (const ep of s?.episodes || []) {
+          const c = ep?.content;
+          const sn = Number(c?.seasonNumber) || sNum;
+          const en = Number(c?.episodeNumber);
+          if (sn > 0 && en > 0) out.push({ season: sn, episode: en, title: c?.title || '' });
+        }
+      }
+      return out;
+    });
   }
 
   // technicalName -> shortName (kod, po którym filtruje JustWatch, np. netflix -> nfx).

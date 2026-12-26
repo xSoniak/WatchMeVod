@@ -22,7 +22,9 @@ Bez przeklikiwania kolejnych platform – na Linuxa, Android TV / Google TV, tel
 - **Logo i ikona w panelu:** uruchomiony z AppImage WatchMeVod sam zapisuje `watchmevod.desktop` i ikonę
   w `~/.local/share` – na Waylandzie panel bierze ikonę okna właśnie stamtąd.
 - **Gdzie obejrzę:** wyszukiwarka korzystająca z publicznych danych [JustWatch](https://www.justwatch.com/),
-  bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K).
+  bez klucza i bez konta. Pokazuje abonament, wypożyczenie, kupno i kina w Twoim regionie, z jakością (SD/HD/4K)
+  oraz oceną IMDb w prawym górnym rogu karty. W przypadku serialu kliknięcie oceny otwiera kolorową siatkę ocen
+  wszystkich odcinków (oficjalne zbiory IMDb przez serwer synchronizacji lub zapasowo TVMaze bez serwera).
   Kliknięcie serwisu otwiera **od razu stronę tego filmu** w serwisie.
 - **Logotypy serwisów** pobierane na Twój komputer (z JustWatch albo z własnego folderu lub adresu). Kod ich nie zawiera.
 - **Blokowanie reklam na YouTube** wbudowane i domyślnie włączone: filtry uBlock Origin / EasyList

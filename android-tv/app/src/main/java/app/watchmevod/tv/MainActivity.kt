@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
                             onWithLibrary = app::setWithLibrary,
                             onOpen = app::openProvider,
                             onOpenLib = app::openLibrary,
+                            onEpisodes = app::openEpisodes,
+                            onCloseEpisodes = app::closeEpisodes,
                             onNav = app::show,
                         )
                         Screen.SETTINGS -> SettingsScreen(
