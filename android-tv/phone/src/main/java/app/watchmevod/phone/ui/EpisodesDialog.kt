@@ -82,16 +82,17 @@ private fun fmtVotes(votes: Int): String =
     if (votes > 0) NumberFormat.getIntegerInstance().format(votes) else ""
 
 @Composable
-internal fun ImdbBadge(t: Title, onEpisodes: (Title) -> Unit) {
+internal fun ImdbBadge(t: Title, onEpisodes: ((Title) -> Unit)?) {
     val hasScore = (t.imdb ?: 0.0) > 0.0
-    val clickable = t.isShow && t.imdbId != null
-    if (!hasScore && !clickable) return
+    val showEpisodes = t.isShow && t.imdbId != null
+    val clickable = showEpisodes && onEpisodes != null
+    if (!hasScore && !showEpisodes) return
     val shape = RoundedCornerShape(10.dp)
     Column(
         modifier = Modifier
             .clip(shape)
-            .background(ImdbGold.copy(alpha = if (clickable) .16f else .11f))
-            .border(1.dp, ImdbGold.copy(alpha = if (clickable) .55f else .32f), shape)
+            .background(ImdbGold.copy(alpha = if (showEpisodes) .16f else .11f))
+            .border(1.dp, ImdbGold.copy(alpha = if (showEpisodes) .55f else .32f), shape)
             .then(if (clickable) Modifier.clickable { onEpisodes(t) } else Modifier)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.End,
@@ -102,7 +103,7 @@ internal fun ImdbBadge(t: Title, onEpisodes: (Title) -> Unit) {
             Text(fmtImdb(t.imdb), fontSize = 13.sp, color = Wmv.text, fontWeight = FontWeight.Bold)
         }
         Text(
-            if (clickable) tr("Episodes") + " ▸" else "IMDb",
+            if (showEpisodes) tr("Episodes") + " ▸" else "IMDb",
             fontSize = 9.sp,
             color = ImdbGold,
             fontWeight = FontWeight.SemiBold,

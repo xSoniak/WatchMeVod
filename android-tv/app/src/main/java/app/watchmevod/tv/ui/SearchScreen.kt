@@ -85,7 +85,6 @@ fun SearchScreen(
     onOpen: (Title, Provider) -> Unit,
     onOpenLib: (LibItem) -> Unit,
     onEpisodes: (Title) -> Unit,
-    onCloseEpisodes: () -> Unit,
     onNav: (Screen) -> Unit,
 ) {
     val results = view.rows
@@ -205,7 +204,6 @@ fun SearchScreen(
     LaunchedEffect(s.loading, results.firstOrNull()?.first?.id, view.libOnly.size) {
         if (!s.loading && (results.isNotEmpty() || view.libOnly.isNotEmpty())) { open = null; runCatching { firstCard.requestFocus() } }
     }
-    state.episodes?.let { TvEpisodesDialog(it, onDismiss = onCloseEpisodes) }
 }
 
 /** Karta wyniku jako jeden element dla pilota: ramka przy fokusie, OK odsłania pastylki serwisów. */

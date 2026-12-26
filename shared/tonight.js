@@ -37,8 +37,10 @@ const MONETIZATION = { flatrate: 'FLATRATE', free: 'FREE', ads: 'ADS', rent: 'RE
 const NODE = `id objectType
       content(country: $country, language: $language) {
         title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
-        scoring { imdbScore }
+        scoring { imdbScore imdbVotes }
+        externalIds { imdbId }
       }
+      ... on Show { totalSeasonCount }
       en: content(country: $country, language: "en") { shortDescription }
       offers(country: $country, platform: WEB, filter: $offers) {
         monetizationType presentationType standardWebURL

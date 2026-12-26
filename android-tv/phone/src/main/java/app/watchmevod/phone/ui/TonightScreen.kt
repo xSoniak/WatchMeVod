@@ -96,6 +96,7 @@ class TonightActions(
     val open: (TonightCard) -> Unit,
     /** Klucz pary (te same tytuły i kryteria co obecna talia = „Pokaż inne propozycje”). */
     val pairKey: (Title?, Title?, TonightFilter) -> String? = { _, _, _ -> null },
+    val episodes: (Title) -> Unit = {},
 )
 
 @Composable
@@ -363,7 +364,7 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
                         },
                     ),
             ) {
-                CardBody(state, top, Modifier.fillMaxSize())
+                CardBody(state, top, Modifier.fillMaxSize(), a.episodes)
             }
             if (back) {
                 // Poprzednia karta: wjeżdża z lewej za palcem, lekko przechylona, z etykietą „‹ Poprzednia”.
@@ -402,7 +403,7 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions) {
 }
 
 @Composable
-private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
+private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier, onEpisodes: ((Title) -> Unit)? = null) {
     val x = card.title
     Column(modifier.padding(14.dp)) {
         // IntrinsicSize.Min: bez tego kolumna z wagą rozciągała wiersz na całą kartę i opis wypadał poza nią.
@@ -411,15 +412,23 @@ private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
             else Spacer(Modifier.width(120.dp).height(180.dp).background(Wmv.navy3, RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                if (card.both) {
-                    Text(
-                        tr("Suits you both"),
-                        Modifier.background(Wmv.violet, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
-                        fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                    )
-                    Gap(6)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        if (card.both) {
+                            Text(
+                                tr("Suits you both"),
+                                Modifier.background(Wmv.violet, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+                                fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            )
+                            Gap(6)
+                        }
+                        Text(x.title, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, color = Wmv.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
+                    if ((x.imdb ?: 0.0) > 0.0 || (x.isShow && x.imdbId != null)) {
+                        Spacer(Modifier.width(8.dp))
+                        ImdbBadge(x, onEpisodes)
+                    }
                 }
-                Text(x.title, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, color = Wmv.text, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 Gap(4)
                 Text(meta(x), fontSize = 13.sp, color = Wmv.muted)
                 Spacer(Modifier.weight(1f))
@@ -444,11 +453,10 @@ private fun CardBody(state: UiState, card: TonightCard, modifier: Modifier) {
     }
 }
 
-/** „IMDb 7.5 · 2010 · Film · Komedia, Dramat · 1 h 58 min”. */
+/** „2010 · Film · Komedia, Dramat · 1 h 58 min”. */
 internal fun meta(x: Title): String {
     val genres = x.genres.mapNotNull { g -> Tonight.GENRES.firstOrNull { it.first == g }?.second?.let { tr(it) } }.take(3)
     val parts = listOfNotNull(
-        x.imdb?.let { "IMDb " + String.format(java.util.Locale.ROOT, "%.1f", it) },
         x.year.ifEmpty { null },
         if (x.isShow) tr("Series") else tr("Movie"),
         genres.joinToString(", ").ifEmpty { null },

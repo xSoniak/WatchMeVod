@@ -82,6 +82,7 @@ class TonightActions(
     val index: (Int) -> Unit,
     val open: (TonightCard) -> Unit,
     val pairKey: (Title?, Title?, TonightFilter) -> String? = { _, _, _ -> null },
+    val episodes: (Title) -> Unit = {},
 )
 
 @Composable
@@ -292,10 +293,18 @@ private fun Deck(state: UiState, t: TonightState, a: TonightActions, topCard: Fo
                 if (card != null) TopCard(state, card, idx, t.deck.size, a, if (idx == i) topCard else remember { FocusRequester() })
             }
         }
-        Text(
-            "${i + 1} / ${t.deck.size}  ·  " + tr("OK – watch · → next · ← previous"),
-            Modifier.padding(top = 6.dp), fontSize = 14.sp, color = Wmv.muted,
-        )
+        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "${i + 1} / ${t.deck.size}  ·  " + tr("OK – watch · → next · ← previous"),
+                fontSize = 14.sp, color = Wmv.muted,
+            )
+            val topTitle = t.deck.getOrNull(i)?.title
+            if (topTitle != null && topTitle.isShow && topTitle.imdbId != null) {
+                Spacer(Modifier.width(16.dp))
+                val sc = topTitle.imdb?.let { "★ ${fmtImdb(it)} · " }.orEmpty()
+                Pill(sc + tr("Episodes"), { a.episodes(topTitle) })
+            }
+        }
     }
 }
 
@@ -332,15 +341,23 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
             else Spacer(Modifier.width(180.dp).height(272.dp).background(Wmv.navy3, RoundedCornerShape(14.dp)))
             Spacer(Modifier.width(18.dp))
             Column(Modifier.weight(1f)) {
-                if (card.both) {
-                    Text(
-                        tr("Suits you both"),
-                        Modifier.background(Wmv.violet, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
-                        fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
-                    )
-                    Spacer(Modifier.height(6.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f)) {
+                        if (card.both) {
+                            Text(
+                                tr("Suits you both"),
+                                Modifier.background(Wmv.violet, RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 3.dp),
+                                fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color.White,
+                            )
+                            Spacer(Modifier.height(6.dp))
+                        }
+                        Text(x.title, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if ((x.imdb ?: 0.0) > 0.0 || (x.isShow && x.imdbId != null)) {
+                        Spacer(Modifier.width(10.dp))
+                        TvImdbBadge(x, opened = false, onEpisodes = {})
+                    }
                 }
-                Text(x.title, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(meta(x), fontSize = 14.sp, color = Wmv.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(8.dp))
                 Text(x.overviewText, fontSize = 15.sp, color = Wmv.text.copy(alpha = .85f), maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -361,11 +378,10 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
     }
 }
 
-/** „IMDb 7.5 · 2010 · Film · Komedia, Dramat · 1 h 58 min”. */
+/** „2010 · Film · Komedia, Dramat · 1 h 58 min”. */
 internal fun meta(x: Title): String {
     val genres = x.genres.mapNotNull { g -> Tonight.GENRES.firstOrNull { it.first == g }?.second?.let { tr(it) } }.take(3)
     val parts = listOfNotNull(
-        x.imdb?.let { "IMDb " + String.format(java.util.Locale.ROOT, "%.1f", it) },
         x.year.ifEmpty { null },
         if (x.isShow) tr("Series") else tr("Movie"),
         genres.joinToString(", ").ifEmpty { null },

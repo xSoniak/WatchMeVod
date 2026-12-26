@@ -266,8 +266,10 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
             id objectType
             content(country: ${'$'}country, language: ${'$'}language) {
               title originalTitle originalReleaseYear fullPath posterUrl shortDescription runtime genres { shortName }
-              scoring { imdbScore }
+              scoring { imdbScore imdbVotes }
+              externalIds { imdbId }
             }
+            ... on Show { totalSeasonCount }
             en: content(country: ${'$'}country, language: "en") { shortDescription }
             offers(country: ${'$'}country, platform: WEB, filter: ${'$'}offers) {
               monetizationType presentationType standardWebURL

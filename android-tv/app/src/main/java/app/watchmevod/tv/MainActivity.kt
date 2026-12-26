@@ -24,6 +24,7 @@ import app.watchmevod.tv.ui.SettingsScreen
 import app.watchmevod.tv.ui.StartScreen
 import app.watchmevod.tv.ui.TonightActions
 import app.watchmevod.tv.ui.TonightScreen
+import app.watchmevod.tv.ui.TvEpisodesDialog
 import app.watchmevod.tv.ui.Wmv
 import app.watchmevod.tv.ui.WmvTheme
 
@@ -57,7 +58,7 @@ class MainActivity : ComponentActivity() {
                                 mode = app::tonightMode, filter = app::tonightFilter, draw = app::tonightDraw,
                                 query = app::tonightQuery, suggest = app::tonightSuggest, pick = app::tonightPick,
                                 pair = app::tonightPair, index = app::tonightIndex, open = app::openTonight,
-                                pairKey = app::pairKey,
+                                pairKey = app::pairKey, episodes = app::openEpisodes,
                             ),
                             onNav = app::show,
                         )
@@ -72,7 +73,6 @@ class MainActivity : ComponentActivity() {
                             onOpen = app::openProvider,
                             onOpenLib = app::openLibrary,
                             onEpisodes = app::openEpisodes,
-                            onCloseEpisodes = app::closeEpisodes,
                             onNav = app::show,
                         )
                         Screen.SETTINGS -> SettingsScreen(
@@ -93,6 +93,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     MessageBar(state.message)
+                    state.episodes?.let { TvEpisodesDialog(it, onDismiss = app::closeEpisodes) }
                 }
             }
         }

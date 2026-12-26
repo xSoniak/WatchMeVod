@@ -865,7 +865,11 @@ function imdbBadge(r) {
   if (clickable) {
     node.type = 'button';
     node.title = t('Episode ratings');
-    node.onclick = () => openEpisodesDialog(r);
+    node.onclick = (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      openEpisodesDialog(r);
+    };
   }
   const top = el('span', 'imdb-top');
   top.append(el('span', 'imdb-star', '★'), el('span', 'imdb-val', hasScore ? fmtScore(r.imdb) : '—'));
@@ -1090,21 +1094,34 @@ function tnCard(c, i) {
   const svc = c.offer?.serviceId && services[c.offer.serviceId];
   const url = c.offer?.url || (svc && searchUrlOf(svc, r.title));
   const top = i === TN.index;
-  const card = el(top && url ? 'a' : 'div', 'tn-card' + (top ? ' top' : ''));
+  const card = el('div', 'tn-card' + (top ? ' top' : ''));
   card.style.setProperty('--k', String(i - TN.index));
-  if (top && url) extLink(card, url);
-  if (!top) card.onclick = () => tnGo(i);
+  const openCard = () => {
+    if (url && /^https?:\/\//i.test(url)) window.open(url, '_blank', 'noopener,noreferrer');
+  };
+  if (top && url) {
+    card.setAttribute('role', 'link');
+    card.onclick = (e) => { if (!e.target.closest('.imdb-badge')) openCard(); };
+  } else if (!top) {
+    card.onclick = () => tnGo(i);
+  }
   if (top) {
     card.tabIndex = 0;
     card.onkeydown = (e) => {
+      if (e.target !== card) return;
       const to = TN.index + (e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0);
       if (to !== TN.index && to >= 0 && to < TN.deck.length) { e.preventDefault(); tnGo(to); }
+      else if (e.key === 'Enter' && url) { e.preventDefault(); openCard(); }
     };
   }
   const genre = (g) => { const n = TN.opts?.genres.find(([k]) => k === g)?.[1]; return n ? t(n) : null; };
   const body = el('div', 'body');
   if (c.both) body.append(el('span', 'tn-both', t('Suits you both')));
-  body.append(el('h3', null, r.title), el('div', 'sub', [r.imdb ? `IMDb ${Number(r.imdb).toFixed(1)}` : '', r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
+  const head = el('div', 'rhead');
+  head.append(el('h3', null, r.title));
+  const badge = imdbBadge(r);
+  if (badge) head.append(badge);
+  body.append(head, el('div', 'sub', [r.year, r.type === 'tv' ? t('series') : t('movie'), r.runtime ? `${r.runtime} min` : '',
     ...(r.genres || []).slice(0, 3).map(genre)].filter(Boolean).join(' · ')));
   const ov = r.overview || (r.overviewForeign ? t('No description in the chosen language.') : '');
   if (ov) body.append(el('p', 'overview', ov));

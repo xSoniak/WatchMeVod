@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.watchmevod.core.AppState
 import app.watchmevod.core.I18n
+import app.watchmevod.phone.ui.EpisodesDialog
 import app.watchmevod.core.LocalNetworkGate
 import app.watchmevod.core.Screen
 import app.watchmevod.phone.ui.MessageBar
@@ -95,7 +96,7 @@ class MainActivity : ComponentActivity() {
                                     mode = app::tonightMode, filter = app::tonightFilter, draw = app::tonightDraw,
                                     query = app::tonightQuery, suggest = app::tonightSuggest, pick = app::tonightPick,
                                     pair = app::tonightPair, index = app::tonightIndex, open = app::openTonight,
-                                    pairKey = app::pairKey,
+                                    pairKey = app::pairKey, episodes = app::openEpisodes,
                                 ),
                             )
                             Screen.SEARCH -> SearchScreen(
@@ -107,7 +108,6 @@ class MainActivity : ComponentActivity() {
                                 onOpen = app::openProvider,
                                 onOpenLib = app::openLibrary,
                                 onEpisodes = app::openEpisodes,
-                                onCloseEpisodes = app::closeEpisodes,
                             )
                             Screen.SETTINGS -> SettingsScreen(
                                 state, padding,
@@ -137,6 +137,7 @@ class MainActivity : ComponentActivity() {
                         MessageBar(state.message, Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                         NavPill(state.screen, app::show)
                     }
+                    state.episodes?.let { EpisodesDialog(it, onDismiss = app::closeEpisodes) }
                 }
             }
         }

@@ -75,7 +75,6 @@ fun SearchScreen(
     onOpen: (Title, Provider) -> Unit,
     onOpenLib: (LibItem) -> Unit,
     onEpisodes: (Title) -> Unit,
-    onCloseEpisodes: () -> Unit,
 ) {
     val s = state.search
     val field = remember { FocusRequester() }
@@ -147,7 +146,6 @@ fun SearchScreen(
     }
     // Pierwsze wejście w wyszukiwarkę: od razu klawiatura.
     LaunchedEffect(Unit) { if (!s.searched) runCatching { field.requestFocus(); keyboard?.show() } }
-    state.episodes?.let { EpisodesDialog(it, onDismiss = onCloseEpisodes) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
