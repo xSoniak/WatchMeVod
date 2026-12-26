@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -266,64 +267,90 @@ fun TvEpisodesDialog(epState: EpisodesDialogState, onDismiss: () -> Unit) {
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                             )
 
+                            // Przy ciągłej numeracji między sezonami (np. One Piece, Klan) układamy wiersze po pozycji
+                            // w sezonie i wirtualizujemy je przez LazyColumn, żeby nie tworzyć tysięcy komórek naraz.
                             val maxEp = remember(seasons) { seasons.maxOf { s -> s.episodes.maxOf { it.episode } } }
-                            val maps = remember(seasons) { seasons.map { s -> s.episodes.associateBy { it.episode } } }
+                            val maxLen = remember(seasons) { seasons.maxOf { it.episodes.size } }
+                            val continuous = remember(seasons) {
+                                seasons.any { it.episodes.first().episode > 20 } || (maxEp > 60 && maxEp > maxLen * 2)
+                            }
+                            val rowCount = if (continuous) maxLen else maxEp
+                            val maps = remember(seasons, continuous) {
+                                if (continuous) emptyList() else seasons.map { s -> s.episodes.associateBy { it.episode } }
+                            }
+                            val firstPos = remember(seasons, continuous) {
+                                var found: Pair<Int, Int>? = null
+                                outer@ for (r in 0 until rowCount) {
+                                    for (si in seasons.indices) {
+                                        val ep = if (continuous) seasons[si].episodes.getOrNull(r) else maps[si][r + 1]
+                                        if (ep != null) { found = r to si; break@outer }
+                                    }
+                                }
+                                found
+                            }
                             val hScroll = rememberScrollState()
-                            val vScroll = rememberScrollState()
-                            var firstPlaced = false
 
-                            Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(vScroll)) {
-                                Row(Modifier.fillMaxWidth()) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                        Box(Modifier.width(38.dp).height(26.dp))
-                                        for (en in 1..maxEp) {
-                                            Box(Modifier.width(38.dp).height(36.dp), contentAlignment = Alignment.CenterEnd) {
-                                                Text("E$en", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Wmv.muted, modifier = Modifier.padding(end = 8.dp))
-                                            }
+                            // Przyklejony nagłówek sezonów S1..Sn (wspólne przewijanie poziome z wierszami).
+                            Row(Modifier.fillMaxWidth()) {
+                                Box(Modifier.width(42.dp).height(26.dp))
+                                Row(
+                                    Modifier.weight(1f).horizontalScroll(hScroll),
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    for (s in seasons) {
+                                        Box(Modifier.width(54.dp).height(26.dp), contentAlignment = Alignment.Center) {
+                                            Text("S${s.season}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Wmv.muted)
                                         }
                                     }
-                                    Row(
-                                        Modifier.weight(1f).horizontalScroll(hScroll),
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        seasons.forEachIndexed { si, s ->
-                                            Column(
-                                                verticalArrangement = Arrangement.spacedBy(5.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                            ) {
-                                                Box(Modifier.width(54.dp).height(26.dp), contentAlignment = Alignment.Center) {
-                                                    Text("S${s.season}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Wmv.muted)
-                                                }
-                                                val epMap = maps[si]
-                                                for (en in 1..maxEp) {
-                                                    val ep = epMap[en]
-                                                    if (ep != null) {
-                                                        val (bg, fg) = tierColors(ep.rating)
-                                                        val isFirst = !firstPlaced
-                                                        if (isFirst) firstPlaced = true
-                                                        Surface(
-                                                            onClick = { selected = s.season to ep },
-                                                            modifier = (if (isFirst) Modifier.focusRequester(firstCell) else Modifier)
-                                                                .width(54.dp)
-                                                                .height(36.dp)
-                                                                .onFocusChanged { if (it.isFocused) selected = s.season to ep },
-                                                            shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(7.dp)),
-                                                            colors = ClickableSurfaceDefaults.colors(
-                                                                containerColor = bg, contentColor = fg,
-                                                                focusedContainerColor = bg, focusedContentColor = fg,
-                                                            ),
-                                                            border = ClickableSurfaceDefaults.border(
-                                                                focusedBorder = Border(BorderStroke(3.dp, Color.White)),
-                                                            ),
-                                                            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
-                                                        ) {
-                                                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                                                Text(fmtImdb(ep.rating), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = fg)
-                                                            }
+                                }
+                            }
+
+                            LazyColumn(
+                                Modifier.weight(1f).fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                items(rowCount, key = { it }) { r ->
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(Modifier.width(42.dp).height(36.dp), contentAlignment = Alignment.CenterEnd) {
+                                            Text(
+                                                if (continuous) "#${r + 1}" else "E${r + 1}",
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = Wmv.muted,
+                                                modifier = Modifier.padding(end = 8.dp),
+                                            )
+                                        }
+                                        Row(
+                                            Modifier.weight(1f).horizontalScroll(hScroll),
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                        ) {
+                                            seasons.forEachIndexed { si, s ->
+                                                val ep = if (continuous) s.episodes.getOrNull(r) else maps[si][r + 1]
+                                                if (ep != null) {
+                                                    val (bg, fg) = tierColors(ep.rating)
+                                                    val isFirst = firstPos?.first == r && firstPos.second == si
+                                                    Surface(
+                                                        onClick = { selected = s.season to ep },
+                                                        modifier = (if (isFirst) Modifier.focusRequester(firstCell) else Modifier)
+                                                            .width(54.dp)
+                                                            .height(36.dp)
+                                                            .onFocusChanged { if (it.isFocused) selected = s.season to ep },
+                                                        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(7.dp)),
+                                                        colors = ClickableSurfaceDefaults.colors(
+                                                            containerColor = bg, contentColor = fg,
+                                                            focusedContainerColor = bg, focusedContentColor = fg,
+                                                        ),
+                                                        border = ClickableSurfaceDefaults.border(
+                                                            focusedBorder = Border(BorderStroke(3.dp, Color.White)),
+                                                        ),
+                                                        scale = ClickableSurfaceDefaults.scale(focusedScale = 1.1f),
+                                                    ) {
+                                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                                            Text(fmtImdb(ep.rating), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = fg)
                                                         }
-                                                    } else {
-                                                        Spacer(Modifier.width(54.dp).height(36.dp))
                                                     }
+                                                } else {
+                                                    Spacer(Modifier.width(54.dp).height(36.dp))
                                                 }
                                             }
                                         }

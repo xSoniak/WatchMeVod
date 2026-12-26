@@ -63,7 +63,7 @@ class JustWatchException(message: String) : Exception(message)
  */
 class JustWatch(private val http: OkHttpClient, private val services: () -> List<Service>) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = HashMap<String, Pair<Long, Any>>()
+    private val cache = LinkedHashMap<String, Pair<Long, Any>>()
 
     suspend fun search(query: String, country: String, language: String): List<Title> {
         val q = query.trim()
@@ -185,7 +185,11 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
     private suspend fun <T : Any> cached(key: String, block: suspend () -> T): T {
         synchronized(cache) { cache[key] }?.let { (at, v) -> if (System.currentTimeMillis() - at < TTL) return v as T }
         val v = block()
-        synchronized(cache) { cache[key] = System.currentTimeMillis() to v }
+        synchronized(cache) {
+            cache.remove(key)
+            while (cache.size >= MAX_CACHE) cache.remove(cache.entries.first().key)
+            cache[key] = System.currentTimeMillis() to v
+        }
         return v
     }
 
@@ -261,6 +265,7 @@ class JustWatch(private val http: OkHttpClient, private val services: () -> List
 
         private val IMDB_RE = Regex("^tt\\d{5,10}$", RegexOption.IGNORE_CASE)
         private val JW_ID_RE = Regex("^[a-z]{1,4}\\d{1,12}$", RegexOption.IGNORE_CASE)
+        private const val MAX_CACHE = 400
 
         private val NODE = """
             id objectType

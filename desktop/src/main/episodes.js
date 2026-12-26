@@ -6,6 +6,7 @@
 'use strict';
 
 const TTL = 6 * 3600e3;
+const MAX_CACHE = 200;
 const TVMAZE = 'https://api.tvmaze.com';
 const IMDB_RE = /^tt\d{5,10}$/i;
 
@@ -41,6 +42,8 @@ class Episodes {
       }
     }
     if (!data) data = await this.fromTvMaze(id, jwId);
+    this.cache.delete(key);
+    if (this.cache.size >= MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(key, { at: Date.now(), data });
     return data;
   }

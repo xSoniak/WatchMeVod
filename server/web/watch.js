@@ -918,6 +918,7 @@ function renderEpisodesDialog(item, data) {
     sc.append(el('span', 'imdb-star', '★'), el('strong', null, fmtScore(item.imdb)), el('span', 'muted small', item.imdbVotes ? ` (${fmtVotes(item.imdbVotes)})` : ' IMDb'));
     titleWrap.append(sc);
   }
+  titleWrap.append(el('div', 'muted small ep-src', t('Ratings: {source}', { source: data?.source === 'tvmaze' ? 'TVMaze' : 'IMDb' })));
   head.append(titleWrap);
   side.append(head);
 
@@ -963,17 +964,18 @@ function renderEpisodesDialog(item, data) {
   const detail = el('div', 'ep-detail muted', t('Select an episode to see details.'));
   main.append(detail);
 
+  // Przy ciągłej numeracji między sezonami (np. One Piece, Klan) układamy wiersze po pozycji w sezonie,
+  // zamiast tworzyć tysiące pustych wierszy do maksymalnego numeru odcinka.
   const maxEp = Math.max(...seasons.map((s) => Math.max(...s.episodes.map((e) => e.episode))));
-  const gridWrap = el('div', 'ep-grid-wrap');
-  const table = el('table', 'ep-table');
-  const thead = el('thead');
-  const hrow = el('tr');
-  hrow.append(el('th', 'ep-corner', ''));
-  for (const s of seasons) hrow.append(el('th', 'ep-sh', `S${s.season}`));
-  thead.append(hrow);
-  table.append(thead);
+  const maxLen = Math.max(...seasons.map((s) => s.episodes.length));
+  const continuous = seasons.some((s) => s.episodes[0].episode > 20) || (maxEp > 60 && maxEp > maxLen * 2);
+  const totalRows = continuous ? maxLen : maxEp;
+  const byMap = continuous ? null : seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  const PAGE = 100;
+  const pages = Math.ceil(totalRows / PAGE);
+  let page = 0;
 
-  const byMap = seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  const gridWrap = el('div', 'ep-grid-wrap');
   let activeCell = null;
   const showDetail = (sNum, ep, cell) => {
     if (activeCell) activeCell.classList.remove('active');
@@ -983,28 +985,64 @@ function renderEpisodesDialog(item, data) {
     detail.textContent = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` · ★ ${fmtScore(ep.rating)}` : ''}${ep.votes ? ` (${t('{n} votes', { n: fmtVotes(ep.votes) })})` : ''}`;
   };
 
-  const tbody = el('tbody');
-  for (let en = 1; en <= maxEp; en++) {
-    const tr = el('tr');
-    tr.append(el('th', 'ep-eh', `E${en}`));
-    for (let si = 0; si < seasons.length; si++) {
-      const td = el('td');
-      const ep = byMap[si].get(en);
-      if (ep) {
-        const sNum = seasons[si].season;
-        const btn = el('button', `ep-cell ep-c-${epTier(ep.rating)}`, fmtScore(ep.rating));
-        btn.type = 'button';
-        btn.title = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`;
-        btn.onclick = () => showDetail(sNum, ep, btn);
-        btn.onmouseenter = () => showDetail(sNum, ep, btn);
-        td.append(btn);
+  const renderPage = () => {
+    const from = page * PAGE;
+    const to = Math.min(totalRows, from + PAGE);
+    activeCell = null;
+    const table = el('table', 'ep-table');
+    const thead = el('thead');
+    const hrow = el('tr');
+    hrow.append(el('th', 'ep-corner', ''));
+    for (const s of seasons) hrow.append(el('th', 'ep-sh', `S${s.season}`));
+    thead.append(hrow);
+    table.append(thead);
+
+    const tbody = el('tbody');
+    for (let r = from; r < to; r++) {
+      const tr = el('tr');
+      tr.append(el('th', 'ep-eh', continuous ? `#${r + 1}` : `E${r + 1}`));
+      for (let si = 0; si < seasons.length; si++) {
+        const td = el('td');
+        const ep = continuous ? seasons[si].episodes[r] : byMap[si].get(r + 1);
+        if (ep) {
+          const sNum = seasons[si].season;
+          const btn = el('button', `ep-cell ep-c-${epTier(ep.rating)}`, fmtScore(ep.rating));
+          btn.type = 'button';
+          btn.title = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`;
+          btn.onclick = () => showDetail(sNum, ep, btn);
+          btn.onmouseenter = () => showDetail(sNum, ep, btn);
+          td.append(btn);
+        }
+        tr.append(td);
       }
-      tr.append(td);
+      tbody.append(tr);
     }
-    tbody.append(tr);
+    table.append(tbody);
+    gridWrap.textContent = '';
+    gridWrap.append(table);
+    gridWrap.scrollTop = 0;
+  };
+
+  if (pages > 1) {
+    const pager = el('div', 'ep-pages');
+    const prefix = continuous ? '#' : 'E';
+    const btns = [];
+    for (let p = 0; p < pages; p++) {
+      const a = p * PAGE + 1;
+      const b = Math.min(totalRows, (p + 1) * PAGE);
+      const btn = el('button', 'ghost' + (p === 0 ? ' on' : ''), `${prefix}${a}–${b}`);
+      btn.type = 'button';
+      btn.onclick = () => {
+        page = p;
+        for (let k = 0; k < btns.length; k++) btns[k].classList.toggle('on', k === p);
+        renderPage();
+      };
+      btns.push(btn);
+      pager.append(btn);
+    }
+    main.append(pager);
   }
-  table.append(tbody);
-  gridWrap.append(table);
+  renderPage();
   main.append(gridWrap);
   box.append(side, main);
 }

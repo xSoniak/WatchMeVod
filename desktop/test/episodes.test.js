@@ -52,3 +52,17 @@ test('Episodes: bez serwera używa TVMaze i polskich tytułów z JustWatch', asy
     ],
   }]);
 });
+
+test('Episodes: pamięć podręczna nie rośnie powyżej limitu 200 wpisów', async () => {
+  const cloud = {
+    loggedIn: true,
+    async call() {
+      return { source: 'imdb', imdbId: 'tt0000001', seasons: [] };
+    },
+  };
+  const ep = new Episodes({ cloud, justwatch: null, getSettings: () => ({ region: 'PL', language: 'pl-PL' }) });
+  for (let i = 1; i <= 215; i++) {
+    await ep.get({ imdbId: `tt${String(i).padStart(7, '0')}` });
+  }
+  assert.equal(ep.cache.size, 200);
+});

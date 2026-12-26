@@ -57,7 +57,11 @@
   }
   document.addEventListener('keydown', onCardKey, true);
   // Fokus poza otwartą kartą (strzałka na inną kartę, pole wyszukiwania) zamyka ją.
-  document.addEventListener('focusin', (e) => closeCards(e.target.closest?.('.result.open') || null));
+  // Otwarcie okna modalnego (np. siatki odcinków) nie zamyka karty pod spodem, żeby po powrocie fokus został na niej.
+  document.addEventListener('focusin', (e) => {
+    if (e.target.closest?.('.modal:not([hidden])')) return;
+    closeCards(e.target.closest?.('.result.open') || null);
+  });
 
   function center(r) {
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -144,8 +148,9 @@
   let lastAxis = 0;
   function key(k) {
     const el = document.activeElement || document.body;
-    el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
-    if (k === 'Enter' && el !== document.body) el.click();
+    const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+    el.dispatchEvent(ev);
+    if (k === 'Enter' && !ev.defaultPrevented && el !== document.body) el.click();
   }
   let padRaf = 0;
   function poll() {
@@ -158,18 +163,14 @@
         for (const [i, k] of Object.entries(map)) {
           const down = !!gp.buttons[i]?.pressed;
           const id = gp.index + ':' + i;
-          if (down && !pressed.get(id)) {
-            if (k === 'Enter') key('Enter');
-            else if (k.startsWith('Arrow')) move(KEYS[k]);
-            else key(k);
-          }
+          if (down && !pressed.get(id)) key(k);
           pressed.set(id, down);
         }
         const [x, y] = gp.axes;
         const now = performance.now();
         if (now - lastAxis > 220) {
-          if (Math.abs(x) > 0.6) { move(x > 0 ? 'right' : 'left'); lastAxis = now; }
-          else if (Math.abs(y) > 0.6) { move(y > 0 ? 'down' : 'up'); lastAxis = now; }
+          if (Math.abs(x) > 0.6) { key(x > 0 ? 'ArrowRight' : 'ArrowLeft'); lastAxis = now; }
+          else if (Math.abs(y) > 0.6) { key(y > 0 ? 'ArrowDown' : 'ArrowUp'); lastAxis = now; }
         }
       }
     }

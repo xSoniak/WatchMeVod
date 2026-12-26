@@ -274,7 +274,7 @@ private fun ResultCard(
                             )
                             val hint = when {
                                 opened -> tr("Back – return to the list")
-                                focused && hasChoice -> tr("OK – choose a service")
+                                focused && hasChoice -> if (!hasOffers && hasEpisodes) tr("OK – episode ratings") else tr("OK – choose a service")
                                 else -> null
                             }
                             if (hint != null) {

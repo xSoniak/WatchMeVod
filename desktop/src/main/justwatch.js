@@ -19,6 +19,7 @@ const translate = loadShared('translate.js');
 const API = 'https://apis.justwatch.com/graphql';
 const IMG = 'https://images.justwatch.com';
 const TTL = 6 * 3600e3;
+const MAX_CACHE = 400;
 
 const SEARCH = `query WmvSearch($filter: TitleFilter!, $country: Country!, $language: Language!, $first: Int!, $offers: OfferFilter!) {
   popularTitles(country: $country, filter: $filter, first: $first, sortBy: POPULAR, sortRandomSeed: 0) {
@@ -119,6 +120,8 @@ class JustWatch {
     const hit = this.cache.get(key);
     if (hit && Date.now() - hit.at < TTL) return hit.data;
     const data = await fn();
+    this.cache.delete(key);
+    if (this.cache.size >= MAX_CACHE) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(key, { at: Date.now(), data });
     return data;
   }

@@ -433,3 +433,21 @@ test('oceny odcinków IMDb: indeks binarny i łączenie z tytułami JustWatch', 
   assert.equal(hit.episodes.length, 3);
   assert.equal(hit.episodes[2].rating, 10);
 });
+
+test('ImdbEpisodes: zerwany strumień podczas pobierania zwraca błąd zamiast wywalać proces', async (t) => {
+  const { Readable } = require('node:stream');
+  const { ImdbEpisodes } = require('../src/imdb-episodes');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wmv-imdb-err-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const broken = new Readable({
+    read() {
+      this.destroy(new Error('stream reset'));
+    },
+  });
+  const db = new ImdbEpisodes({
+    dataDir: dir,
+    fetchImpl: async () => ({ ok: true, status: 200, body: broken }),
+  });
+  await assert.rejects(() => db.get('tt0903747'), /stream reset/);
+  assert.equal(fs.readdirSync(dir).length, 0);
+});

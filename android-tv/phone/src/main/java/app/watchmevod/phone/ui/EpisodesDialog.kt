@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.CircularProgressIndicator
@@ -220,71 +220,90 @@ fun EpisodesDialog(epState: EpisodesDialogState, onDismiss: () -> Unit) {
                         )
                         Spacer(Modifier.height(8.dp))
 
+                        // Przy ciągłej numeracji między sezonami (np. One Piece, Klan) układamy wiersze po pozycji
+                        // w sezonie i wirtualizujemy je przez LazyColumn, żeby nie tworzyć tysięcy komórek naraz.
                         val maxEp = remember(seasons) { seasons.maxOf { s -> s.episodes.maxOf { it.episode } } }
-                        val maps = remember(seasons) { seasons.map { s -> s.episodes.associateBy { it.episode } } }
+                        val maxLen = remember(seasons) { seasons.maxOf { it.episodes.size } }
+                        val continuous = remember(seasons) {
+                            seasons.any { it.episodes.first().episode > 20 } || (maxEp > 60 && maxEp > maxLen * 2)
+                        }
+                        val rowCount = if (continuous) maxLen else maxEp
+                        val maps = remember(seasons, continuous) {
+                            if (continuous) emptyList() else seasons.map { s -> s.episodes.associateBy { it.episode } }
+                        }
                         val rated = remember(seasons) {
                             seasons.flatMap { s -> s.episodes.mapNotNull { e -> if (e.rating != null) s.season to e else null } }
                         }
                         val hScroll = rememberScrollState()
-                        val vScroll = rememberScrollState()
 
-                        Column(Modifier.weight(1f).verticalScroll(vScroll)) {
-                            // Przypięta kolumna E1..En po lewej + przewijane poziomo kolumny sezonów S1..Sn
-                            Row(Modifier.fillMaxWidth()) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Box(Modifier.width(34.dp).height(24.dp))
-                                    for (en in 1..maxEp) {
-                                        Box(Modifier.width(34.dp).height(32.dp), contentAlignment = Alignment.CenterEnd) {
-                                            Text("E$en", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Wmv.muted, modifier = Modifier.padding(end = 6.dp))
-                                        }
+                        // Przyklejony nagłówek sezonów S1..Sn (wspólne przewijanie poziome z wierszami).
+                        Row(Modifier.fillMaxWidth()) {
+                            Box(Modifier.width(36.dp).height(24.dp))
+                            Row(
+                                Modifier.weight(1f).horizontalScroll(hScroll),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                for (s in seasons) {
+                                    Box(Modifier.width(46.dp).height(24.dp), contentAlignment = Alignment.Center) {
+                                        Text("S${s.season}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Wmv.muted)
                                     }
                                 }
-                                Row(
-                                    Modifier.weight(1f).horizontalScroll(hScroll),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    seasons.forEachIndexed { si, s ->
-                                        Column(
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                        ) {
-                                            Box(Modifier.width(46.dp).height(24.dp), contentAlignment = Alignment.Center) {
-                                                Text("S${s.season}", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Wmv.muted)
-                                            }
-                                            val epMap = maps[si]
-                                            for (en in 1..maxEp) {
-                                                val ep = epMap[en]
-                                                if (ep != null) {
-                                                    val (bg, fg) = tierColors(ep.rating)
-                                                    val active = selected?.first == s.season && selected?.second?.episode == ep.episode
-                                                    Box(
-                                                        modifier = Modifier
-                                                            .width(46.dp)
-                                                            .height(32.dp)
-                                                            .clip(RoundedCornerShape(6.dp))
-                                                            .background(bg)
-                                                            .then(if (active) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
-                                                            .clickable { selected = s.season to ep },
-                                                        contentAlignment = Alignment.Center,
-                                                    ) {
-                                                        Text(fmtImdb(ep.rating), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = fg)
-                                                    }
-                                                } else {
-                                                    Spacer(Modifier.width(46.dp).height(32.dp))
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+
+                        LazyColumn(
+                            Modifier.weight(1f).fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            items(rowCount, key = { it }) { r ->
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Box(Modifier.width(36.dp).height(32.dp), contentAlignment = Alignment.CenterEnd) {
+                                        Text(
+                                            if (continuous) "#${r + 1}" else "E${r + 1}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Wmv.muted,
+                                            modifier = Modifier.padding(end = 6.dp),
+                                        )
+                                    }
+                                    Row(
+                                        Modifier.weight(1f).horizontalScroll(hScroll),
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        seasons.forEachIndexed { si, s ->
+                                            val ep = if (continuous) s.episodes.getOrNull(r) else maps[si][r + 1]
+                                            if (ep != null) {
+                                                val (bg, fg) = tierColors(ep.rating)
+                                                val active = selected?.first == s.season && selected?.second?.episode == ep.episode
+                                                Box(
+                                                    modifier = Modifier
+                                                        .width(46.dp)
+                                                        .height(32.dp)
+                                                        .clip(RoundedCornerShape(6.dp))
+                                                        .background(bg)
+                                                        .then(if (active) Modifier.border(2.dp, Color.White, RoundedCornerShape(6.dp)) else Modifier)
+                                                        .clickable { selected = s.season to ep },
+                                                    contentAlignment = Alignment.Center,
+                                                ) {
+                                                    Text(fmtImdb(ep.rating), fontSize = 12.sp, fontWeight = FontWeight.Bold, color = fg)
                                                 }
+                                            } else {
+                                                Spacer(Modifier.width(46.dp).height(32.dp))
                                             }
                                         }
                                     }
                                 }
                             }
-
                             if (rated.size >= 2) {
-                                Spacer(Modifier.height(14.dp))
-                                val high = remember(rated) { rated.sortedWith(compareByDescending<Pair<Int, EpisodeItem>> { it.second.rating ?: 0.0 }.thenByDescending { it.second.votes }).take(3) }
-                                val low = remember(rated) { rated.sortedWith(compareBy<Pair<Int, EpisodeItem>> { it.second.rating ?: 99.0 }.thenByDescending { it.second.votes }).take(3) }
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    RankList(tr("Highest rated"), high, Modifier.weight(1f)) { selected = it }
-                                    RankList(tr("Lowest rated"), low, Modifier.weight(1f)) { selected = it }
+                                item(key = "rank") {
+                                    Spacer(Modifier.height(14.dp))
+                                    val high = remember(rated) { rated.sortedWith(compareByDescending<Pair<Int, EpisodeItem>> { it.second.rating ?: 0.0 }.thenByDescending { it.second.votes }).take(3) }
+                                    val low = remember(rated) { rated.sortedWith(compareBy<Pair<Int, EpisodeItem>> { it.second.rating ?: 99.0 }.thenByDescending { it.second.votes }).take(3) }
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        RankList(tr("Highest rated"), high, Modifier.weight(1f)) { selected = it }
+                                        RankList(tr("Lowest rated"), low, Modifier.weight(1f)) { selected = it }
+                                    }
                                 }
                             }
                         }

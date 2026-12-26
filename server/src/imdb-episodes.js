@@ -141,10 +141,13 @@ class ImdbEpisodes {
   }
 
   async _streamLines(url) {
-    const res = await this.fetch(url, { signal: AbortSignal.timeout(60e3) });
+    const res = await this.fetch(url, { signal: AbortSignal.timeout(180e3) });
     if (!res.ok || !res.body) throw new Error(`HTTP ${res.status} for ${url}`);
     const nodeStream = typeof res.body.getReader === 'function' ? Readable.fromWeb(res.body) : res.body;
-    return readline.createInterface({ input: nodeStream.pipe(zlib.createGunzip()), crlfDelay: Infinity });
+    const gz = zlib.createGunzip();
+    nodeStream.on('error', (err) => gz.destroy(err));
+    nodeStream.pipe(gz);
+    return readline.createInterface({ input: gz, crlfDelay: Infinity });
   }
 
   async _build() {
@@ -243,15 +246,20 @@ class ImdbEpisodes {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const tmp = `${this.file}.${process.pid}.${Date.now()}.tmp`;
     const fd = fs.openSync(tmp, 'w');
+    let closed = false;
     try {
       fs.writeSync(fd, header);
       fs.writeSync(fd, indexBuf);
       fs.writeSync(fd, dataBuf.subarray(0, epOffset * EPISODE_ENTRY));
       fs.fsyncSync(fd);
-    } finally {
       fs.closeSync(fd);
+      closed = true;
+      fs.renameSync(tmp, this.file);
+    } catch (e) {
+      if (!closed) try { fs.closeSync(fd); } catch {}
+      try { fs.unlinkSync(tmp); } catch {}
+      throw e;
     }
-    fs.renameSync(tmp, this.file);
     this.loadIndex();
   }
 

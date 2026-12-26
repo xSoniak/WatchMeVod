@@ -576,7 +576,11 @@ function closeEpisodesDialog() {
   $('#ep-dlg').hidden = true;
   const ret = state.epReturn;
   state.epReturn = null;
-  if (ret && ret.isConnected) ret.focus();
+  if (ret && ret.isConnected) {
+    const card = ret.closest?.('.result');
+    if (card && ret !== card) card.classList.add('open');
+    ret.focus();
+  }
 }
 
 function renderEpisodesDialog(item, data) {
@@ -629,8 +633,18 @@ function renderEpisodesDialog(item, data) {
   }
 
   const detail = h('div', { class: 'ep-detail muted' }, t('Select an episode to see details.'));
+  // Przy ciągłej numeracji między sezonami (np. One Piece, Klan) układamy wiersze po pozycji w sezonie,
+  // zamiast tworzyć tysiące pustych wierszy do maksymalnego numeru odcinka.
   const maxEp = Math.max(...seasons.map((s) => Math.max(...s.episodes.map((e) => e.episode))));
-  const byMap = seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  const maxLen = Math.max(...seasons.map((s) => s.episodes.length));
+  const continuous = seasons.some((s) => s.episodes[0].episode > 20) || (maxEp > 60 && maxEp > maxLen * 2);
+  const totalRows = continuous ? maxLen : maxEp;
+  const byMap = continuous ? null : seasons.map((s) => new Map(s.episodes.map((e) => [e.episode, e])));
+  const PAGE = 100;
+  const pages = Math.ceil(totalRows / PAGE);
+  let page = 0;
+
+  const gridWrap = h('div', { class: 'ep-grid-wrap' });
   let activeCell = null;
   const showDetail = (sNum, ep, cell) => {
     if (activeCell) activeCell.classList.remove('active');
@@ -640,37 +654,65 @@ function renderEpisodesDialog(item, data) {
     detail.textContent = `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` · ★ ${fmtScore(ep.rating)}` : ''}${ep.votes ? ` (${t('{n} votes', { n: fmtVotes(ep.votes) })})` : ''}`;
   };
 
-  const rows = [];
-  for (let en = 1; en <= maxEp; en++) {
-    const cells = [h('th', { class: 'ep-eh' }, `E${en}`)];
-    for (let si = 0; si < seasons.length; si++) {
-      const ep = byMap[si].get(en);
-      if (ep) {
-        const sNum = seasons[si].season;
-        const btn = h('button', {
-          type: 'button',
-          class: `ep-cell ep-c-${epTier(ep.rating)}`,
-          title: `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`,
-        }, fmtScore(ep.rating));
-        btn.addEventListener('click', () => showDetail(sNum, ep, btn));
-        btn.addEventListener('mouseenter', () => showDetail(sNum, ep, btn));
-        btn.addEventListener('focus', () => showDetail(sNum, ep, btn));
-        cells.push(h('td', {}, btn));
-      } else {
-        cells.push(h('td', {}));
+  const renderPage = () => {
+    const from = page * PAGE;
+    const to = Math.min(totalRows, from + PAGE);
+    activeCell = null;
+    const rows = [];
+    for (let r = from; r < to; r++) {
+      const cells = [h('th', { class: 'ep-eh' }, continuous ? `#${r + 1}` : `E${r + 1}`)];
+      for (let si = 0; si < seasons.length; si++) {
+        const ep = continuous ? seasons[si].episodes[r] : byMap[si].get(r + 1);
+        if (ep) {
+          const sNum = seasons[si].season;
+          const btn = h('button', {
+            type: 'button',
+            class: `ep-cell ep-c-${epTier(ep.rating)}`,
+            title: `S${sNum}E${ep.episode}${ep.title ? ` · ${ep.title}` : ''}${ep.rating != null ? ` (${fmtScore(ep.rating)})` : ''}`,
+          }, fmtScore(ep.rating));
+          btn.addEventListener('click', () => showDetail(sNum, ep, btn));
+          btn.addEventListener('mouseenter', () => showDetail(sNum, ep, btn));
+          btn.addEventListener('focus', () => showDetail(sNum, ep, btn));
+          cells.push(h('td', {}, btn));
+        } else {
+          cells.push(h('td', {}));
+        }
       }
+      rows.push(h('tr', {}, ...cells));
     }
-    rows.push(h('tr', {}, ...cells));
-  }
+    const table = h('table', { class: 'ep-table' },
+      h('thead', {}, h('tr', {}, h('th', { class: 'ep-corner' }), ...seasons.map((s) => h('th', { class: 'ep-sh' }, `S${s.season}`)))),
+      h('tbody', {}, ...rows),
+    );
+    gridWrap.replaceChildren(table);
+    gridWrap.scrollTop = 0;
+  };
 
-  const table = h('table', { class: 'ep-table' },
-    h('thead', {}, h('tr', {}, h('th', { class: 'ep-corner' }), ...seasons.map((s) => h('th', { class: 'ep-sh' }, `S${s.season}`)))),
-    h('tbody', {}, ...rows),
-  );
+  let pager = null;
+  if (pages > 1) {
+    const prefix = continuous ? '#' : 'E';
+    const btns = [];
+    for (let p = 0; p < pages; p++) {
+      const a = p * PAGE + 1;
+      const b = Math.min(totalRows, (p + 1) * PAGE);
+      const btn = h('button', {
+        type: 'button',
+        class: 'ghost' + (p === 0 ? ' on' : ''),
+        onclick: () => {
+          page = p;
+          for (let k = 0; k < btns.length; k++) btns[k].classList.toggle('on', k === p);
+          renderPage();
+        },
+      }, `${prefix}${a}–${b}`);
+      btns.push(btn);
+    }
+    pager = h('div', { class: 'ep-pages' }, ...btns);
+  }
+  renderPage();
 
   box.replaceChildren(
     h('aside', { class: 'ep-side' }, ...sideChildren),
-    h('div', { class: 'ep-main' }, legend, detail, h('div', { class: 'ep-grid-wrap' }, table)),
+    h('div', { class: 'ep-main' }, legend, detail, pager, gridWrap),
   );
   if (document.body.classList.contains('tv')) box.querySelector('.ep-cell')?.focus();
 }

@@ -287,6 +287,7 @@
     'Lowest rated': 'Najniżej ocenione',
     'Select an episode to see details.': 'Wybierz odcinek, aby zobaczyć szczegóły.',
     '{n} votes': '{n} głosów',
+    'Ratings: {source}': 'Oceny: {source}',
   };
   if (typeof module === 'object' && module.exports) module.exports = PL;
   else root.WMV_PL = PL;

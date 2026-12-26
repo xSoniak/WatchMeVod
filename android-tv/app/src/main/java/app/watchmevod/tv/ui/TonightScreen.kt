@@ -40,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -310,6 +311,7 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
     val hasEpisodes = x.isShow && x.imdbId != null
     val hasBadge = (x.imdb ?: 0.0) > 0.0 || hasEpisodes
     val badgeFocus = remember(x.id, idx) { FocusRequester() }
+    var cardFocused by remember(x.id, idx) { androidx.compose.runtime.mutableStateOf(false) }
     val switchCard: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { e ->
         if (e.type != KeyEventType.KeyDown) false
         else when (e.key) {
@@ -320,14 +322,16 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
     }
     LaunchedEffect(idx) { runCatching { focus.requestFocus() } }
     // Zewnętrzny Box nie jest fokusowalny – karta i przycisk ocen odcinków są niezależnymi rodzeństwami,
-    // więc strzałka ↑ przenosi fokus na złoty kafelek bez uruchamiania platformy.
-    Box(Modifier.width(620.dp).height(300.dp)) {
+    // więc strzałka ↑ przenosi fokus na złoty kafelek bez uruchamiania platformy. Skalowanie idzie na Box,
+    // żeby kafelek ocen poruszał się razem z krawędzią podświetlonej karty.
+    Box(Modifier.width(620.dp).height(300.dp).scale(if (cardFocused) 1.02f else 1f)) {
         Surface(
             onClick = { a.open(card) },
             modifier = Modifier
                 .fillMaxSize()
                 .focusRequester(focus)
                 .focusProperties { if (hasEpisodes) up = badgeFocus }
+                .onFocusChanged { cardFocused = it.isFocused }
                 .onPreviewKeyEvent(switchCard),
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(20.dp)),
             colors = ClickableSurfaceDefaults.colors(
@@ -338,7 +342,7 @@ private fun TopCard(state: UiState, card: TonightCard, idx: Int, size: Int, a: T
                 border = Border(BorderStroke(1.dp, Wmv.navy3)),
                 focusedBorder = Border(BorderStroke(3.dp, Wmv.cyan)),
             ),
-            scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
+            scale = ClickableSurfaceDefaults.scale(focusedScale = 1f),
         ) {
             Row(Modifier.padding(14.dp)) {
                 if (x.poster != null) AsyncImage(x.poster, null, Modifier.width(180.dp).height(272.dp).clip(RoundedCornerShape(14.dp)).background(Wmv.navy3, RoundedCornerShape(14.dp)))

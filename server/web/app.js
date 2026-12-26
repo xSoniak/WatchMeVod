@@ -32,15 +32,19 @@ const ERRORS = {
 };
 const errText = (e) => (ERRORS[e] ? t(ERRORS[e]) : /\s/.test(e) ? e : t('Error: {e}', { e }));
 
-async function api(method, path, body) {
+async function api(method, path, body, { timeout = 25e3 } = {}) {
   const headers = {};
   if (body !== undefined) headers['content-type'] = 'application/json';
   if (token) headers.authorization = `Bearer ${token}`;
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctl && timeout > 0 ? setTimeout(() => ctl.abort(), timeout) : null;
   let r;
   try {
-    r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    r = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: ctl?.signal });
   } catch {
     throw new Error('network');
+  } finally {
+    if (timer) clearTimeout(timer);
   }
   const data = await r.json().catch(() => ({}));
   if (r.status === 401 && token) {

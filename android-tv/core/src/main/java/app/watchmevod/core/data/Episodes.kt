@@ -54,7 +54,7 @@ class EpisodesLoader(
     private val justWatch: JustWatch?,
 ) {
     private val json = Json { ignoreUnknownKeys = true }
-    private val cache = HashMap<String, Pair<Long, EpisodesData>>()
+    private val cache = LinkedHashMap<String, Pair<Long, EpisodesData>>()
 
     suspend fun load(imdbId: String, jwId: String?, country: String, language: String): EpisodesData {
         val id = imdbId.trim()
@@ -72,7 +72,11 @@ class EpisodesLoader(
         if (data == null) {
             data = fromTvMaze(id, jwId, country, lang)
         }
-        synchronized(cache) { cache[key] = System.currentTimeMillis() to data }
+        synchronized(cache) {
+            cache.remove(key)
+            while (cache.size >= MAX_CACHE) cache.remove(cache.entries.first().key)
+            cache[key] = System.currentTimeMillis() to data
+        }
         return data
     }
 
@@ -145,6 +149,7 @@ class EpisodesLoader(
     companion object {
         private const val TVMAZE = "https://api.tvmaze.com"
         private const val TTL = 6 * 3600_000L
+        private const val MAX_CACHE = 200
         private val IMDB_RE = Regex("^tt\\d{5,10}$", RegexOption.IGNORE_CASE)
     }
 }

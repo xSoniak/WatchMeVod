@@ -199,6 +199,10 @@ button.danger { color: var(--err); margin-right: auto; }
 .ep-side-head .poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ep-side-title h2 { margin: 0; font-size: 18px; line-height: 1.2; }
 .ep-overall { display: flex; align-items: baseline; gap: 5px; margin-top: 6px; font-size: 16px; }
+.ep-src { margin-top: 4px; font-size: 11px; }
+.ep-pages { display: flex; flex-wrap: wrap; gap: 6px; }
+.ep-pages button { padding: 3px 10px; font-size: 12px; border-radius: 999px; }
+.ep-pages button.on { background: var(--grad-soft); border-color: transparent; color: #fff; font-weight: 700; }
 .ep-rank { display: flex; flex-direction: column; gap: 4px; }
 .ep-rank-h { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .ep-rank-row { display: flex; align-items: center; gap: 6px; font-size: 12px; }

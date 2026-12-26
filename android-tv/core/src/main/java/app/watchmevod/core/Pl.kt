@@ -394,6 +394,7 @@ internal val PL: Map<String, String> = mapOf(
     // Oceny odcinków serialu
     "Close" to "Zamknij",
     "Episodes" to "Odcinki",
+    "OK – episode ratings" to "OK – oceny odcinków",
     "Loading episode ratings…" to "Ładuję oceny odcinków…",
     "No episode ratings available for this series." to "Brak ocen odcinków dla tego serialu.",
     "Couldn’t load episode ratings – try again shortly." to "Nie udało się pobrać ocen odcinków – spróbuj za chwilę.",
